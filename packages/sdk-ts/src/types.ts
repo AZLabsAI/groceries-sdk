@@ -1,0 +1,345 @@
+import type { AreaSlug, StoreSlug } from "./constants";
+
+export type SearchStoreFilter = StoreSlug | "all";
+export type IncludeOption = "barcodes";
+export type StockState = "in_stock" | "out_of_stock" | "unknown";
+export type BarcodeFormat = "EAN-8" | "EAN-13" | "GTIN-14";
+export type PricingBasis = "store" | "zone" | "delivery-area" | string;
+export type StockBasis = "store" | "delivery" | "none" | string;
+
+export type RetailerBarcodeStatus =
+  | "matched_by_barcode_search"
+  | "matched_by_name_verified"
+  | "not_found"
+  | "unverifiable"
+  | "not_in_plan"
+  | "not_searched"
+  | "error";
+
+export interface RateLimitInfo {
+  /** Daily request allowance (`X-AZL-RateLimit-Limit`). */
+  limit: number | null;
+  /** Requests remaining today (`X-AZL-RateLimit-Remaining`). */
+  remaining: number | null;
+  /** Requests remaining this month (`X-AZL-Monthly-Remaining`). */
+  monthlyRemaining: number | null;
+  /** Monthly request allowance (`X-AZL-Monthly-Limit`). */
+  monthlyLimit: number | null;
+  /** ISO timestamp when the monthly window resets (`X-AZL-Monthly-Reset`). */
+  monthlyReset: string | null;
+  /** True when the request was refunded (`X-AZL-Credits-Refunded: 1`). */
+  creditsRefunded: boolean;
+  /** Credits charged for this call, when reported (`X-AZL-Credits-Charged`). */
+  creditsCharged: number | null;
+}
+
+export type WithRateLimit<T> = T & {
+  rateLimit: RateLimitInfo;
+};
+
+export interface ApiErrorBody {
+  error?: {
+    code?: string;
+    message?: string;
+    limit?: number;
+    resets_at?: string;
+    upgrade_url?: string;
+    plan_url?: string;
+    account_url?: string;
+    plan_upgrade?: Record<string, string>;
+    requiredPlan?: string;
+  };
+  upgrade_url?: string;
+  plan_url?: string;
+  resets_at?: string;
+  limit?: number;
+}
+
+export interface Notice {
+  code: string;
+  message: string;
+  requiredPlan?: string;
+}
+
+export interface RetailerLocation {
+  label: string;
+  exact?: boolean;
+  pricing?: PricingBasis;
+  stock?: StockBasis;
+}
+
+export interface UnitPrice {
+  value: number;
+  per: "100g" | "100ml";
+  label: string;
+}
+
+export interface Product {
+  store: StoreSlug | (string & {});
+  storeName: string;
+  productId: string;
+  name: string;
+  price: number | null;
+  priceFormatted?: string;
+  memberPrice?: number | null;
+  oldPrice?: number | null;
+  oldPriceFormatted?: string | null;
+  inStock: boolean;
+  stockState?: StockState;
+  availabilityNote?: string;
+  promotions: string[];
+  imageUrl?: string | null;
+  url?: string | null;
+  retailerUrl?: string;
+  fetchedAt?: string;
+  barcodes?: string[];
+  size?: string | null;
+  unitPrice?: UnitPrice | null;
+}
+
+export type Offer = Product;
+
+export interface CompareMatch {
+  name: string;
+  size: string | null;
+  offers: Offer[];
+  /** Lowest price among offers with confirmed stock. */
+  cheapestStores: string[];
+  /** Lowest price among offers not known to be out of stock (may include unknown-stock retailers). */
+  lowestPriceStores: string[];
+  saving?: number | null;
+  matchedBy?: "barcode" | "name";
+  barcodes?: string[];
+}
+
+export interface CompareResponse {
+  query: string;
+  matches: CompareMatch[];
+  unmatched: Record<string, Product[]>;
+  errors: Record<string, string>;
+  fetchedAt?: string;
+  area?: AreaSlug | (string & {});
+  region?: string;
+  pricedAt?: Record<string, string>;
+  locations?: Record<string, RetailerLocation>;
+  notices?: Notice[];
+}
+
+export interface SearchResponse {
+  query: string;
+  stores: string[];
+  products: Product[];
+  errors: Record<string, string>;
+  fetchedAt?: string;
+  area?: AreaSlug | (string & {});
+  region?: string;
+  pricedAt?: Record<string, string>;
+  locations?: Record<string, RetailerLocation>;
+  notices?: Notice[];
+}
+
+export interface ProductResponse {
+  store: StoreSlug | (string & {});
+  product: Product;
+  notices?: Notice[];
+}
+
+export interface BarcodeSeed {
+  source: "retailer_barcode_search" | "previous_lookup";
+  store?: string;
+  name: string;
+}
+
+export interface RetailerBarcodeResult {
+  status: RetailerBarcodeStatus;
+  productId?: string;
+  note?: string;
+}
+
+export interface BarcodeLookup {
+  seed: BarcodeSeed | null;
+  retailers: Record<string, RetailerBarcodeResult>;
+}
+
+export interface BarcodeResponse extends CompareResponse {
+  barcode: string;
+  format: BarcodeFormat;
+  found: boolean;
+  lookup: BarcodeLookup;
+}
+
+export interface RetailerStore {
+  code: string;
+  name: string;
+  region: string;
+  isDefault?: boolean;
+}
+
+export interface RetailerFeatures {
+  liveStock: boolean;
+  promotions: boolean;
+  productImages: boolean;
+  aisleInfo: boolean;
+  barcodes: "yes" | "branded-only" | "no";
+}
+
+export interface RetailerInfo {
+  id: StoreSlug | (string & {});
+  pricing: "region" | "default-store";
+  pricingNote: string;
+  name: string;
+  displayName: string;
+  country: string;
+  currency: string;
+  stores: RetailerStore[];
+  features: RetailerFeatures;
+  includedInPlan?: boolean;
+}
+
+export interface StoresResponse {
+  country: "ZA" | (string & {});
+  plan: string;
+  count: number;
+  retailers: RetailerInfo[];
+}
+
+export interface BasketItemInput {
+  query: string;
+  quantity?: number;
+}
+
+export interface BasketLineOffer {
+  store: string;
+  storeName: string;
+  productId: string;
+  name: string;
+  unitPriceZar: number;
+  lineTotalZar: number;
+  inStock: boolean;
+  stockState?: StockState;
+  promotions: string[];
+  url?: string | null;
+  retailerUrl?: string;
+  barcodes?: string[];
+}
+
+export interface BasketItemResolution {
+  query: string;
+  quantity: number;
+  matchedName: string | null;
+  size: string | null;
+  matchedBy?: "barcode" | "name";
+  barcodes?: string[];
+  bestOffer: BasketLineOffer | null;
+  offersByStore: Record<string, BasketLineOffer>;
+}
+
+export interface SingleStoreBasketSummary {
+  store: string;
+  storeName: string;
+  itemsFound: number;
+  itemsRequested: number;
+  missingItems: string[];
+  subtotalZar: number;
+  deliveryFeeZar: number;
+  totalZar: number;
+}
+
+export interface OptimalSplitLineItem {
+  query: string;
+  quantity: number;
+  chosenOffer: BasketLineOffer | null;
+}
+
+export interface OptimalSplitBasketSummary {
+  itemsFound: number;
+  itemsRequested: number;
+  storesUsed: string[];
+  subtotalZar: number;
+  deliveryFeesZar: number;
+  totalZar: number;
+  savingsVsBestSingleStoreZar: number;
+  lineItems: OptimalSplitLineItem[];
+}
+
+export interface OptimizeBasketRequest {
+  /** 1 to 15 item queries (plain strings or `{ query, quantity }` objects). */
+  items: Array<string | BasketItemInput>;
+  area?: AreaSlug;
+  include?: IncludeOption;
+  includeDeliveryFees?: boolean;
+  /** Optional caller-supplied catalogues keyed by item query -> store slug -> products (BYO-payload mode). */
+  byStoreByItem?: Record<string, Record<string, Partial<Product>[]>>;
+}
+
+export interface OptimizeBasketResponse {
+  mode: "live-compute" | "byo-payload";
+  items: BasketItemResolution[];
+  singleStoreOptions: SingleStoreBasketSummary[];
+  optimalSplitBasket: OptimalSplitBasketSummary;
+  area?: AreaSlug | (string & {});
+  region?: string;
+  pricedAt?: Record<string, string>;
+  locations?: Record<string, RetailerLocation>;
+  errors: Record<string, string>;
+  fetchedAt?: string;
+  notices?: Notice[];
+}
+
+export interface ComparePayloadRequest {
+  /** Map of retailer slug to product arrays fetched on the caller's device. */
+  byStore: Record<string, Array<Partial<Product> & { name: string }>>;
+  query?: string;
+  area?: AreaSlug;
+  include?: IncludeOption;
+}
+
+export interface ComparePayloadResponse extends CompareResponse {
+  mode?: "byo-payload";
+}
+
+export interface RequestOptions {
+  signal?: AbortSignal;
+}
+
+export interface CompareOptions extends RequestOptions {
+  area?: AreaSlug;
+  limit?: number;
+  include?: IncludeOption;
+  /** Optional four-digit South African postcode (paid plans). */
+  postcode?: string;
+  /** Optional retailer store identifier override (paid plans). */
+  storeId?: string;
+}
+
+export interface SearchOptions extends RequestOptions {
+  store?: SearchStoreFilter;
+  area?: AreaSlug;
+  limit?: number;
+  include?: IncludeOption;
+  postcode?: string;
+  storeId?: string;
+}
+
+export interface GetProductOptions extends RequestOptions {
+  include?: IncludeOption;
+}
+
+export interface LookupBarcodeOptions extends RequestOptions {
+  area?: AreaSlug;
+}
+
+export interface GroceryClientConfig {
+  /** Your AZ Labs Grocery Data API key (`sk-azl-live-...`). Get a free key at https://azlabs.ai/dashboard. */
+  apiKey: string;
+  /** Override base URL (defaults to `https://azlabs.ai/api/v1/grocery`). */
+  baseUrl?: string;
+  /** Per-attempt request timeout in milliseconds (defaults to 15000). */
+  timeoutMs?: number;
+  /** Maximum retries for transient 5xx/network errors (defaults to 2). Never retries 4xx. */
+  maxRetries?: number;
+  /** Initial retry backoff delay in milliseconds (defaults to 300). */
+  retryDelayMs?: number;
+  /** Optional custom fetch implementation (defaults to global `fetch`). */
+  fetch?: typeof globalThis.fetch;
+}

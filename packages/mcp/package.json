@@ -1,0 +1,75 @@
+{
+  "name": "@azlabs/groceries-mcp",
+  "version": "1.0.0",
+  "description": "Official Model Context Protocol (MCP) server for live South African grocery prices at Pick n Pay, Checkers, Woolworths, Shoprite, and Makro.",
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "azlabs",
+    "south-africa",
+    "groceries",
+    "price-comparison",
+    "pick-n-pay",
+    "checkers",
+    "woolworths",
+    "shoprite",
+    "makro",
+    "claude",
+    "cursor",
+    "windsurf",
+    "ai-agents"
+  ],
+  "homepage": "https://azlabs.ai/products/grocery-api",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AZLabsAI/groceries-sdk.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/AZLabsAI/groceries-sdk/issues"
+  },
+  "license": "MIT",
+  "author": "AZ Labs <hello@azlabs.ai> (https://azlabs.ai)",
+  "publishConfig": {
+    "access": "public"
+  },
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "azlabs-groceries-mcp": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "openapi",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "build": "tsup && chmod +x dist/cli.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@azlabs/groceries": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "tsup": "^9.0.0",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

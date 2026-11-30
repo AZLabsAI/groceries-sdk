@@ -1,0 +1,521 @@
+import {
+  DEFAULT_BASE_URL,
+  DEFAULT_MAX_RETRIES,
+  DEFAULT_RETRY_DELAY_MS,
+  DEFAULT_TIMEOUT_MS,
+  MAX_BASKET_ITEMS,
+  MAX_RETRY_DELAY_MS,
+  type StoreSlug,
+} from "./constants";
+import {
+  AzLabsAuthError,
+  AzLabsError,
+  AzLabsNotFoundError,
+  AzLabsRateLimitError,
+  AzLabsValidationError,
+} from "./errors";
+import type {
+  ApiErrorBody,
+  BarcodeResponse,
+  CompareOptions,
+  ComparePayloadRequest,
+  ComparePayloadResponse,
+  CompareResponse,
+  GetProductOptions,
+  GroceryClientConfig,
+  LookupBarcodeOptions,
+  OptimizeBasketRequest,
+  OptimizeBasketResponse,
+  ProductResponse,
+  RateLimitInfo,
+  RequestOptions,
+  SearchOptions,
+  SearchResponse,
+  StoresResponse,
+  WithRateLimit,
+} from "./types";
+
+function parseHeaderInt(headers: Headers, name: string): number | null {
+  const raw = headers.get(name);
+  if (raw === null || raw.trim() === "") return null;
+  const parsed = Number.parseInt(raw, 10);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+export function parseRateLimitHeaders(headers: Headers): RateLimitInfo {
+  const limit = parseHeaderInt(headers, "x-azl-ratelimit-limit");
+  const remaining =
+    parseHeaderInt(headers, "x-azl-ratelimit-remaining") ??
+    parseHeaderInt(headers, "x-azl-quota-remaining");
+  const monthlyRemaining = parseHeaderInt(headers, "x-azl-monthly-remaining");
+  const monthlyLimit = parseHeaderInt(headers, "x-azl-monthly-limit");
+  const monthlyReset = headers.get("x-azl-monthly-reset");
+  const refundedRaw = headers.get("x-azl-credits-refunded");
+  const creditsRefunded =
+    refundedRaw !== null &&
+    (refundedRaw.trim() === "1" || refundedRaw.trim().toLowerCase() === "true");
+  const creditsCharged = parseHeaderInt(headers, "x-azl-credits-charged");
+
+  return {
+    limit,
+    remaining,
+    monthlyRemaining,
+    monthlyLimit,
+    monthlyReset: monthlyReset && monthlyReset.trim() ? monthlyReset.trim() : null,
+    creditsRefunded,
+    creditsCharged,
+  };
+}
+
+function parseRetryAfterSeconds(headers: Headers): number | null {
+  const raw = headers.get("retry-after");
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (/^\d+$/.test(trimmed)) {
+    return Number.parseInt(trimmed, 10);
+  }
+  const timestamp = Date.parse(trimmed);
+  if (!Number.isNaN(timestamp)) {
+    return Math.max(0, Math.ceil((timestamp - Date.now()) / 1000));
+  }
+  return null;
+}
+
+function computeBackoffMs(baseDelayMs: number, attempt: number): number {
+  if (baseDelayMs <= 0) return 0;
+  const exponential = Math.min(baseDelayMs * 2 ** attempt, MAX_RETRY_DELAY_MS);
+  const jitter = Math.random() * exponential * 0.25;
+  return Math.round(exponential + jitter);
+}
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (ms <= 0) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(signal.reason ?? new Error("Request aborted"));
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new Error("Request aborted"));
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function buildQuery(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== "") {
+      search.set(key, String(value));
+    }
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}
+
+async function parseResponseBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return { raw: text };
+  }
+}
+
+export class GroceryClient {
+  private readonly apiKey: string;
+  private readonly baseUrl: string;
+  private readonly timeoutMs: number;
+  private readonly maxRetries: number;
+  private readonly retryDelayMs: number;
+  private readonly fetchImpl: typeof globalThis.fetch;
+
+  /** Rate-limit metadata parsed from the most recent HTTP response. */
+  public lastRateLimit: RateLimitInfo | null = null;
+
+  constructor(config: GroceryClientConfig) {
+    if (!config || typeof config.apiKey !== "string" || config.apiKey.trim().length === 0) {
+      throw new AzLabsValidationError(
+        "A non-empty apiKey is required. Create a free key at https://azlabs.ai/dashboard.",
+        { code: "missing_api_key" },
+      );
+    }
+
+    const fetchFn = config.fetch ?? globalThis.fetch;
+    if (typeof fetchFn !== "function") {
+      throw new AzLabsValidationError(
+        "No global fetch implementation found. Provide a custom `fetch` option or use Node.js 18+.",
+        { code: "missing_fetch" },
+      );
+    }
+
+    this.apiKey = config.apiKey.trim();
+    this.baseUrl = (config.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.timeoutMs =
+      typeof config.timeoutMs === "number" && config.timeoutMs > 0
+        ? config.timeoutMs
+        : DEFAULT_TIMEOUT_MS;
+    this.maxRetries =
+      typeof config.maxRetries === "number" && config.maxRetries >= 0
+        ? Math.floor(config.maxRetries)
+        : DEFAULT_MAX_RETRIES;
+    this.retryDelayMs =
+      typeof config.retryDelayMs === "number" && config.retryDelayMs >= 0
+        ? config.retryDelayMs
+        : DEFAULT_RETRY_DELAY_MS;
+    this.fetchImpl = fetchFn;
+  }
+
+  /**
+   * Compare current prices for a product across covered South African retailers (`GET /compare`).
+   */
+  async compare(
+    query: string,
+    options: CompareOptions = {},
+  ): Promise<WithRateLimit<CompareResponse>> {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      throw new AzLabsValidationError('Parameter "query" must be a non-empty string.', {
+        code: "missing_query",
+      });
+    }
+    const qs = buildQuery({
+      q: trimmed,
+      area: options.area,
+      limit: options.limit,
+      include: options.include,
+      postcode: options.postcode,
+      store_id: options.storeId,
+    });
+    return this.request<CompareResponse>("GET", `/compare${qs}`, undefined, options.signal);
+  }
+
+  /**
+   * Search products at one retailer or all covered retailers (`GET /search`).
+   */
+  async search(
+    query: string,
+    options: SearchOptions = {},
+  ): Promise<WithRateLimit<SearchResponse>> {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      throw new AzLabsValidationError('Parameter "query" must be a non-empty string.', {
+        code: "missing_query",
+      });
+    }
+    const qs = buildQuery({
+      q: trimmed,
+      store: options.store,
+      area: options.area,
+      limit: options.limit,
+      include: options.include,
+      postcode: options.postcode,
+      store_id: options.storeId,
+    });
+    return this.request<SearchResponse>("GET", `/search${qs}`, undefined, options.signal);
+  }
+
+  /**
+   * Look up a single product by its retailer-specific `productId` (`GET /products`).
+   */
+  async getProduct(
+    store: StoreSlug | (string & {}),
+    id: string,
+    options: GetProductOptions = {},
+  ): Promise<WithRateLimit<ProductResponse>> {
+    const trimmedStore = String(store).trim().toLowerCase();
+    const trimmedId = id.trim();
+    if (!trimmedStore) {
+      throw new AzLabsValidationError('Parameter "store" is required.', {
+        code: "invalid_store",
+      });
+    }
+    if (!trimmedId) {
+      throw new AzLabsValidationError('Parameter "id" is required.', {
+        code: "missing_parameter",
+      });
+    }
+    const qs = buildQuery({
+      store: trimmedStore,
+      id: trimmedId,
+      include: options.include,
+    });
+    return this.request<ProductResponse>("GET", `/products${qs}`, undefined, options.signal);
+  }
+
+  /**
+   * Look up an EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across retailers (`GET /barcode/{ean}`).
+   */
+  async lookupBarcode(
+    ean: string,
+    options: LookupBarcodeOptions = {},
+  ): Promise<WithRateLimit<BarcodeResponse>> {
+    const trimmed = ean.trim();
+    if (!trimmed) {
+      throw new AzLabsValidationError('Parameter "ean" must be a non-empty barcode string.', {
+        code: "invalid_barcode",
+      });
+    }
+    const qs = buildQuery({ area: options.area });
+    return this.request<BarcodeResponse>(
+      "GET",
+      `/barcode/${encodeURIComponent(trimmed)}${qs}`,
+      undefined,
+      options.signal,
+    );
+  }
+
+  /**
+   * List supported South African retailers, pricing/stock capabilities, and plan coverage (`GET /stores`).
+   * Does not consume quota.
+   */
+  async listStores(options: RequestOptions = {}): Promise<WithRateLimit<StoresResponse>> {
+    return this.request<StoresResponse>("GET", "/stores", undefined, options.signal);
+  }
+
+  /**
+   * Optimize a multi-item grocery basket or recipe across retailers (`POST /optimize-basket`).
+   */
+  async optimizeBasket(
+    request: OptimizeBasketRequest,
+    options: RequestOptions = {},
+  ): Promise<WithRateLimit<OptimizeBasketResponse>> {
+    if (!request || !Array.isArray(request.items) || request.items.length === 0) {
+      throw new AzLabsValidationError(
+        'Field "items" must be a non-empty array of 1 to 15 queries.',
+        { code: "missing_items" },
+      );
+    }
+    if (request.items.length > MAX_BASKET_ITEMS) {
+      throw new AzLabsValidationError(
+        `A basket request may include at most ${MAX_BASKET_ITEMS} items.`,
+        { code: "too_many_items" },
+      );
+    }
+    return this.request<OptimizeBasketResponse>(
+      "POST",
+      "/optimize-basket",
+      request,
+      options.signal,
+    );
+  }
+
+  /**
+   * Normalize and match a caller-supplied multi-store product payload (`POST /compare-payload`).
+   */
+  async comparePayload(
+    request: ComparePayloadRequest,
+    options: RequestOptions = {},
+  ): Promise<WithRateLimit<ComparePayloadResponse>> {
+    if (
+      !request ||
+      !request.byStore ||
+      typeof request.byStore !== "object" ||
+      Object.keys(request.byStore).length === 0
+    ) {
+      throw new AzLabsValidationError(
+        'Field "byStore" must be an object containing at least one store product array.',
+        { code: "missing_by_store" },
+      );
+    }
+    return this.request<ComparePayloadResponse>(
+      "POST",
+      "/compare-payload",
+      request,
+      options.signal,
+    );
+  }
+
+  private async request<T extends object>(
+    method: "GET" | "POST",
+    path: string,
+    body?: unknown,
+    callerSignal?: AbortSignal,
+  ): Promise<WithRateLimit<T>> {
+    const url = `${this.baseUrl}${path}`;
+    const headers: Record<string, string> = {
+      Authorization: `Bearer ${this.apiKey}`,
+      Accept: "application/json",
+    };
+    let serializedBody: string | undefined;
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      serializedBody = JSON.stringify(body);
+    }
+
+    let lastError: unknown;
+
+    for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+      if (callerSignal?.aborted) {
+        throw new AzLabsError("Request was aborted by caller.", {
+          status: 0,
+          code: "aborted",
+          cause: callerSignal.reason,
+        });
+      }
+
+      const controller = new AbortController();
+      let timedOut = false;
+
+      const onCallerAbort = () => controller.abort(callerSignal?.reason);
+      callerSignal?.addEventListener("abort", onCallerAbort, { once: true });
+
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort(new Error(`Request timed out after ${this.timeoutMs}ms`));
+      }, this.timeoutMs);
+
+      try {
+        const response = await this.fetchImpl(url, {
+          method,
+          headers,
+          body: serializedBody,
+          signal: controller.signal,
+        });
+
+        clearTimeout(timeoutId);
+        callerSignal?.removeEventListener("abort", onCallerAbort);
+
+        const rateLimit = parseRateLimitHeaders(response.headers);
+        this.lastRateLimit = rateLimit;
+
+        const payload = await parseResponseBody(response);
+
+        if (response.ok) {
+          if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+            throw new AzLabsError("Unexpected non-object JSON response from AZ Labs API.", {
+              status: response.status,
+              code: "invalid_response",
+              rateLimit,
+            });
+          }
+          return Object.assign({}, payload as T, { rateLimit });
+        }
+
+        const errorObj = this.buildHttpError(response, payload, rateLimit);
+
+        // Retry only transient 5xx responses; never retry 4xx (400/401/403/404/429).
+        if (response.status >= 500 && attempt < this.maxRetries) {
+          lastError = errorObj;
+          await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
+          continue;
+        }
+
+        throw errorObj;
+      } catch (err) {
+        clearTimeout(timeoutId);
+        callerSignal?.removeEventListener("abort", onCallerAbort);
+
+        if (err instanceof AzLabsError) {
+          throw err;
+        }
+
+        if (callerSignal?.aborted) {
+          throw new AzLabsError("Request was aborted by caller.", {
+            status: 0,
+            code: "aborted",
+            cause: err,
+          });
+        }
+
+        const wrapped = new AzLabsError(
+          timedOut
+            ? `AZ Labs Grocery API request timed out after ${this.timeoutMs}ms.`
+            : err instanceof Error
+              ? `Network error calling AZ Labs Grocery API: ${err.message}`
+              : "Network error calling AZ Labs Grocery API.",
+          {
+            status: 0,
+            code: timedOut ? "timeout" : "network_error",
+            cause: err,
+          },
+        );
+
+        lastError = wrapped;
+        if (attempt < this.maxRetries) {
+          await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
+          continue;
+        }
+        throw wrapped;
+      }
+    }
+
+    throw lastError instanceof Error
+      ? lastError
+      : new AzLabsError("Request failed after retries.", {
+          status: 0,
+          code: "request_failed",
+        });
+  }
+
+  private buildHttpError(
+    response: Response,
+    payload: unknown,
+    rateLimit: RateLimitInfo,
+  ): AzLabsError {
+    const body = (payload && typeof payload === "object" ? payload : {}) as ApiErrorBody;
+    const code = body.error?.code ?? `http_${response.status}`;
+    const message =
+      body.error?.message ??
+      `AZ Labs Grocery API returned HTTP ${response.status}${response.statusText ? ` ${response.statusText}` : ""}.`;
+    const details = body as Record<string, unknown>;
+
+    if (response.status === 400) {
+      return new AzLabsValidationError(message, {
+        status: 400,
+        code,
+        rateLimit,
+        details,
+      });
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      return new AzLabsAuthError(message, {
+        status: response.status,
+        code,
+        rateLimit,
+        details,
+        requiredPlan: body.error?.requiredPlan,
+      });
+    }
+
+    if (response.status === 404) {
+      return new AzLabsNotFoundError(message, {
+        status: 404,
+        code,
+        rateLimit,
+        details,
+      });
+    }
+
+    if (response.status === 429) {
+      return new AzLabsRateLimitError(message, {
+        status: 429,
+        code,
+        rateLimit,
+        details,
+        retryAfterSeconds: parseRetryAfterSeconds(response.headers),
+        resetsAt: body.error?.resets_at ?? body.resets_at,
+        upgradeUrl: body.error?.upgrade_url ?? body.upgrade_url,
+        planUrl: body.error?.plan_url ?? body.plan_url,
+      });
+    }
+
+    return new AzLabsError(message, {
+      status: response.status,
+      code,
+      rateLimit,
+      details,
+    });
+  }
+}
+
+export function createGroceryClient(config: GroceryClientConfig): GroceryClient {
+  return new GroceryClient(config);
+}

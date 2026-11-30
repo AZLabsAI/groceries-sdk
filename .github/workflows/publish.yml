@@ -1,0 +1,86 @@
+name: Publish Packages
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      publish_npm:
+        description: "Publish @azlabs/groceries and @azlabs/groceries-mcp to npm"
+        type: boolean
+        default: true
+      publish_pypi:
+        description: "Publish azlabs-groceries to PyPI"
+        type: boolean
+        default: true
+
+jobs:
+  verify:
+    name: Verify All Packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - run: npm run check:openapi
+      - run: npm ci
+      - run: npm run build
+      - run: npm run typecheck
+      - run: npm run test
+      - working-directory: packages/sdk-py
+        run: uv run --isolated --with-editable . --with pytest --with pytest-asyncio pytest -v
+
+  publish-npm:
+    name: Publish to npm
+    needs: verify
+    if: github.event_name == 'push' || inputs.publish_npm == true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          registry-url: "https://registry.npmjs.org"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Publish @azlabs/groceries
+        working-directory: packages/sdk-ts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --provenance
+      - name: Publish @azlabs/groceries-mcp
+        working-directory: packages/mcp
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish --access public --provenance
+
+  publish-pypi:
+    name: Publish to PyPI
+    needs: verify
+    if: github.event_name == 'push' || inputs.publish_pypi == true
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+      - name: Build sdist and wheel
+        working-directory: packages/sdk-py
+        run: uv build
+      - name: Publish with OIDC Trusted Publisher (or PYPI_API_TOKEN fallback)
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: packages/sdk-py/dist
+          password: ${{ secrets.PYPI_API_TOKEN }}

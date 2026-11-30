@@ -1,0 +1,25 @@
+# AZ Labs South Africa Grocery Data API — SDKs & MCP Server
+
+> Live South African grocery prices, promotions, GS1 barcode verification, and smart basket optimization across Pick n Pay, Checkers, Woolworths, Shoprite, and Makro.
+
+Base URL: `https://azlabs.ai/api/v1/grocery`
+Authentication: `Authorization: Bearer sk-azl-live-...` (free API key at https://azlabs.ai/dashboard)
+Live OpenAPI 3.1.0: https://azlabs.ai/api/v1/grocery/openapi.json
+Product Docs & Pricing: https://azlabs.ai/products/grocery-api
+
+## Official Packages
+- TypeScript / JavaScript SDK (zero dependencies, Node 18+/Edge/Workers/Browser): `npm install @azlabs/groceries` — https://github.com/AZLabsAI/groceries-sdk/tree/main/packages/sdk-ts
+- Official MCP Server (Cursor, Claude Desktop, Claude Code, Windsurf, VS Code): `npx -y @azlabs/groceries-mcp` (env `GROCERY_API_KEY` or `AZLABS_GROCERY_API_KEY`) — https://github.com/AZLabsAI/groceries-sdk/tree/main/packages/mcp
+- Python SDK (sync & async, Python 3.10+, `httpx` only): `pip install azlabs-groceries` — https://github.com/AZLabsAI/groceries-sdk/tree/main/packages/sdk-py
+
+## Specification & Documentation
+- [OpenAPI 3.1.0 Spec](https://raw.githubusercontent.com/AZLabsAI/groceries-sdk/main/openapi/grocery-api-v1.openapi.json): Complete machine-readable API contract for all 7 endpoints.
+- [Full LLM Reference](https://raw.githubusercontent.com/AZLabsAI/groceries-sdk/main/llms-full.txt): End-to-end guide, schemas, error/rate-limit rules, and copy-paste snippets for TypeScript, Python, and MCP.
+- [Repository README](https://github.com/AZLabsAI/groceries-sdk#readme): Setup snippets for Cursor, Claude, Windsurf, VS Code Copilot, Lovable, and Bolt.
+
+## Key Semantics for Agents
+- Always quote prices in ZAR (e.g. `R29.99`) and cite `pricedAt`.
+- Distinguish `cheapestStores` (confirmed in-stock) from `lowestPriceStores` (includes unknown-stock stores like Woolworths & Shoprite).
+- For barcodes (`GET /barcode/{ean}`), read `lookup.retailers` before stating a store does not stock an item (`unverifiable`, `not_searched`, and `not_in_plan` do not mean out of range).
+- Send shoppers to retailer product pages via `url`; this API never takes orders.
+- Failed/uncovered calls are refunded automatically (`X-AZL-Credits-Refunded: 1`).

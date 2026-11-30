@@ -1,0 +1,706 @@
+from __future__ import annotations
+
+import asyncio
+import random
+import time
+from email.utils import parsedate_to_datetime
+from typing import Any, Mapping, Sequence
+from urllib.parse import quote
+
+import httpx
+
+from .constants import (
+    DEFAULT_BASE_URL,
+    DEFAULT_MAX_RETRIES,
+    DEFAULT_RETRY_DELAY_SECONDS,
+    DEFAULT_TIMEOUT_SECONDS,
+    MAX_BASKET_ITEMS,
+    MAX_RETRY_DELAY_SECONDS,
+    AreaSlug,
+    IncludeOption,
+    SearchStoreFilter,
+    StoreSlug,
+)
+from .errors import (
+    AzLabsAuthError,
+    AzLabsError,
+    AzLabsNotFoundError,
+    AzLabsRateLimitError,
+    AzLabsValidationError,
+)
+from .models import (
+    BarcodeResponse,
+    BasketItemDict,
+    BasketItemInput,
+    CompareResponse,
+    OptimizeBasketResponse,
+    ProductResponse,
+    RateLimitInfo,
+    SearchResponse,
+    StoresResponse,
+)
+
+
+def _parse_int_header(headers: httpx.Headers, name: str) -> int | None:
+    raw = headers.get(name)
+    if raw is None or not raw.strip():
+        return None
+    try:
+        return int(raw.strip())
+    except ValueError:
+        return None
+
+
+def parse_rate_limit_headers(headers: httpx.Headers) -> RateLimitInfo:
+    limit = _parse_int_header(headers, "x-azl-ratelimit-limit")
+    remaining = _parse_int_header(headers, "x-azl-ratelimit-remaining")
+    if remaining is None:
+        remaining = _parse_int_header(headers, "x-azl-quota-remaining")
+    monthly_remaining = _parse_int_header(headers, "x-azl-monthly-remaining")
+    monthly_limit = _parse_int_header(headers, "x-azl-monthly-limit")
+    monthly_reset_raw = headers.get("x-azl-monthly-reset")
+    monthly_reset = monthly_reset_raw.strip() if monthly_reset_raw and monthly_reset_raw.strip() else None
+    refunded_raw = (headers.get("x-azl-credits-refunded") or "").strip().lower()
+    credits_refunded = refunded_raw in ("1", "true")
+    credits_charged = _parse_int_header(headers, "x-azl-credits-charged")
+
+    return RateLimitInfo(
+        limit=limit,
+        remaining=remaining,
+        monthly_remaining=monthly_remaining,
+        monthly_limit=monthly_limit,
+        monthly_reset=monthly_reset,
+        credits_refunded=credits_refunded,
+        credits_charged=credits_charged,
+    )
+
+
+def _parse_retry_after(headers: httpx.Headers) -> int | None:
+    raw = (headers.get("retry-after") or "").strip()
+    if not raw:
+        return None
+    if raw.isdigit():
+        return int(raw)
+    try:
+        dt = parsedate_to_datetime(raw)
+        return max(0, int(dt.timestamp() - time.time()))
+    except (TypeError, ValueError):
+        return None
+
+
+def _compute_backoff(base_delay: float, attempt: int) -> float:
+    if base_delay <= 0:
+        return 0.0
+    exp = min(base_delay * (2**attempt), MAX_RETRY_DELAY_SECONDS)
+    jitter = random.random() * exp * 0.25
+    return exp + jitter
+
+
+def _parse_json_body(response: httpx.Response) -> dict[str, Any]:
+    if not response.content:
+        return {}
+    try:
+        parsed = response.json()
+    except ValueError:
+        return {"raw": response.text}
+    if isinstance(parsed, dict):
+        return parsed
+    return {"data": parsed}
+
+
+def _build_http_error(
+    response: httpx.Response,
+    payload: dict[str, Any],
+    rate_limit: RateLimitInfo,
+) -> AzLabsError:
+    err_obj = payload.get("error") if isinstance(payload.get("error"), Mapping) else {}
+    code = str(err_obj.get("code") or f"http_{response.status_code}")
+    message = str(
+        err_obj.get("message")
+        or f"AZ Labs Grocery API returned HTTP {response.status_code}."
+    )
+
+    if response.status_code == 400:
+        return AzLabsValidationError(
+            message,
+            status=400,
+            code=code,
+            rate_limit=rate_limit,
+            details=payload,
+        )
+    if response.status_code in (401, 403):
+        return AzLabsAuthError(
+            message,
+            status=response.status_code,
+            code=code,
+            rate_limit=rate_limit,
+            details=payload,
+            required_plan=err_obj.get("requiredPlan"),
+        )
+    if response.status_code == 404:
+        return AzLabsNotFoundError(
+            message,
+            status=404,
+            code=code,
+            rate_limit=rate_limit,
+            details=payload,
+        )
+    if response.status_code == 429:
+        return AzLabsRateLimitError(
+            message,
+            status=429,
+            code=code,
+            rate_limit=rate_limit,
+            details=payload,
+            retry_after_seconds=_parse_retry_after(response.headers),
+            resets_at=err_obj.get("resets_at") or payload.get("resets_at"),
+            upgrade_url=err_obj.get("upgrade_url") or payload.get("upgrade_url"),
+            plan_url=err_obj.get("plan_url") or payload.get("plan_url"),
+        )
+    return AzLabsError(
+        message,
+        status=response.status_code,
+        code=code,
+        rate_limit=rate_limit,
+        details=payload,
+    )
+
+
+def _clean_params(params: Mapping[str, Any]) -> dict[str, str]:
+    return {
+        k: str(v)
+        for k, v in params.items()
+        if v is not None and v != ""
+    }
+
+
+def _serialize_basket_items(
+    items: Sequence[str | BasketItemInput | BasketItemDict | Mapping[str, Any]],
+) -> list[str | dict[str, Any]]:
+    if not items:
+        raise AzLabsValidationError(
+            'Parameter "items" must contain 1 to 15 item queries.',
+            code="missing_items",
+        )
+    if len(items) > MAX_BASKET_ITEMS:
+        raise AzLabsValidationError(
+            f"A basket request may include at most {MAX_BASKET_ITEMS} items.",
+            code="too_many_items",
+        )
+    serialized: list[str | dict[str, Any]] = []
+    for item in items:
+        if isinstance(item, str):
+            serialized.append(item)
+        elif isinstance(item, BasketItemInput):
+            serialized.append(item.to_payload())
+        elif isinstance(item, Mapping):
+            serialized.append(dict(item))
+        else:
+            raise AzLabsValidationError(
+                "Each basket item must be a string, BasketItemInput, or dict with a 'query' key.",
+                code="invalid_item",
+            )
+    return serialized
+
+
+class _BaseGroceryClient:
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        base_url: str = DEFAULT_BASE_URL,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        retry_delay: float = DEFAULT_RETRY_DELAY_SECONDS,
+    ) -> None:
+        if not isinstance(api_key, str) or not api_key.strip():
+            raise AzLabsValidationError(
+                "A non-empty api_key is required. Create a free key at https://azlabs.ai/dashboard.",
+                code="missing_api_key",
+            )
+        self._api_key = api_key.strip()
+        self._base_url = base_url.rstrip("/")
+        self._timeout = timeout
+        self._max_retries = max(0, int(max_retries))
+        self._retry_delay = max(0.0, float(retry_delay))
+        self.last_rate_limit: RateLimitInfo | None = None
+
+    def _headers(self) -> dict[str, str]:
+        return {
+            "Authorization": f"Bearer {self._api_key}",
+            "Accept": "application/json",
+        }
+
+
+class GroceryClient(_BaseGroceryClient):
+    """Synchronous client for the AZ Labs South Africa Grocery Data API."""
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        base_url: str = DEFAULT_BASE_URL,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        retry_delay: float = DEFAULT_RETRY_DELAY_SECONDS,
+        transport: httpx.BaseTransport | None = None,
+        http_client: httpx.Client | None = None,
+    ) -> None:
+        super().__init__(
+            api_key,
+            base_url=base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+            retry_delay=retry_delay,
+        )
+        self._owns_client = http_client is None
+        self._client = http_client or httpx.Client(
+            base_url=self._base_url,
+            timeout=self._timeout,
+            headers=self._headers(),
+            transport=transport,
+        )
+
+    def __enter__(self) -> GroceryClient:
+        return self
+
+    def __exit__(self, *args: object) -> None:
+        self.close()
+
+    def close(self) -> None:
+        if self._owns_client:
+            self._client.close()
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        json_body: Mapping[str, Any] | None = None,
+    ) -> tuple[dict[str, Any], RateLimitInfo]:
+        cleaned_params = _clean_params(params or {})
+        last_error: Exception | None = None
+
+        for attempt in range(self._max_retries + 1):
+            try:
+                response = self._client.request(
+                    method,
+                    path,
+                    params=cleaned_params or None,
+                    json=json_body,
+                    headers=self._headers(),
+                )
+            except httpx.HTTPError as exc:
+                last_error = AzLabsError(
+                    f"Network error calling AZ Labs Grocery API: {exc}",
+                    status=0,
+                    code="timeout" if isinstance(exc, httpx.TimeoutException) else "network_error",
+                )
+                if attempt < self._max_retries:
+                    delay = _compute_backoff(self._retry_delay, attempt)
+                    if delay > 0:
+                        time.sleep(delay)
+                    continue
+                raise last_error from exc
+
+            rate_limit = parse_rate_limit_headers(response.headers)
+            self.last_rate_limit = rate_limit
+            payload = _parse_json_body(response)
+
+            if response.is_success:
+                return payload, rate_limit
+
+            err = _build_http_error(response, payload, rate_limit)
+            if response.status_code >= 500 and attempt < self._max_retries:
+                last_error = err
+                delay = _compute_backoff(self._retry_delay, attempt)
+                if delay > 0:
+                    time.sleep(delay)
+                continue
+            raise err
+
+        raise last_error or AzLabsError("Request failed after retries.")
+
+    def compare(
+        self,
+        query: str,
+        *,
+        area: AreaSlug | str | None = None,
+        limit: int | None = None,
+        include: IncludeOption | str | None = None,
+        postcode: str | None = None,
+        store_id: str | None = None,
+    ) -> CompareResponse:
+        trimmed = query.strip()
+        if not trimmed:
+            raise AzLabsValidationError('Parameter "query" must be non-empty.', code="missing_query")
+        data, rate_limit = self._request(
+            "GET",
+            "/compare",
+            params={
+                "q": trimmed,
+                "area": area,
+                "limit": limit,
+                "include": include,
+                "postcode": postcode,
+                "store_id": store_id,
+            },
+        )
+        return CompareResponse.from_dict(data, rate_limit)
+
+    def search(
+        self,
+        query: str,
+        *,
+        store: SearchStoreFilter | str | None = None,
+        area: AreaSlug | str | None = None,
+        limit: int | None = None,
+        include: IncludeOption | str | None = None,
+        postcode: str | None = None,
+        store_id: str | None = None,
+    ) -> SearchResponse:
+        trimmed = query.strip()
+        if not trimmed:
+            raise AzLabsValidationError('Parameter "query" must be non-empty.', code="missing_query")
+        data, rate_limit = self._request(
+            "GET",
+            "/search",
+            params={
+                "q": trimmed,
+                "store": store,
+                "area": area,
+                "limit": limit,
+                "include": include,
+                "postcode": postcode,
+                "store_id": store_id,
+            },
+        )
+        return SearchResponse.from_dict(data, rate_limit)
+
+    def get_product(
+        self,
+        store: StoreSlug | str,
+        product_id: str,
+        *,
+        include: IncludeOption | str | None = None,
+    ) -> ProductResponse:
+        trimmed_store = store.strip().lower()
+        trimmed_id = product_id.strip()
+        if not trimmed_store:
+            raise AzLabsValidationError('Parameter "store" is required.', code="invalid_store")
+        if not trimmed_id:
+            raise AzLabsValidationError(
+                'Parameter "product_id" is required.', code="missing_parameter"
+            )
+        data, rate_limit = self._request(
+            "GET",
+            "/products",
+            params={"store": trimmed_store, "id": trimmed_id, "include": include},
+        )
+        return ProductResponse.from_dict(data, rate_limit)
+
+    def lookup_barcode(
+        self,
+        ean: str,
+        *,
+        area: AreaSlug | str | None = None,
+    ) -> BarcodeResponse:
+        trimmed = ean.strip()
+        if not trimmed:
+            raise AzLabsValidationError(
+                'Parameter "ean" must be a non-empty barcode string.',
+                code="invalid_barcode",
+            )
+        data, rate_limit = self._request(
+            "GET",
+            f"/barcode/{quote(trimmed, safe='')}",
+            params={"area": area},
+        )
+        return BarcodeResponse.from_dict(data, rate_limit)
+
+    def list_stores(self) -> StoresResponse:
+        data, rate_limit = self._request("GET", "/stores")
+        return StoresResponse.from_dict(data, rate_limit)
+
+    def optimize_basket(
+        self,
+        items: Sequence[str | BasketItemInput | BasketItemDict | Mapping[str, Any]],
+        *,
+        area: AreaSlug | str | None = None,
+        include: IncludeOption | str | None = None,
+        include_delivery_fees: bool = False,
+        by_store_by_item: Mapping[str, Mapping[str, Sequence[Mapping[str, Any]]]] | None = None,
+    ) -> OptimizeBasketResponse:
+        body: dict[str, Any] = {
+            "items": _serialize_basket_items(items),
+            "includeDeliveryFees": bool(include_delivery_fees),
+        }
+        if area is not None:
+            body["area"] = area
+        if include is not None:
+            body["include"] = include
+        if by_store_by_item is not None:
+            body["byStoreByItem"] = by_store_by_item
+        data, rate_limit = self._request("POST", "/optimize-basket", json_body=body)
+        return OptimizeBasketResponse.from_dict(data, rate_limit)
+
+    def compare_payload(
+        self,
+        by_store: Mapping[str, Sequence[Mapping[str, Any]]],
+        *,
+        query: str | None = None,
+        area: AreaSlug | str | None = None,
+        include: IncludeOption | str | None = None,
+    ) -> CompareResponse:
+        if not by_store:
+            raise AzLabsValidationError(
+                'Parameter "by_store" must contain at least one store product list.',
+                code="missing_by_store",
+            )
+        body: dict[str, Any] = {"byStore": by_store}
+        if query is not None:
+            body["query"] = query
+        if area is not None:
+            body["area"] = area
+        if include is not None:
+            body["include"] = include
+        data, rate_limit = self._request("POST", "/compare-payload", json_body=body)
+        return CompareResponse.from_dict(data, rate_limit)
+
+
+class AsyncGroceryClient(_BaseGroceryClient):
+    """Asynchronous client for the AZ Labs South Africa Grocery Data API."""
+
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        base_url: str = DEFAULT_BASE_URL,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
+        max_retries: int = DEFAULT_MAX_RETRIES,
+        retry_delay: float = DEFAULT_RETRY_DELAY_SECONDS,
+        transport: httpx.AsyncBaseTransport | None = None,
+        http_client: httpx.AsyncClient | None = None,
+    ) -> None:
+        super().__init__(
+            api_key,
+            base_url=base_url,
+            timeout=timeout,
+            max_retries=max_retries,
+            retry_delay=retry_delay,
+        )
+        self._owns_client = http_client is None
+        self._client = http_client or httpx.AsyncClient(
+            base_url=self._base_url,
+            timeout=self._timeout,
+            headers=self._headers(),
+            transport=transport,
+        )
+
+    async def __aenter__(self) -> AsyncGroceryClient:
+        return self
+
+    async def __aexit__(self, *args: object) -> None:
+        await self.aclose()
+
+    async def aclose(self) -> None:
+        if self._owns_client:
+            await self._client.aclose()
+
+    async def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        params: Mapping[str, Any] | None = None,
+        json_body: Mapping[str, Any] | None = None,
+    ) -> tuple[dict[str, Any], RateLimitInfo]:
+        cleaned_params = _clean_params(params or {})
+        last_error: Exception | None = None
+
+        for attempt in range(self._max_retries + 1):
+            try:
+                response = await self._client.request(
+                    method,
+                    path,
+                    params=cleaned_params or None,
+                    json=json_body,
+                    headers=self._headers(),
+                )
+            except httpx.HTTPError as exc:
+                last_error = AzLabsError(
+                    f"Network error calling AZ Labs Grocery API: {exc}",
+                    status=0,
+                    code="timeout" if isinstance(exc, httpx.TimeoutException) else "network_error",
+                )
+                if attempt < self._max_retries:
+                    delay = _compute_backoff(self._retry_delay, attempt)
+                    if delay > 0:
+                        await asyncio.sleep(delay)
+                    continue
+                raise last_error from exc
+
+            rate_limit = parse_rate_limit_headers(response.headers)
+            self.last_rate_limit = rate_limit
+            payload = _parse_json_body(response)
+
+            if response.is_success:
+                return payload, rate_limit
+
+            err = _build_http_error(response, payload, rate_limit)
+            if response.status_code >= 500 and attempt < self._max_retries:
+                last_error = err
+                delay = _compute_backoff(self._retry_delay, attempt)
+                if delay > 0:
+                    await asyncio.sleep(delay)
+                continue
+            raise err
+
+        raise last_error or AzLabsError("Request failed after retries.")
+
+    async def compare(
+        self,
+        query: str,
+        *,
+        area: AreaSlug | str | None = None,
+        limit: int | None = None,
+        include: IncludeOption | str | None = None,
+        postcode: str | None = None,
+        store_id: str | None = None,
+    ) -> CompareResponse:
+        trimmed = query.strip()
+        if not trimmed:
+            raise AzLabsValidationError('Parameter "query" must be non-empty.', code="missing_query")
+        data, rate_limit = await self._request(
+            "GET",
+            "/compare",
+            params={
+                "q": trimmed,
+                "area": area,
+                "limit": limit,
+                "include": include,
+                "postcode": postcode,
+                "store_id": store_id,
+            },
+        )
+        return CompareResponse.from_dict(data, rate_limit)
+
+    async def search(
+        self,
+        query: str,
+        *,
+        store: SearchStoreFilter | str | None = None,
+        area: AreaSlug | str | None = None,
+        limit: int | None = None,
+        include: IncludeOption | str | None = None,
+        postcode: str | None = None,
+        store_id: str | None = None,
+    ) -> SearchResponse:
+        trimmed = query.strip()
+        if not trimmed:
+            raise AzLabsValidationError('Parameter "query" must be non-empty.', code="missing_query")
+        data, rate_limit = await self._request(
+            "GET",
+            "/search",
+            params={
+                "q": trimmed,
+                "store": store,
+                "area": area,
+                "limit": limit,
+                "include": include,
+                "postcode": postcode,
+                "store_id": store_id,
+            },
+        )
+        return SearchResponse.from_dict(data, rate_limit)
+
+    async def get_product(
+        self,
+        store: StoreSlug | str,
+        product_id: str,
+        *,
+        include: IncludeOption | str | None = None,
+    ) -> ProductResponse:
+        trimmed_store = store.strip().lower()
+        trimmed_id = product_id.strip()
+        if not trimmed_store:
+            raise AzLabsValidationError('Parameter "store" is required.', code="invalid_store")
+        if not trimmed_id:
+            raise AzLabsValidationError(
+                'Parameter "product_id" is required.', code="missing_parameter"
+            )
+        data, rate_limit = await self._request(
+            "GET",
+            "/products",
+            params={"store": trimmed_store, "id": trimmed_id, "include": include},
+        )
+        return ProductResponse.from_dict(data, rate_limit)
+
+    async def lookup_barcode(
+        self,
+        ean: str,
+        *,
+        area: AreaSlug | str | None = None,
+    ) -> BarcodeResponse:
+        trimmed = ean.strip()
+        if not trimmed:
+            raise AzLabsValidationError(
+                'Parameter "ean" must be a non-empty barcode string.',
+                code="invalid_barcode",
+            )
+        data, rate_limit = await self._request(
+            "GET",
+            f"/barcode/{quote(trimmed, safe='')}",
+            params={"area": area},
+        )
+        return BarcodeResponse.from_dict(data, rate_limit)
+
+    async def list_stores(self) -> StoresResponse:
+        data, rate_limit = await self._request("GET", "/stores")
+        return StoresResponse.from_dict(data, rate_limit)
+
+    async def optimize_basket(
+        self,
+        items: Sequence[str | BasketItemInput | BasketItemDict | Mapping[str, Any]],
+        *,
+        area: AreaSlug | str | None = None,
+        include: IncludeOption | str | None = None,
+        include_delivery_fees: bool = False,
+        by_store_by_item: Mapping[str, Mapping[str, Sequence[Mapping[str, Any]]]] | None = None,
+    ) -> OptimizeBasketResponse:
+        body: dict[str, Any] = {
+            "items": _serialize_basket_items(items),
+            "includeDeliveryFees": bool(include_delivery_fees),
+        }
+        if area is not None:
+            body["area"] = area
+        if include is not None:
+            body["include"] = include
+        if by_store_by_item is not None:
+            body["byStoreByItem"] = by_store_by_item
+        data, rate_limit = await self._request("POST", "/optimize-basket", json_body=body)
+        return OptimizeBasketResponse.from_dict(data, rate_limit)
+
+    async def compare_payload(
+        self,
+        by_store: Mapping[str, Sequence[Mapping[str, Any]]],
+        *,
+        query: str | None = None,
+        area: AreaSlug | str | None = None,
+        include: IncludeOption | str | None = None,
+    ) -> CompareResponse:
+        if not by_store:
+            raise AzLabsValidationError(
+                'Parameter "by_store" must contain at least one store product list.',
+                code="missing_by_store",
+            )
+        body: dict[str, Any] = {"byStore": by_store}
+        if query is not None:
+            body["query"] = query
+        if area is not None:
+            body["area"] = area
+        if include is not None:
+            body["include"] = include
+        data, rate_limit = await self._request("POST", "/compare-payload", json_body=body)
+        return CompareResponse.from_dict(data, rate_limit)
