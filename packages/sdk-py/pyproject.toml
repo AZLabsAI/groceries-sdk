@@ -52,8 +52,8 @@ dev = [
 [project.urls]
 Homepage = "https://azlabs.ai/products/grocery-api"
 Documentation = "https://azlabs.ai/products/grocery-api#developers"
-Repository = "https://github.com/AZLabsAI/groceries-sdk"
-Issues = "https://github.com/AZLabsAI/groceries-sdk/issues"
+Repository = "https://gitlab.com/azlabs-ai/groceries-sdk"
+Issues = "https://gitlab.com/azlabs-ai/groceries-sdk/-/issues"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/azlabs_groceries"]

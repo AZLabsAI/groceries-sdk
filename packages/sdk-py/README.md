@@ -66,4 +66,4 @@ asyncio.run(main())
 
 - Documentation & Pricing: [https://azlabs.ai/products/grocery-api](https://azlabs.ai/products/grocery-api)
 - Free API Keys: [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard)
-- Monorepo, OpenAPI 3.1 Spec & MCP Server: [https://github.com/AZLabsAI/groceries-sdk](https://github.com/AZLabsAI/groceries-sdk)
+- Monorepo, OpenAPI 3.1 Spec & MCP Server: [https://gitlab.com/azlabs-ai/groceries-sdk](https://gitlab.com/azlabs-ai/groceries-sdk)

@@ -1,0 +1,83 @@
+stages: [verify, publish-npm, publish-pypi]
+
+default:
+  interruptible: true
+
+.node: &node
+  image: node:22
+  cache: { key: { files: [package-lock.json] }, paths: [.npm/] }
+  before_script: [npm ci --cache .npm --prefer-offline]
+
+.tag_only: &tag_only
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/'
+
+openapi:
+  stage: verify
+  image: node:22
+  script: [npm run check:openapi]
+  rules: [{ if: '$CI_PIPELINE_SOURCE == "merge_request_event"' }, { if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }, { if: '$CI_COMMIT_TAG' }]
+
+node-packages:
+  <<: *node
+  stage: verify
+  script:
+    - npm run build && npm run typecheck && npm run test
+    - npm pack --dry-run --workspace=@azlabs/groceries
+    - npm pack --dry-run --workspace=@azlabs/groceries-mcp
+  rules: [{ if: '$CI_PIPELINE_SOURCE == "merge_request_event"' }, { if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }, { if: '$CI_COMMIT_TAG' }]
+
+python-sdk:
+  stage: verify
+  image: python:$PY
+  parallel: { matrix: [{ PY: ["3.10", "3.12", "3.13"] }] }
+  before_script: [pip install uv]
+  script:
+    - cd packages/sdk-py
+    - uv run --isolated --with-editable . --with pytest --with pytest-asyncio pytest -v
+    - uv build
+  rules: [{ if: '$CI_PIPELINE_SOURCE == "merge_request_event"' }, { if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH' }, { if: '$CI_COMMIT_TAG' }]
+
+# --- publish on tag v*.*.* (needs: stage ordering gives verify -> SDK -> MCP) ---
+publish-npm-sdk:
+  <<: [*node, *tag_only]
+  stage: publish-npm
+  id_tokens:
+    SIGSTORE_ID_TOKEN: { aud: sigstore }                 # provenance (verify against npm docs when enabling)
+    NPM_ID_TOKEN: { aud: "npm:registry.npmjs.org" }      # Trusted Publishing phase
+  script:
+    - npm run build
+    - |
+      # Phase 1: NPM_TOKEN (masked + protected + protected tag v*). Phase 2: delete NPM_TOKEN, OIDC takes over.
+      if [ -n "${NPM_TOKEN:-}" ]; then echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc; fi
+    - cd packages/sdk-ts && npm publish --access public --provenance
+  environment: npm-production
+
+publish-npm-mcp:
+  <<: [*node, *tag_only]
+  stage: publish-npm
+  needs: [publish-npm-sdk, node-packages]   # SDK first; MCP depends on it
+  id_tokens:
+    SIGSTORE_ID_TOKEN: { aud: sigstore }
+    NPM_ID_TOKEN: { aud: "npm:registry.npmjs.org" }
+  script:
+    - npm run build
+    - if [ -n "${NPM_TOKEN:-}" ]; then echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > ~/.npmrc; fi
+    - cd packages/mcp && npm publish --access public --provenance
+  environment: npm-production
+
+publish-pypi:
+  stage: publish-pypi
+  image: python:3.12
+  <<: *tag_only
+  needs: [python-sdk]
+  id_tokens:
+    PYPI_ID_TOKEN: { aud: pypi }          # Trusted Publishing (no secret)
+  script:
+    - pip install uv twine
+    - cd packages/sdk-py && uv build
+    # Fallback: if PYPI_API_TOKEN (masked, protected) is set, use it; else twine uses the OIDC token.
+    - |
+      if [ -n "${PYPI_API_TOKEN:-}" ]; then TWINE_USERNAME=__token__ TWINE_PASSWORD="$PYPI_API_TOKEN" twine upload dist/*;
+      else twine upload dist/*; fi
+  environment: pypi-production

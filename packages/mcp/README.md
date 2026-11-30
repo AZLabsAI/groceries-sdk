@@ -127,7 +127,7 @@ Add to `.vscode/mcp.json`:
 For browser-hosted AI builders (**Lovable**, **Bolt.new**, v0, Replit) that generate full-stack TypeScript apps:
 
 1. Add `@azlabs/groceries` to your project (`npm install @azlabs/groceries`) and set `GROCERY_API_KEY` as a backend secret/environment variable.
-2. Point the builder at the live OpenAPI 3.1.0 spec (`https://azlabs.ai/api/v1/grocery/openapi.json`) or `llms.txt` (`https://raw.githubusercontent.com/AZLabsAI/groceries-sdk/main/llms.txt`) so it scaffolds typed server routes calling `createGroceryClient({ apiKey: process.env.GROCERY_API_KEY! })`.
+2. Point the builder at the live OpenAPI 3.1.0 spec (`https://azlabs.ai/api/v1/grocery/openapi.json`) or `llms.txt` (`https://gitlab.com/azlabs-ai/groceries-sdk/-/raw/main/llms.txt`) so it scaffolds typed server routes calling `createGroceryClient({ apiKey: process.env.GROCERY_API_KEY! })`.
 3. Never expose `GROCERY_API_KEY` in client-side browser bundles — proxy calls through a server route or Edge Function.
 
 ## Example Prompts
@@ -140,4 +140,4 @@ For browser-hosted AI builders (**Lovable**, **Bolt.new**, v0, Replit) that gene
 
 - Documentation & Pricing: [https://azlabs.ai/products/grocery-api](https://azlabs.ai/products/grocery-api)
 - Free API Keys: [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard)
-- Source & OpenAPI Spec: [https://github.com/AZLabsAI/groceries-sdk](https://github.com/AZLabsAI/groceries-sdk)
+- Source & OpenAPI Spec: [https://gitlab.com/azlabs-ai/groceries-sdk](https://gitlab.com/azlabs-ai/groceries-sdk)
