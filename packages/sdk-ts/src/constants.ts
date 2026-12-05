@@ -8,6 +8,12 @@ export const MAX_BASKET_ITEMS = 15;
 export const ALL_STORES = ["pnp", "checkers", "shoprite", "woolworths", "makro"] as const;
 export type StoreSlug = (typeof ALL_STORES)[number];
 
+export const COUNTRIES = ["ZA", "US", "CA", "FR", "GB", "AU"] as const;
+export type CountryCode = (typeof COUNTRIES)[number];
+
+/** Extra South African retailers served with ?country=ZA (SPAR SA is za_spar). */
+export const ZA_EXTRA_STORES = ["za_spar", "za_takealot", "za_dischem", "za_faithfultonature", "za_wellnesswarehouse"] as const;
+
 export const STORE_NAMES: Record<StoreSlug, string> = {
   pnp: "Pick n Pay",
   checkers: "Checkers",

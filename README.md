@@ -1,6 +1,6 @@
 # AZ Labs Groceries API: CLI, Agent Skill, TypeScript & Python SDKs, and optional MCP Server
 
-Live supermarket price data, basket optimization and barcode matching across major retailers, built to scale across markets. Currently live across **Pick n Pay, Checkers, Woolworths, Shoprite and Makro** with 9 regional area slugs. Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.
+Live supermarket price data, basket optimization and barcode matching across **109 stores in 6 countries**: ZA (10, incl. SPAR SA), US (36), CA (33), FR (11), GB (10) and AU (9). Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.
 
 [![OpenAPI 3.1.0](https://img.shields.io/badge/OpenAPI-3.1.0-6BA539?logo=openapiinitiative&logoColor=white)](./openapi/grocery-api-v1.openapi.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -10,7 +10,7 @@ Live supermarket price data, basket optimization and barcode matching across maj
 - GitLab: https://gitlab.com/azlabs-ai/groceries-sdk
 - Live OpenAPI 3.1 spec: https://azlabs.ai/api/v1/grocery/openapi.json
 
-> **Free API keys:** create a key (`sk-azl-live-...`) in 30 seconds at **https://azlabs.ai/dashboard**. Public retail prices are passed through at **R0.00**.
+> **Free API keys:** create a key (`sk-azl-live-...`) in 30 seconds at **https://azlabs.ai/account**. Public retail prices are passed through at **R0.00**.
 
 ---
 
@@ -27,29 +27,42 @@ Live supermarket price data, basket optimization and barcode matching across maj
 
 ## Current Live Coverage
 
-**Retailers (5):**
+**109 stores across 6 countries** (pass `--country ZA|US|CA|FR|GB|AU`, default `ZA`): `ZA` 10 stores including **SPAR SA** (`za_spar`), `US` 36, `CA` 33, `FR` 11, `GB` 10, `AU` 9. Run `azlabs-groceries stores --country XX` for each country's retailer ids.
+
+**Plans:** South Africa Free 3 stores, Starter 6 (incl. SPAR), Pro all 10 plus global. International: Free 3, Starter up to 8, Pro all stores.
+
+**South African core retailers (5):**
 - **Pick n Pay** (`pnp`): live shelf price, promotions, live stock, EAN barcodes
 - **Checkers** (`checkers`): live shelf and Xtra Savings prices, live stock, EAN barcodes
 - **Shoprite** (`shoprite`): browse-store prices, promotions, EAN barcodes (no stock published)
 - **Woolworths** (`woolworths`): regional pricing zones, branded EAN barcodes (no stock published)
 - **Makro** (`makro`): delivery-postcode pricing and availability across all 9 areas (no barcodes published)
 
-**Area slugs (`area`):** `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`.
+**Area slugs (`area`, South Africa only):** `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`.
+
+> **Publish status:** `@azlabs/groceries`, `@azlabs/groceries-mcp` and PyPI `azlabs-groceries` are **not published yet**. Use the installers below (or build from source) until they are.
 
 ---
 
 ## 1. CLI + Agent Skill (start here, 2-second install)
 
-The CLI needs no tool schemas in an agent's context, so it uses far fewer tokens than MCP, and returns all 5 retailers normalized in under 1 second. Requires Node 18+ (macOS or Linux), zero dependencies, no `git clone` or `npm install`:
+The CLI needs no tool schemas in an agent's context, so it uses far fewer tokens than MCP. Requires Node 18+, zero dependencies, no `git clone` or `npm install`. Works natively on Windows, Linux and macOS:
 
 ```bash
+# macOS / Linux
 curl -fsSL https://azlabs.ai/install/groceries.sh | sh
 ```
 
-That single command installs:
-- `~/.local/bin/azlabs-groceries` (standalone CLI binary)
+```powershell
+# Windows (PowerShell 5.1+ or 7+)
+irm https://azlabs.ai/install/groceries.ps1 | iex
+```
+
+Each installer puts the standalone CLI on your `PATH` and copies the skill to:
 - `~/.agents/skills/azlabs-groceries/SKILL.md` (Cursor, Codex, Antigravity, OpenCode, Windsurf, Pi, Aside)
 - `~/.claude/skills/azlabs-groceries/SKILL.md` (Claude Code)
+
+macOS/Linux: `~/.local/bin/azlabs-groceries`. Windows: `%LOCALAPPDATA%\azlabs\bin\azlabs-groceries.cmd` (added to your User `PATH`; open a new terminal). The raw files are at https://azlabs.ai/install/azlabs-groceries.mjs and https://azlabs.ai/install/SKILL.md. From a clone, `./install.sh` or `./install.ps1` do the same.
 
 You can also install the skill alone with `npx skills add AZLabsAI/groceries-sdk`, or build from source with `npm install && npm run build && npm link --workspace=@azlabs/groceries`.
 
@@ -69,8 +82,10 @@ set -a; . ./.env; set +a
 ### Commands
 
 ```bash
-azlabs-groceries stores                                    # retailers and plan coverage (no quota cost)
-azlabs-groceries compare "2L Coke" --area gauteng          # one product across retailers
+azlabs-groceries stores --country FR                       # retailers and plan coverage (no quota cost)
+azlabs-groceries compare "2L Coke" --area gauteng          # one product across retailers (South Africa)
+azlabs-groceries compare "milk 1L" --country AU            # ZA, US, CA, FR, GB, AU
+azlabs-groceries search "bread" --country ZA --retailers za_spar   # SPAR SA
 azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
 azlabs-groceries barcode 5449000009067                     # EAN-8, UPC-A, EAN-13, GTIN-14
 azlabs-groceries basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
@@ -85,9 +100,11 @@ Add `--json` for machine-readable output. Exit codes: `0` ok, `1` API or network
 Paste this into Aside, Claude Code, Cursor, Codex, Antigravity, OpenCode, Windsurf or Pi:
 
 ```text
-Install the AZ Labs Groceries CLI and Agent Skill with `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`.
-Grab my AZLABS_API_KEY from https://azlabs.ai/dashboard (or ask me to paste it), save it safely with `chmod 600` without echoing or committing it.
-Run `azlabs-groceries compare "2L Coke"` to verify live prices and show me the result.
+Detect my OS and confirm Node.js 18+ is installed. Install the AZ Labs Groceries CLI and Agent Skill:
+macOS/Linux: `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell: `irm https://azlabs.ai/install/groceries.ps1 | iex`.
+Also run `npx skills add AZLabsAI/groceries-sdk` for my active agent harness. Coverage is 109 stores in 6 countries (ZA incl. SPAR SA, US, CA, FR, GB, AU) via `--country`.
+Get my AZLABS_API_KEY from https://azlabs.ai/account (or ask me to paste it) and store it as a user environment variable without echoing, logging or committing it.
+Run `azlabs-groceries compare "2L Coke" --country ZA` to verify live prices and show me the result.
 ```
 
 ---
@@ -95,8 +112,8 @@ Run `azlabs-groceries compare "2L Coke"` to verify live prices and show me the r
 ## 2. TypeScript SDK (`@azlabs/groceries`)
 
 ```bash
-# Standard
-npm install @azlabs/groceries
+# Standard (npm package not published yet; use the source build below)
+# npm install @azlabs/groceries
 
 # Immediate, straight from the repository
 git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk
@@ -130,8 +147,8 @@ console.log("Quota remaining today:", basket.rateLimit.remaining);
 ## 3. Python SDK (`azlabs-groceries`)
 
 ```bash
-# Standard
-pip install azlabs-groceries
+# Standard (PyPI package not published yet; use the git install below)
+# pip install azlabs-groceries
 
 # Immediate, straight from the repository
 pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"
@@ -166,10 +183,10 @@ Async usage is identical with `async with AsyncGroceryClient(api_key=...) as cli
 If your tool works best with MCP, run the server over stdio. It reads `AZLABS_API_KEY` (aliases: `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`).
 
 ```bash
-AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE npx -y @azlabs/groceries-mcp
+AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE node packages/mcp/dist/cli.js
 ```
 
-Standard npm install uses `npx -y @azlabs/groceries-mcp`. From a clone, build it and point your client at `node /path/to/groceries-sdk/packages/mcp/dist/cli.js`.
+Once published, `npx -y @azlabs/groceries-mcp` will work. Today, from a clone, build it and point your client at `node /path/to/groceries-sdk/packages/mcp/dist/cli.js`.
 
 It exposes **6 tools** (`compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`) and **2 resources** (`azlabs://grocery/openapi`, `azlabs://grocery/guide`).
 
@@ -198,7 +215,7 @@ For Antigravity, add the same block through its MCP settings (Manage MCP Servers
 ```bash
 claude mcp add azlabs-groceries \
   -e AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE \
-  -- npx -y @azlabs/groceries-mcp
+  -- node /ABSOLUTE/PATH/TO/groceries-sdk/packages/mcp/dist/cli.js
 ```
 
 ### VS Code (`.vscode/mcp.json`)
@@ -209,7 +226,7 @@ claude mcp add azlabs-groceries \
     {
       "type": "promptString",
       "id": "azlabs-api-key",
-      "description": "AZ Labs Groceries API key (https://azlabs.ai/dashboard)",
+      "description": "AZ Labs Groceries API key (https://azlabs.ai/account)",
       "password": true
     }
   ],

@@ -9,7 +9,7 @@
  * and returns the intended exit code (0 ok, 1 runtime/API error, 2 usage error).
  */
 import { createGroceryClient } from "./client";
-import { ALL_STORES, AREA_SLUGS, DEFAULT_BASE_URL, MAX_BASKET_ITEMS } from "./constants";
+import { ALL_STORES, AREA_SLUGS, COUNTRIES, ZA_EXTRA_STORES, DEFAULT_BASE_URL, MAX_BASKET_ITEMS } from "./constants";
 import type { StoreSlug } from "./constants";
 import { AzLabsAuthError, AzLabsError, AzLabsRateLimitError } from "./errors";
 import type {
@@ -29,7 +29,7 @@ import type {
 
 export const CLI_NAME = "azlabs-groceries";
 export const CLI_VERSION = "1.0.0";
-export const DASHBOARD_URL = "https://azlabs.ai/dashboard";
+export const DASHBOARD_URL = "https://azlabs.ai/account";
 
 export interface CliIO {
   stdout: (text: string) => void;
@@ -45,6 +45,7 @@ export interface ParsedArgs {
   command: string | null;
   positionals: string[];
   area?: string;
+  country?: string;
   retailers?: string;
   limit?: string;
   apiKey?: string;
@@ -62,8 +63,9 @@ export class UsageError extends Error {
   }
 }
 
-const VALUE_FLAGS: Record<string, "area" | "retailers" | "limit" | "apiKey" | "baseUrl"> = {
+const VALUE_FLAGS: Record<string, "area" | "country" | "retailers" | "limit" | "apiKey" | "baseUrl"> = {
   "--area": "area",
+  "--country": "country",
   "--retailers": "retailers",
   "--limit": "limit",
   "--api-key": "apiKey",
@@ -143,7 +145,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
 
 export function helpText(): string {
   return `${CLI_NAME} ${CLI_VERSION}
-AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across Pick n Pay, Checkers, Woolworths, Shoprite and Makro.
+AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across 109 stores in 6 countries (ZA incl. SPAR SA, US, CA, FR, GB, AU).
 
 Usage:
   ${CLI_NAME} <command> [arguments] [options]
@@ -158,9 +160,10 @@ Commands:
   openapi                          Show the live OpenAPI 3.1 spec summary (no API key needed)
 
 Options:
-  --area <slug>                    Province (default: western-cape). One of:
+  --country <code>                 Country: ${COUNTRIES.join(", ")} (default: ZA; ZA includes SPAR as za_spar)
+  --area <slug>                    South Africa only. Province (default: western-cape). One of:
                                    ${AREA_SLUGS.join(", ")}
-  --retailers <a,b,...>            Limit to retailers: ${ALL_STORES.join(", ")}
+  --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
                                    (compare, search)
   --limit <n>                      Max results per retailer (compare, search)
   --delivery                       Include delivery fees (basket)
@@ -177,6 +180,8 @@ Notes:
 Examples:
   export AZLABS_API_KEY=sk-azl-live-...
   ${CLI_NAME} compare "2L Coke" --area gauteng
+  ${CLI_NAME} compare "milk 1L" --country FR
+  ${CLI_NAME} search "bread" --country ZA --retailers za_spar
   ${CLI_NAME} search "full cream milk" --retailers pnp,checkers --limit 3
   ${CLI_NAME} barcode 5449000009067
   ${CLI_NAME} basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
@@ -200,7 +205,16 @@ function parseArea(value: string | undefined): AreaSlug | undefined {
   return slug as AreaSlug;
 }
 
-function parseRetailers(value: string | undefined): StoreSlug[] | undefined {
+function parseCountry(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const code = value.trim().toUpperCase();
+  if (!(COUNTRIES as readonly string[]).includes(code)) {
+    throw new UsageError(`Invalid --country "${value}". Valid countries: ${COUNTRIES.join(", ")}.`);
+  }
+  return code;
+}
+
+function parseRetailers(value: string | undefined, country?: string): string[] | undefined {
   if (value === undefined) return undefined;
   const slugs = value
     .split(",")
@@ -209,12 +223,17 @@ function parseRetailers(value: string | undefined): StoreSlug[] | undefined {
   if (slugs.length === 0) {
     throw new UsageError(`--retailers needs at least one of: ${ALL_STORES.join(", ")}.`);
   }
+  if (country && country !== "ZA") {
+    // International retailer ids (for example fr_leclerc) are validated by the API; "stores --country XX" lists them.
+    return [...new Set(slugs)];
+  }
+  const valid: readonly string[] = [...ALL_STORES, ...ZA_EXTRA_STORES];
   for (const slug of slugs) {
-    if (!(ALL_STORES as readonly string[]).includes(slug)) {
-      throw new UsageError(`Unknown retailer "${slug}". Valid retailers: ${ALL_STORES.join(", ")}.`);
+    if (!valid.includes(slug)) {
+      throw new UsageError(`Unknown retailer "${slug}". Valid retailers: ${valid.join(", ")}.`);
     }
   }
-  return [...new Set(slugs)] as StoreSlug[];
+  return [...new Set(slugs)];
 }
 
 function parseLimit(value: string | undefined): number | undefined {
@@ -597,6 +616,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
   try {
     const baseUrl = (args.baseUrl ?? io.env.GROCERY_API_BASE_URL ?? DEFAULT_BASE_URL).trim();
     const area = parseArea(args.area);
+    const country = parseCountry(args.country);
     const emit = (value: unknown, formatted: () => string) => io.stdout(args.json ? json(value) : formatted());
 
     if (command === "openapi") {
@@ -606,7 +626,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
     }
 
     // Validate arguments before requiring a key so usage mistakes are reported first.
-    const retailers = parseRetailers(args.retailers);
+    const retailers = parseRetailers(args.retailers, country);
     const limit = parseLimit(args.limit);
     let query = "";
     if (command === "compare" || command === "search") query = requireText("<query>", args.positionals);
@@ -638,15 +658,21 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
 
     switch (command) {
       case "compare": {
-        let res = await client.compare(query, { area, limit });
-        if (retailers) res = filterCompareByRetailers(res, retailers);
+        const needsServerFilter = Boolean(country) || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
+        let res = await client.compare(query, {
+          area,
+          limit,
+          ...(country ? { country } : {}),
+          ...(needsServerFilter && retailers ? { store: retailers.join(",") } : {}),
+        });
+        if (retailers && !needsServerFilter) res = filterCompareByRetailers(res, retailers);
         emit(res, () => formatCompare(res));
         return 0;
       }
       case "search": {
         let res: SearchResponse & { rateLimit: RateLimitInfo };
         if (retailers && retailers.length > 1) {
-          const parts = await Promise.all(retailers.map((store) => client.search(query, { store, area, limit })));
+          const parts = await Promise.all(retailers.map((store) => client.search(query, { store, area, limit, ...(country ? { country } : {}) })));
           const first = parts[0] as (typeof parts)[number];
           res = {
             ...first,
@@ -657,7 +683,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
             rateLimit: (parts[parts.length - 1] as (typeof parts)[number]).rateLimit,
           };
         } else {
-          res = await client.search(query, { store: retailers?.[0] ?? "all", area, limit });
+          res = await client.search(query, { store: retailers?.[0] ?? "all", area, limit, ...(country ? { country } : {}) });
         }
         emit(res, () => formatSearch(res));
         return 0;
@@ -671,6 +697,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
         const res = await client.optimizeBasket({
           items: args.positionals.map(parseBasketItem),
           ...(area ? { area } : {}),
+          ...(country ? { country: country.toLowerCase() } : {}),
           ...(args.delivery ? { includeDeliveryFees: true } : {}),
         });
         emit(res, () => formatBasket(res));
@@ -682,7 +709,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
         return 0;
       }
       case "stores": {
-        const res = await client.listStores();
+        const res = await client.listStores(country ? { country } : {});
         emit(res, () => formatStores(res));
         return 0;
       }

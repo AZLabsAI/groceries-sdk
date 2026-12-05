@@ -1,6 +1,6 @@
 import type { AreaSlug, StoreSlug } from "./constants";
 
-export type SearchStoreFilter = StoreSlug | "all";
+export type SearchStoreFilter = StoreSlug | "all" | (string & {});
 export type IncludeOption = "barcodes";
 export type StockState = "in_stock" | "out_of_stock" | "unknown";
 export type BarcodeFormat = "EAN-8" | "EAN-13" | "GTIN-14";
@@ -266,6 +266,8 @@ export interface OptimizeBasketRequest {
   /** 1 to 15 item queries (plain strings or `{ query, quantity }` objects). */
   items: Array<string | BasketItemInput>;
   area?: AreaSlug;
+  /** ISO country: ZA (default), US, CA, FR, GB or AU. */
+  country?: string;
   include?: IncludeOption;
   includeDeliveryFees?: boolean;
   /** Optional caller-supplied catalogues keyed by item query -> store slug -> products (BYO-payload mode). */
@@ -302,8 +304,17 @@ export interface RequestOptions {
   signal?: AbortSignal;
 }
 
+export interface ListStoresOptions extends RequestOptions {
+  /** ISO country: ZA (default), US, CA, FR, GB or AU. */
+  country?: string;
+}
+
 export interface CompareOptions extends RequestOptions {
   area?: AreaSlug;
+  /** ISO country: ZA (default), US, CA, FR, GB or AU. */
+  country?: string;
+  /** Comma-separated retailer ids when a country is set (for example "za_spar" or "fr_leclerc"). */
+  store?: string;
   limit?: number;
   include?: IncludeOption;
   /** Optional four-digit South African postcode (paid plans). */
@@ -315,6 +326,8 @@ export interface CompareOptions extends RequestOptions {
 export interface SearchOptions extends RequestOptions {
   store?: SearchStoreFilter;
   area?: AreaSlug;
+  /** ISO country: ZA (default), US, CA, FR, GB or AU. */
+  country?: string;
   limit?: number;
   include?: IncludeOption;
   postcode?: string;
@@ -330,7 +343,7 @@ export interface LookupBarcodeOptions extends RequestOptions {
 }
 
 export interface GroceryClientConfig {
-  /** Your AZ Labs Grocery Data API key (`sk-azl-live-...`). Get a free key at https://azlabs.ai/dashboard. */
+  /** Your AZ Labs Grocery Data API key (`sk-azl-live-...`). Get a free key at https://azlabs.ai/account. */
   apiKey: string;
   /** Override base URL (defaults to `https://azlabs.ai/api/v1/grocery`). */
   baseUrl?: string;

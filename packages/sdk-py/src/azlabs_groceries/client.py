@@ -215,7 +215,7 @@ class _BaseGroceryClient:
     ) -> None:
         if not isinstance(api_key, str) or not api_key.strip():
             raise AzLabsValidationError(
-                "A non-empty api_key is required. Create a free key at https://azlabs.ai/dashboard.",
+                "A non-empty api_key is required. Create a free key at https://azlabs.ai/account.",
                 code="missing_api_key",
             )
         self._api_key = api_key.strip()

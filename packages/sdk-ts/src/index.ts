@@ -1,5 +1,8 @@
 export {
   ALL_STORES,
+  COUNTRIES,
+  ZA_EXTRA_STORES,
+  type CountryCode,
   AREAS,
   AREA_SLUGS,
   DEFAULT_AREA,
@@ -52,6 +55,7 @@ export type {
   Product,
   ProductResponse,
   RateLimitInfo,
+  ListStoresOptions,
   RequestOptions,
   RetailerBarcodeResult,
   RetailerBarcodeStatus,

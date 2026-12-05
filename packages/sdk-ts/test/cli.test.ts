@@ -344,7 +344,7 @@ describe("error exit codes", () => {
     const h = harness({ status: 401 });
     expect(await runCli(["stores"], h.io)).toBe(1);
     expect(h.err()).toContain("Invalid API key");
-    expect(h.err()).toContain("https://azlabs.ai/dashboard");
+    expect(h.err()).toContain("https://azlabs.ai/account");
     expect(h.out()).toBe("");
   });
 

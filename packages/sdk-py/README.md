@@ -15,7 +15,7 @@ Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azl
 pip install azlabs-groceries
 ```
 
-Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard).
+Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
 
 ## Quickstart (Sync)
 
@@ -65,5 +65,5 @@ asyncio.run(main())
 ## Links
 
 - Documentation & Pricing: [https://azlabs.ai/products/grocery-api](https://azlabs.ai/products/grocery-api)
-- Free API Keys: [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard)
+- Free API Keys: [https://azlabs.ai/account](https://azlabs.ai/account)
 - Monorepo, OpenAPI 3.1 Spec & MCP Server: [https://gitlab.com/azlabs-ai/groceries-sdk](https://gitlab.com/azlabs-ai/groceries-sdk)

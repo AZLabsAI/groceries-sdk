@@ -65,7 +65,7 @@ Live catalogue prices across five South African grocery retailers: **Pick n Pay 
 7. **Quota & refunds**: Requests where no retailer answered or the plan does not cover the requested retailer are automatically refunded (\`X-AZL-Credits-Refunded: 1\`). Live baskets cost 1 request per item.
 8. **Provinces (\`area\`)**: \`western-cape\` (default), \`gauteng\`, \`kwazulu-natal\`, \`eastern-cape\`, \`free-state\`, \`limpopo\`, \`mpumalanga\`, \`north-west\`, \`northern-cape\`.
 
-Get a free API key at https://azlabs.ai/dashboard — docs & pricing at https://azlabs.ai/products/grocery-api.
+Get a free API key at https://azlabs.ai/account — docs & pricing at https://azlabs.ai/products/grocery-api.
 `;
 
 export interface CreateGroceriesMcpServerOptions {
@@ -171,7 +171,7 @@ export function createGroceriesMcpServer(
     const apiKey = resolveApiKey(options.apiKey);
     if (!apiKey) {
       throw new Error(
-        "Missing API key. Set AZLABS_API_KEY (or GROCERY_API_KEY) in your MCP server environment. Get a free key at https://azlabs.ai/dashboard.",
+        "Missing API key. Set AZLABS_API_KEY (or GROCERY_API_KEY) in your MCP server environment. Get a free key at https://azlabs.ai/account.",
       );
     }
     cachedClient = new GroceryClient({

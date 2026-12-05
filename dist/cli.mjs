@@ -8,6 +8,8 @@ var DEFAULT_RETRY_DELAY_MS = 300;
 var MAX_RETRY_DELAY_MS = 8e3;
 var MAX_BASKET_ITEMS = 15;
 var ALL_STORES = ["pnp", "checkers", "shoprite", "woolworths", "makro"];
+var COUNTRIES = ["ZA", "US", "CA", "FR", "GB", "AU"];
+var ZA_EXTRA_STORES = ["za_spar", "za_takealot", "za_dischem", "za_faithfultonature", "za_wellnesswarehouse"];
 var AREAS = [
   {
     slug: "western-cape",
@@ -250,7 +252,7 @@ var GroceryClient = class {
   constructor(config) {
     if (!config || typeof config.apiKey !== "string" || config.apiKey.trim().length === 0) {
       throw new AzLabsValidationError(
-        "A non-empty apiKey is required. Create a free key at https://azlabs.ai/dashboard.",
+        "A non-empty apiKey is required. Create a free key at https://azlabs.ai/account.",
         { code: "missing_api_key" }
       );
     }
@@ -281,6 +283,8 @@ var GroceryClient = class {
     const qs = buildQuery({
       q: trimmed,
       area: options.area,
+      country: options.country?.toLowerCase(),
+      store: options.store,
       limit: options.limit,
       include: options.include,
       postcode: options.postcode,
@@ -302,6 +306,7 @@ var GroceryClient = class {
       q: trimmed,
       store: options.store,
       area: options.area,
+      country: options.country?.toLowerCase(),
       limit: options.limit,
       include: options.include,
       postcode: options.postcode,
@@ -351,11 +356,12 @@ var GroceryClient = class {
     );
   }
   /**
-   * List supported South African retailers, pricing/stock capabilities, and plan coverage (`GET /stores`).
+   * List supported retailers (South Africa by default, or any of 6 countries via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
    * Does not consume quota.
    */
   async listStores(options = {}) {
-    return this.request("GET", "/stores", void 0, options.signal);
+    const qs = buildQuery({ country: options.country?.toLowerCase() });
+    return this.request("GET", `/stores${qs}`, void 0, options.signal);
   }
   /**
    * Optimize a multi-item grocery basket or recipe across retailers (`POST /optimize-basket`).
@@ -545,7 +551,7 @@ function createGroceryClient(config) {
 // src/cli.ts
 var CLI_NAME = "azlabs-groceries";
 var CLI_VERSION = "1.0.0";
-var DASHBOARD_URL = "https://azlabs.ai/dashboard";
+var DASHBOARD_URL = "https://azlabs.ai/account";
 var COMMANDS = ["compare", "search", "barcode", "basket", "product", "stores", "openapi"];
 var UsageError = class extends Error {
   constructor(message) {
@@ -555,6 +561,7 @@ var UsageError = class extends Error {
 };
 var VALUE_FLAGS = {
   "--area": "area",
+  "--country": "country",
   "--retailers": "retailers",
   "--limit": "limit",
   "--api-key": "apiKey",
@@ -628,7 +635,7 @@ function parseArgs(argv) {
 }
 function helpText() {
   return `${CLI_NAME} ${CLI_VERSION}
-AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across Pick n Pay, Checkers, Woolworths, Shoprite and Makro.
+AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across 109 stores in 6 countries (ZA incl. SPAR SA, US, CA, FR, GB, AU).
 
 Usage:
   ${CLI_NAME} <command> [arguments] [options]
@@ -643,9 +650,10 @@ Commands:
   openapi                          Show the live OpenAPI 3.1 spec summary (no API key needed)
 
 Options:
-  --area <slug>                    Province (default: western-cape). One of:
+  --country <code>                 Country: ${COUNTRIES.join(", ")} (default: ZA; ZA includes SPAR as za_spar)
+  --area <slug>                    South Africa only. Province (default: western-cape). One of:
                                    ${AREA_SLUGS.join(", ")}
-  --retailers <a,b,...>            Limit to retailers: ${ALL_STORES.join(", ")}
+  --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
                                    (compare, search)
   --limit <n>                      Max results per retailer (compare, search)
   --delivery                       Include delivery fees (basket)
@@ -662,6 +670,8 @@ Notes:
 Examples:
   export AZLABS_API_KEY=sk-azl-live-...
   ${CLI_NAME} compare "2L Coke" --area gauteng
+  ${CLI_NAME} compare "milk 1L" --country FR
+  ${CLI_NAME} search "bread" --country ZA --retailers za_spar
   ${CLI_NAME} search "full cream milk" --retailers pnp,checkers --limit 3
   ${CLI_NAME} barcode 5449000009067
   ${CLI_NAME} basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
@@ -679,15 +689,27 @@ function parseArea(value) {
   }
   return slug;
 }
-function parseRetailers(value) {
+function parseCountry(value) {
+  if (value === void 0) return void 0;
+  const code = value.trim().toUpperCase();
+  if (!COUNTRIES.includes(code)) {
+    throw new UsageError(`Invalid --country "${value}". Valid countries: ${COUNTRIES.join(", ")}.`);
+  }
+  return code;
+}
+function parseRetailers(value, country) {
   if (value === void 0) return void 0;
   const slugs = value.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (slugs.length === 0) {
     throw new UsageError(`--retailers needs at least one of: ${ALL_STORES.join(", ")}.`);
   }
+  if (country && country !== "ZA") {
+    return [...new Set(slugs)];
+  }
+  const valid = [...ALL_STORES, ...ZA_EXTRA_STORES];
   for (const slug of slugs) {
-    if (!ALL_STORES.includes(slug)) {
-      throw new UsageError(`Unknown retailer "${slug}". Valid retailers: ${ALL_STORES.join(", ")}.`);
+    if (!valid.includes(slug)) {
+      throw new UsageError(`Unknown retailer "${slug}". Valid retailers: ${valid.join(", ")}.`);
     }
   }
   return [...new Set(slugs)];
@@ -1026,6 +1048,7 @@ async function runCli(argv, ioOverrides = {}) {
   try {
     const baseUrl = (args.baseUrl ?? io.env.GROCERY_API_BASE_URL ?? DEFAULT_BASE_URL).trim();
     const area = parseArea(args.area);
+    const country = parseCountry(args.country);
     const emit = (value, formatted) => io.stdout(args.json ? json(value) : formatted());
     if (command === "openapi") {
       const { url, text, doc } = await fetchOpenApi(baseUrl, io);
@@ -1033,7 +1056,7 @@ async function runCli(argv, ioOverrides = {}) {
 ` : formatOpenApi(doc, url));
       return 0;
     }
-    const retailers = parseRetailers(args.retailers);
+    const retailers = parseRetailers(args.retailers, country);
     const limit = parseLimit(args.limit);
     let query = "";
     if (command === "compare" || command === "search") query = requireText("<query>", args.positionals);
@@ -1063,15 +1086,21 @@ Get a free key at ${DASHBOARD_URL}
     const client = createGroceryClient({ apiKey, baseUrl, ...io.fetch ? { fetch: io.fetch } : {} });
     switch (command) {
       case "compare": {
-        let res = await client.compare(query, { area, limit });
-        if (retailers) res = filterCompareByRetailers(res, retailers);
+        const needsServerFilter = Boolean(country) || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
+        let res = await client.compare(query, {
+          area,
+          limit,
+          ...country ? { country } : {},
+          ...needsServerFilter && retailers ? { store: retailers.join(",") } : {}
+        });
+        if (retailers && !needsServerFilter) res = filterCompareByRetailers(res, retailers);
         emit(res, () => formatCompare(res));
         return 0;
       }
       case "search": {
         let res;
         if (retailers && retailers.length > 1) {
-          const parts = await Promise.all(retailers.map((store) => client.search(query, { store, area, limit })));
+          const parts = await Promise.all(retailers.map((store) => client.search(query, { store, area, limit, ...country ? { country } : {} })));
           const first = parts[0];
           res = {
             ...first,
@@ -1082,7 +1111,7 @@ Get a free key at ${DASHBOARD_URL}
             rateLimit: parts[parts.length - 1].rateLimit
           };
         } else {
-          res = await client.search(query, { store: retailers?.[0] ?? "all", area, limit });
+          res = await client.search(query, { store: retailers?.[0] ?? "all", area, limit, ...country ? { country } : {} });
         }
         emit(res, () => formatSearch(res));
         return 0;
@@ -1096,6 +1125,7 @@ Get a free key at ${DASHBOARD_URL}
         const res = await client.optimizeBasket({
           items: args.positionals.map(parseBasketItem),
           ...area ? { area } : {},
+          ...country ? { country: country.toLowerCase() } : {},
           ...args.delivery ? { includeDeliveryFees: true } : {}
         });
         emit(res, () => formatBasket(res));
@@ -1107,7 +1137,7 @@ Get a free key at ${DASHBOARD_URL}
         return 0;
       }
       case "stores": {
-        const res = await client.listStores();
+        const res = await client.listStores(country ? { country } : {});
         emit(res, () => formatStores(res));
         return 0;
       }
@@ -1129,3 +1159,4 @@ runCli(process.argv.slice(2)).then(
     process.exitCode = 1;
   }
 );
+//# sourceMappingURL=cli.js.map

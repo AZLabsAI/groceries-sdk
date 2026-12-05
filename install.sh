@@ -77,5 +77,5 @@ case ":${PATH}:" in
 esac
 
 echo ""
-echo "Next: export AZLABS_API_KEY=\"sk-azl-live-...\" (free key at https://azlabs.ai/dashboard)"
+echo "Next: export AZLABS_API_KEY=\"sk-azl-live-...\" (free key at https://azlabs.ai/account)"
 echo "Try:  azlabs-groceries compare \"2L Coke\""

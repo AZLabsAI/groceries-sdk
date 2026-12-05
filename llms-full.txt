@@ -1,7 +1,7 @@
 # AZ Labs Groceries API: Full AI & Developer Reference (`llms-full.txt`)
 
 ## Overview
-The **AZ Labs Groceries API** provides live supermarket price data, promotions, pack-size normalization, unit-price math (`R/100g` or `R/100ml`), barcode matching, and multi-item basket optimization across major retailers, built to scale across markets. Currently live retailers:
+The **AZ Labs Groceries API** provides live supermarket price data, promotions, pack-size normalization, unit-price math (`R/100g` or `R/100ml`), barcode matching, and multi-item basket optimization across **109 stores in 6 countries**: `ZA` 10 (incl. SPAR SA, `za_spar`), `US` 36, `CA` 33, `FR` 11, `GB` 10, `AU` 9. Pass `country=ZA|US|CA|FR|GB|AU` (CLI: `--country`); list a country's retailer ids with `GET /stores?country=XX`. Plans: ZA Free 3 · Starter 6 incl. SPAR · Pro all 10 + global; international Free 3 · Starter up to 8 · Pro all stores. Core South African retailers:
 
 - `pnp`, Pick n Pay (live stock, promotions, barcodes)
 - `checkers`, Checkers Sixty60 (live stock, Xtra Savings member prices, promotions, barcodes)
@@ -12,7 +12,7 @@ The **AZ Labs Groceries API** provides live supermarket price data, promotions, 
 - **Production Base URL:** `https://azlabs.ai/api/v1/grocery`
 - **Live OpenAPI 3.1.0 Spec:** `https://azlabs.ai/api/v1/grocery/openapi.json`
 - **Authentication:** `Authorization: Bearer sk-azl-live-...`
-- **Free API Key Signup:** `https://azlabs.ai/dashboard`
+- **Free API Key Signup:** `https://azlabs.ai/account`
 - **Pricing & Compute Tiers:** `https://azlabs.ai/products/grocery-api#pricing`
 
 ---
@@ -22,8 +22,8 @@ The **AZ Labs Groceries API** provides live supermarket price data, promotions, 
 The CLI plus Agent Skill is the lowest token overhead way for an agent to use this API (no tool schemas in context).
 
 - Install the skill: `npx skills add AZLabsAI/groceries-sdk` (Claude Code, Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf, Pi). Manual fallback: copy `skills/azlabs-groceries/SKILL.md` to `~/.agents/skills/azlabs-groceries/SKILL.md` or `~/.claude/skills/azlabs-groceries/SKILL.md`.
-- Install the CLI: `npm install -g @azlabs/groceries`, or `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm install && npm run build && npm link --workspace=@azlabs/groceries`.
-- Commands: `azlabs-groceries stores | compare <query> | search <query> | barcode <ean> | basket <items...> | product <retailer> <id> | openapi`. Options: `--area`, `--retailers`, `--limit`, `--delivery`, `--json`, `--api-key`, `--base-url`. Exit codes: 0 ok, 1 API/network error, 2 usage error.
+- Install the CLI + Skill (Node 18+): macOS/Linux `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell `irm https://azlabs.ai/install/groceries.ps1 | iex`. Source build alternative: `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm install && npm run build && npm link --workspace=@azlabs/groceries`.
+- Commands: `azlabs-groceries stores | compare <query> | search <query> | barcode <ean> | basket <items...> | product <retailer> <id> | openapi`. Options: `--country`, `--area`, `--retailers`, `--limit`, `--delivery`, `--json`, `--api-key`, `--base-url`. Exit codes: 0 ok, 1 API/network error, 2 usage error.
 - API key: `AZLABS_API_KEY` (lookup order: `--api-key`, `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`, `AZLABS_API_KEY`). Never echo, log or commit it. Save to `.env`, run `chmod 600 .env`, and confirm `git check-ignore .env` succeeds.
 - Repositories: https://github.com/AZLabsAI/groceries-sdk and https://gitlab.com/azlabs-ai/groceries-sdk. Product page: https://azlabs.ai/products/grocery-api
 
@@ -32,15 +32,15 @@ The CLI plus Agent Skill is the lowest token overhead way for an agent to use th
 ## Official Packages
 
 1. **TypeScript / JavaScript SDK and CLI (`@azlabs/groceries`)**
-   - Install: `npm install @azlabs/groceries` (or `-g` for the `azlabs-groceries` CLI)
+   - Not published to npm yet: build from the repo (`npm install && npm run build`). The CLI is installed by the scripts above.
    - Zero runtime dependencies; works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers.
    - Exports `GroceryClient`, `createGroceryClient`, typed errors (`AzLabsError`, `AzLabsAuthError`, `AzLabsRateLimitError`, `AzLabsValidationError`, `AzLabsNotFoundError`), and all OpenAPI types.
 2. **Optional MCP Server (`@azlabs/groceries-mcp`)**
-   - Run: `AZLABS_API_KEY=sk-azl-live-... npx -y @azlabs/groceries-mcp` (also accepts `GROCERY_API_KEY` and `AZLABS_GROCERY_API_KEY`).
+   - Run after building from the repo (npm package not published yet): `AZLABS_API_KEY=sk-azl-live-... node packages/mcp/dist/cli.js` (also accepts `GROCERY_API_KEY` and `AZLABS_GROCERY_API_KEY`).
    - Tools: `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`.
    - Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 3. **Python SDK (`azlabs-groceries`)**
-   - Install: `pip install azlabs-groceries` or `pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`
+   - Install (PyPI not published yet): `pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`
    - Python 3.10+, depends only on `httpx>=0.27`.
    - Provides sync `GroceryClient` and async `AsyncGroceryClient` with typed frozen dataclasses and `py.typed`.
 

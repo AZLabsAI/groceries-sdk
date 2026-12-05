@@ -28,6 +28,7 @@ import type {
   OptimizeBasketResponse,
   ProductResponse,
   RateLimitInfo,
+  ListStoresOptions,
   RequestOptions,
   SearchOptions,
   SearchResponse,
@@ -142,7 +143,7 @@ export class GroceryClient {
   constructor(config: GroceryClientConfig) {
     if (!config || typeof config.apiKey !== "string" || config.apiKey.trim().length === 0) {
       throw new AzLabsValidationError(
-        "A non-empty apiKey is required. Create a free key at https://azlabs.ai/dashboard.",
+        "A non-empty apiKey is required. Create a free key at https://azlabs.ai/account.",
         { code: "missing_api_key" },
       );
     }
@@ -188,6 +189,8 @@ export class GroceryClient {
     const qs = buildQuery({
       q: trimmed,
       area: options.area,
+      country: options.country?.toLowerCase(),
+      store: options.store,
       limit: options.limit,
       include: options.include,
       postcode: options.postcode,
@@ -213,6 +216,7 @@ export class GroceryClient {
       q: trimmed,
       store: options.store,
       area: options.area,
+      country: options.country?.toLowerCase(),
       limit: options.limit,
       include: options.include,
       postcode: options.postcode,
@@ -272,11 +276,12 @@ export class GroceryClient {
   }
 
   /**
-   * List supported South African retailers, pricing/stock capabilities, and plan coverage (`GET /stores`).
+   * List supported retailers (South Africa by default, or any of 6 countries via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
    * Does not consume quota.
    */
-  async listStores(options: RequestOptions = {}): Promise<WithRateLimit<StoresResponse>> {
-    return this.request<StoresResponse>("GET", "/stores", undefined, options.signal);
+  async listStores(options: ListStoresOptions = {}): Promise<WithRateLimit<StoresResponse>> {
+    const qs = buildQuery({ country: options.country?.toLowerCase() });
+    return this.request<StoresResponse>("GET", `/stores${qs}`, undefined, options.signal);
   }
 
   /**

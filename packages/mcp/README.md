@@ -4,7 +4,7 @@ Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries AP
 
 > Want the lowest token overhead? Use the **CLI + Agent Skill** first (`npx skills add AZLabsAI/groceries-sdk`, then `azlabs-groceries compare "2L Coke"`). Use this MCP server when your tool works best with MCP. See the [repo README](https://github.com/AZLabsAI/groceries-sdk#readme).
 
-Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard).
+Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
 
 ## Tools & Resources
 
@@ -107,7 +107,7 @@ Add to `.vscode/mcp.json`:
     {
       "type": "promptString",
       "id": "grocery-api-key",
-      "description": "AZ Labs Grocery API Key (https://azlabs.ai/dashboard)",
+      "description": "AZ Labs Grocery API Key (https://azlabs.ai/account)",
       "password": true
     }
   ],
@@ -141,7 +141,7 @@ For browser-hosted AI builders (**Lovable**, **Bolt.new**, v0, Replit) that gene
 ## Links
 
 - Documentation & Pricing: [https://azlabs.ai/products/grocery-api](https://azlabs.ai/products/grocery-api)
-- Free API Keys: [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard)
+- Free API Keys: [https://azlabs.ai/account](https://azlabs.ai/account)
 - GitHub: [https://github.com/AZLabsAI/groceries-sdk](https://github.com/AZLabsAI/groceries-sdk)
 - GitLab: [https://gitlab.com/azlabs-ai/groceries-sdk](https://gitlab.com/azlabs-ai/groceries-sdk)
 - Live OpenAPI spec: [https://azlabs.ai/api/v1/grocery/openapi.json](https://azlabs.ai/api/v1/grocery/openapi.json)

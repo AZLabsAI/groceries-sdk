@@ -18,7 +18,7 @@ npm install -g @azlabs/groceries         # also puts the `azlabs-groceries` CLI 
 
 From a clone (works before or without a registry install): `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm install && npm run build`.
 
-Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard).
+Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
 
 ## CLI
 
@@ -130,6 +130,6 @@ try {
 ## Links
 
 - Documentation & Pricing: [https://azlabs.ai/products/grocery-api](https://azlabs.ai/products/grocery-api)
-- Free API Keys: [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard)
+- Free API Keys: [https://azlabs.ai/account](https://azlabs.ai/account)
 - GitHub: [https://github.com/AZLabsAI/groceries-sdk](https://github.com/AZLabsAI/groceries-sdk)
 - GitLab: [https://gitlab.com/azlabs-ai/groceries-sdk](https://gitlab.com/azlabs-ai/groceries-sdk)

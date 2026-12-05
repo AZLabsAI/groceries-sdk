@@ -21,7 +21,7 @@ async function main(): Promise<void> {
         "  AZLABS_API_KEY=sk-azl-live-... npx -y @azlabs/groceries-mcp",
         "",
         "Environment variables:",
-        "  AZLABS_API_KEY            API key from https://azlabs.ai/dashboard (aliases: GROCERY_API_KEY, AZLABS_GROCERY_API_KEY)",
+        "  AZLABS_API_KEY            API key from https://azlabs.ai/account (aliases: GROCERY_API_KEY, AZLABS_GROCERY_API_KEY)",
         "  GROCERY_API_BASE_URL      Optional base URL override (default: https://azlabs.ai/api/v1/grocery)",
         "",
       ].join("\n"),
