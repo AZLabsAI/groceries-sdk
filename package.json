@@ -2,7 +2,7 @@
   "name": "azlabs-groceries-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "Official OpenAPI spec, TypeScript SDK, MCP server, and Python SDK for the AZ Labs South Africa Grocery Data API",
+  "description": "AZ Labs Groceries API: CLI, Agent Skill, TypeScript and Python SDKs, optional MCP server and OpenAPI spec",
   "workspaces": [
     "packages/sdk-ts",
     "packages/mcp"
@@ -13,6 +13,7 @@
     "build": "npm run build --workspace=@azlabs/groceries && npm run build --workspace=@azlabs/groceries-mcp",
     "test": "npm run test --workspace=@azlabs/groceries && npm run test --workspace=@azlabs/groceries-mcp",
     "typecheck": "npm run typecheck --workspace=@azlabs/groceries && npm run typecheck --workspace=@azlabs/groceries-mcp",
+    "groceries": "node packages/sdk-ts/dist/cli.js",
     "clean": "rm -rf packages/sdk-ts/dist packages/mcp/dist packages/sdk-py/dist"
   },
   "repository": {

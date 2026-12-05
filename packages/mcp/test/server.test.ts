@@ -272,8 +272,10 @@ describe("@azlabs/groceries-mcp server", () => {
   it("returns actionable error when API key is missing while still allowing resource discovery", async () => {
     const prevKey = process.env.GROCERY_API_KEY;
     const prevAlias = process.env.AZLABS_GROCERY_API_KEY;
+    const prevShort = process.env.AZLABS_API_KEY;
     delete process.env.GROCERY_API_KEY;
     delete process.env.AZLABS_GROCERY_API_KEY;
+    delete process.env.AZLABS_API_KEY;
 
     const mcpServer = createGroceriesMcpServer();
     const mcpClient = new Client({ name: "no-key-client", version: "1.0.0" });
@@ -290,12 +292,13 @@ describe("@azlabs/groceries-mcp server", () => {
     } finally {
       if (prevKey !== undefined) process.env.GROCERY_API_KEY = prevKey;
       if (prevAlias !== undefined) process.env.AZLABS_GROCERY_API_KEY = prevAlias;
+      if (prevShort !== undefined) process.env.AZLABS_API_KEY = prevShort;
       await mcpClient.close();
       await mcpServer.close();
     }
   });
 
-  it("passes end-to-end stdio smoke test via built CLI binary with AZLABS_GROCERY_API_KEY alias", async () => {
+  it("passes end-to-end stdio smoke test via built CLI binary with AZLABS_API_KEY alias", async () => {
     expect(existsSync(CLI_DIST_PATH)).toBe(true);
 
     let receivedAuth = "";
@@ -349,7 +352,8 @@ describe("@azlabs/groceries-mcp server", () => {
       env: {
         ...process.env,
         GROCERY_API_KEY: "",
-        AZLABS_GROCERY_API_KEY: "sk-azl-live-stdio-alias",
+        AZLABS_GROCERY_API_KEY: "",
+        AZLABS_API_KEY: "sk-azl-live-stdio-alias",
         GROCERY_API_BASE_URL: `http://127.0.0.1:${port}`,
       },
     });

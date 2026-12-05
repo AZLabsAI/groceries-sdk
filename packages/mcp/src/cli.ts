@@ -15,13 +15,13 @@ async function main(): Promise<void> {
     process.stdout.write(
       [
         `${MCP_SERVER_NAME} v${MCP_SERVER_VERSION}`,
-        "Official MCP server for the AZ Labs South Africa Grocery Data API.",
+        "Official MCP server for the AZ Labs Groceries API: live supermarket prices, basket optimization and barcode matching.",
         "",
         "Usage:",
-        "  GROCERY_API_KEY=sk-azl-live-... npx -y @azlabs/groceries-mcp",
+        "  AZLABS_API_KEY=sk-azl-live-... npx -y @azlabs/groceries-mcp",
         "",
         "Environment variables:",
-        "  GROCERY_API_KEY           API key from https://azlabs.ai/dashboard (alias: AZLABS_GROCERY_API_KEY)",
+        "  AZLABS_API_KEY            API key from https://azlabs.ai/dashboard (aliases: GROCERY_API_KEY, AZLABS_GROCERY_API_KEY)",
         "  GROCERY_API_BASE_URL      Optional base URL override (default: https://azlabs.ai/api/v1/grocery)",
         "",
       ].join("\n"),

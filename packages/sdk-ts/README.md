@@ -1,8 +1,9 @@
 # `@azlabs/groceries`
 
-Official zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs South Africa Grocery Data API](https://azlabs.ai/products/grocery-api)** — live catalogue prices, pack-size normalization, GS1 barcode lookup, and smart basket optimization across **Pick n Pay, Checkers, Woolworths, Shoprite, and Makro**.
+Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **Pick n Pay, Checkers, Woolworths, Shoprite and Makro**, built to scale across markets.
 
-- Zero runtime dependencies (uses standard `fetch` — works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers)
+- `azlabs-groceries` CLI (Node 18+) and an Agent Skill, see [the repo README](https://github.com/AZLabsAI/groceries-sdk#1-cli--agent-skill-start-here)
+- Zero runtime dependencies (uses standard `fetch`, works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers)
 - Dual ESM + CJS builds with full TypeScript declarations
 - Typed errors (`AzLabsError`, `AzLabsAuthError`, `AzLabsRateLimitError`, `AzLabsValidationError`, `AzLabsNotFoundError`)
 - Parsed rate-limit & credit-refund metadata on every response (`rateLimit`)
@@ -11,10 +12,30 @@ Official zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs South Af
 ## Install
 
 ```bash
-npm install @azlabs/groceries
+npm install @azlabs/groceries            # SDK
+npm install -g @azlabs/groceries         # also puts the `azlabs-groceries` CLI on your PATH
 ```
 
+From a clone (works before or without a registry install): `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm install && npm run build`.
+
 Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard).
+
+## CLI
+
+```bash
+export AZLABS_API_KEY=sk-azl-live-...     # also accepted: GROCERY_API_KEY, AZLABS_GROCERY_API_KEY, or --api-key
+azlabs-groceries stores
+azlabs-groceries compare "2L Coke" --area gauteng
+azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
+azlabs-groceries barcode 5449000009067
+azlabs-groceries basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
+azlabs-groceries product pnp 000000000000123456_EA
+azlabs-groceries openapi
+```
+
+Add `--json` for raw JSON. Exit codes: `0` ok, `1` API or network error, `2` usage error. The CLI lives in a separate bundle (`dist/cli.js`); the library entry (`dist/index.*`) never includes it, so it stays safe for browsers, Edge and Workers.
+
+Install the matching Agent Skill with `npx skills add AZLabsAI/groceries-sdk`.
 
 ## Quickstart
 
@@ -22,7 +43,7 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/dashboard](https://
 import { createGroceryClient, AzLabsRateLimitError } from "@azlabs/groceries";
 
 const groceries = createGroceryClient({
-  apiKey: process.env.GROCERY_API_KEY!,
+  apiKey: process.env.AZLABS_API_KEY!,
 });
 
 // 1. Compare prices across retailers
@@ -110,4 +131,5 @@ try {
 
 - Documentation & Pricing: [https://azlabs.ai/products/grocery-api](https://azlabs.ai/products/grocery-api)
 - Free API Keys: [https://azlabs.ai/dashboard](https://azlabs.ai/dashboard)
-- Monorepo & MCP Server: [https://gitlab.com/azlabs-ai/groceries-sdk](https://gitlab.com/azlabs-ai/groceries-sdk)
+- GitHub: [https://github.com/AZLabsAI/groceries-sdk](https://github.com/AZLabsAI/groceries-sdk)
+- GitLab: [https://gitlab.com/azlabs-ai/groceries-sdk](https://gitlab.com/azlabs-ai/groceries-sdk)

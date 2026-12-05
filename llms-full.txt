@@ -1,13 +1,13 @@
-# AZ Labs South Africa Grocery Data API — Full AI & Developer Reference (`llms-full.txt`)
+# AZ Labs Groceries API: Full AI & Developer Reference (`llms-full.txt`)
 
 ## Overview
-The **AZ Labs Grocery Data API** provides live catalogue prices, promotions, pack-size normalization, unit-price math (`R/100g` or `R/100ml`), GS1 barcode lookup, and multi-item basket optimization across five South African grocery retailers:
+The **AZ Labs Groceries API** provides live supermarket price data, promotions, pack-size normalization, unit-price math (`R/100g` or `R/100ml`), barcode matching, and multi-item basket optimization across major retailers, built to scale across markets. Currently live retailers:
 
-- `pnp` — Pick n Pay (live stock, promotions, barcodes)
-- `checkers` — Checkers Sixty60 (live stock, Xtra Savings member prices, promotions, barcodes)
-- `shoprite` — Shoprite (browse-store prices, promotions, barcodes; stock not published)
-- `woolworths` — Woolworths (regional pricing zones WC/GP/KZN, branded barcodes; stock not published)
-- `makro` — Makro (delivery-postcode pricing & availability across all 9 provinces; no barcodes published)
+- `pnp`, Pick n Pay (live stock, promotions, barcodes)
+- `checkers`, Checkers Sixty60 (live stock, Xtra Savings member prices, promotions, barcodes)
+- `shoprite`, Shoprite (browse-store prices, promotions, barcodes; stock not published)
+- `woolworths`, Woolworths (regional pricing zones WC/GP/KZN, branded barcodes; stock not published)
+- `makro`, Makro (delivery-postcode pricing & availability across all 9 provinces; no barcodes published)
 
 - **Production Base URL:** `https://azlabs.ai/api/v1/grocery`
 - **Live OpenAPI 3.1.0 Spec:** `https://azlabs.ai/api/v1/grocery/openapi.json`
@@ -17,18 +17,30 @@ The **AZ Labs Grocery Data API** provides live catalogue prices, promotions, pac
 
 ---
 
+## Start Here: CLI + Agent Skill
+
+The CLI plus Agent Skill is the lowest token overhead way for an agent to use this API (no tool schemas in context).
+
+- Install the skill: `npx skills add AZLabsAI/groceries-sdk` (Claude Code, Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf, Pi). Manual fallback: copy `skills/azlabs-groceries/SKILL.md` to `~/.agents/skills/azlabs-groceries/SKILL.md` or `~/.claude/skills/azlabs-groceries/SKILL.md`.
+- Install the CLI: `npm install -g @azlabs/groceries`, or `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm install && npm run build && npm link --workspace=@azlabs/groceries`.
+- Commands: `azlabs-groceries stores | compare <query> | search <query> | barcode <ean> | basket <items...> | product <retailer> <id> | openapi`. Options: `--area`, `--retailers`, `--limit`, `--delivery`, `--json`, `--api-key`, `--base-url`. Exit codes: 0 ok, 1 API/network error, 2 usage error.
+- API key: `AZLABS_API_KEY` (lookup order: `--api-key`, `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`, `AZLABS_API_KEY`). Never echo, log or commit it. Save to `.env`, run `chmod 600 .env`, and confirm `git check-ignore .env` succeeds.
+- Repositories: https://github.com/AZLabsAI/groceries-sdk and https://gitlab.com/azlabs-ai/groceries-sdk. Product page: https://azlabs.ai/products/grocery-api
+
+---
+
 ## Official Packages
 
-1. **TypeScript / JavaScript SDK (`@azlabs/groceries`)**
-   - Install: `npm install @azlabs/groceries`
+1. **TypeScript / JavaScript SDK and CLI (`@azlabs/groceries`)**
+   - Install: `npm install @azlabs/groceries` (or `-g` for the `azlabs-groceries` CLI)
    - Zero runtime dependencies; works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers.
    - Exports `GroceryClient`, `createGroceryClient`, typed errors (`AzLabsError`, `AzLabsAuthError`, `AzLabsRateLimitError`, `AzLabsValidationError`, `AzLabsNotFoundError`), and all OpenAPI types.
-2. **Official MCP Server (`@azlabs/groceries-mcp`)**
-   - Run: `GROCERY_API_KEY=sk-azl-live-... npx -y @azlabs/groceries-mcp` (also accepts `AZLABS_GROCERY_API_KEY`).
+2. **Optional MCP Server (`@azlabs/groceries-mcp`)**
+   - Run: `AZLABS_API_KEY=sk-azl-live-... npx -y @azlabs/groceries-mcp` (also accepts `GROCERY_API_KEY` and `AZLABS_GROCERY_API_KEY`).
    - Tools: `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`.
    - Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 3. **Python SDK (`azlabs-groceries`)**
-   - Install: `pip install azlabs-groceries`
+   - Install: `pip install azlabs-groceries` or `pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`
    - Python 3.10+, depends only on `httpx>=0.27`.
    - Provides sync `GroceryClient` and async `AsyncGroceryClient` with typed frozen dataclasses and `py.typed`.
 
@@ -75,7 +87,7 @@ Look up an EAN-8, UPC-A (12 digits), EAN-13, or GTIN-14 (check-digit validated) 
 - `lookup.retailers[store].status` values: `matched_by_barcode_search`, `matched_by_name_verified`, `not_found`, `unverifiable` (Makro), `not_in_plan`, `not_searched`, `error`.
 
 ### 5. `GET /stores`
-Returns supported South African retailers, capabilities, and `includedInPlan` flags. Consumes **0 quota**.
+Returns supported retailers, capabilities, and `includedInPlan` flags. Consumes **0 quota**.
 
 ### 6. `POST /optimize-basket`
 Optimize 1 to 15 items (strings or `{ query, quantity }`) across retailers.
@@ -93,14 +105,14 @@ BYO-payload normalization and cross-retailer matching.
 ## Rate-Limit Headers & Error Contract
 
 Response headers:
-- `X-AZL-RateLimit-Limit` — daily request allowance
-- `X-AZL-RateLimit-Remaining` — requests remaining today
-- `X-AZL-Monthly-Remaining` — requests remaining this month
-- `X-AZL-Monthly-Limit` — monthly request allowance
-- `X-AZL-Monthly-Reset` — ISO timestamp for monthly reset
-- `X-AZL-Credits-Refunded` — `"1"` when a failed or plan-uncovered request was refunded
-- `X-AZL-Credits-Charged` — credits deducted (e.g. for multi-item live baskets)
-- `Retry-After` — seconds until quota reset on `429`
+- `X-AZL-RateLimit-Limit`, daily request allowance
+- `X-AZL-RateLimit-Remaining`, requests remaining today
+- `X-AZL-Monthly-Remaining`, requests remaining this month
+- `X-AZL-Monthly-Limit`, monthly request allowance
+- `X-AZL-Monthly-Reset`, ISO timestamp for monthly reset
+- `X-AZL-Credits-Refunded`, `"1"` when a failed or plan-uncovered request was refunded
+- `X-AZL-Credits-Charged`, credits deducted (e.g. for multi-item live baskets)
+- `Retry-After`, seconds until quota reset on `429`
 
 Error JSON shape: `{ "error": { "code": "...", "message": "..." } }`.
 
@@ -112,7 +124,7 @@ Error JSON shape: `{ "error": { "code": "...", "message": "..." } }`.
 ```ts
 import { createGroceryClient } from "@azlabs/groceries";
 
-const client = createGroceryClient({ apiKey: process.env.GROCERY_API_KEY! });
+const client = createGroceryClient({ apiKey: process.env.AZLABS_API_KEY! });
 const res = await client.compare("Jungle Oats 1kg", { area: "western-cape" });
 console.log(res.matches[0]?.cheapestStores, res.rateLimit);
 ```
@@ -122,12 +134,12 @@ console.log(res.matches[0]?.cheapestStores, res.rateLimit);
 import os
 from azlabs_groceries import GroceryClient
 
-with GroceryClient(api_key=os.environ["GROCERY_API_KEY"]) as client:
+with GroceryClient(api_key=os.environ["AZLABS_API_KEY"]) as client:
     res = client.compare("Jungle Oats 1kg", area="western-cape")
     print(res.matches[0].cheapest_stores, res.rate_limit)
 ```
 
-### MCP Config (Cursor / Claude Desktop / Windsurf)
+### MCP Config (Cursor / Claude Desktop / Antigravity / Windsurf)
 ```json
 {
   "mcpServers": {
@@ -135,7 +147,7 @@ with GroceryClient(api_key=os.environ["GROCERY_API_KEY"]) as client:
       "command": "npx",
       "args": ["-y", "@azlabs/groceries-mcp"],
       "env": {
-        "GROCERY_API_KEY": "sk-azl-live-YOUR_KEY_HERE"
+        "AZLABS_API_KEY": "sk-azl-live-YOUR_KEY_HERE"
       }
     }
   }

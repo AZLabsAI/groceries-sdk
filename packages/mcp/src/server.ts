@@ -71,7 +71,7 @@ Get a free API key at https://azlabs.ai/dashboard — docs & pricing at https://
 export interface CreateGroceriesMcpServerOptions {
   /** Pre-configured GroceryClient instance (useful for testing or custom fetch). */
   client?: GroceryClient;
-  /** API key used when `client` is not supplied. Falls back to GROCERY_API_KEY / AZLABS_GROCERY_API_KEY. */
+  /** API key used when `client` is not supplied. Falls back to GROCERY_API_KEY / AZLABS_GROCERY_API_KEY / AZLABS_API_KEY. */
   apiKey?: string;
   /** Base URL override. Falls back to GROCERY_API_BASE_URL / AZLABS_GROCERY_API_BASE_URL. */
   baseUrl?: string;
@@ -91,6 +91,7 @@ function resolveApiKey(explicit?: string): string | undefined {
     explicit,
     process.env.GROCERY_API_KEY,
     process.env.AZLABS_GROCERY_API_KEY,
+    process.env.AZLABS_API_KEY,
   ];
   for (const value of candidates) {
     if (value && value.trim()) return value.trim();
@@ -170,7 +171,7 @@ export function createGroceriesMcpServer(
     const apiKey = resolveApiKey(options.apiKey);
     if (!apiKey) {
       throw new Error(
-        "Missing API key. Set GROCERY_API_KEY (or AZLABS_GROCERY_API_KEY) in your MCP server environment. Get a free key at https://azlabs.ai/dashboard.",
+        "Missing API key. Set AZLABS_API_KEY (or GROCERY_API_KEY) in your MCP server environment. Get a free key at https://azlabs.ai/dashboard.",
       );
     }
     cachedClient = new GroceryClient({

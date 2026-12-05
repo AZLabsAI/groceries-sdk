@@ -1,9 +1,11 @@
 {
   "name": "@azlabs/groceries",
   "version": "1.0.0",
-  "description": "Official zero-dependency TypeScript SDK for the AZ Labs South Africa Grocery Data API (Pick n Pay, Checkers, Woolworths, Shoprite, Makro).",
+  "description": "Official AZ Labs Groceries CLI and zero-dependency TypeScript SDK: live supermarket prices, basket optimization and barcode matching across Pick n Pay, Checkers, Woolworths, Shoprite and Makro.",
   "keywords": [
     "azlabs",
+    "cli",
+    "agent-skill",
     "south-africa",
     "groceries",
     "grocery-api",
@@ -37,6 +39,9 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
+  "bin": {
+    "azlabs-groceries": "./dist/cli.js"
+  },
   "exports": {
     ".": {
       "import": {
@@ -58,7 +63,7 @@
     "node": ">=18.0.0"
   },
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && chmod +x dist/cli.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "clean": "rm -rf dist"

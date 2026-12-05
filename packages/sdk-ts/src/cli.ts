@@ -1,0 +1,694 @@
+/**
+ * `azlabs-groceries` command line interface.
+ *
+ * Node-only. This module is intentionally NOT re-exported from `src/index.ts`, so the
+ * browser/Edge/Workers-safe SDK bundles never include it. It uses Node 18+ built-ins only
+ * (global `fetch`, `process`), plus `createGroceryClient` from `./client`.
+ *
+ * `runCli(argv, io)` is a pure, testable entry point: it never calls `process.exit`
+ * and returns the intended exit code (0 ok, 1 runtime/API error, 2 usage error).
+ */
+import { createGroceryClient } from "./client";
+import { ALL_STORES, AREA_SLUGS, DEFAULT_BASE_URL, MAX_BASKET_ITEMS } from "./constants";
+import type { StoreSlug } from "./constants";
+import { AzLabsAuthError, AzLabsError, AzLabsRateLimitError } from "./errors";
+import type {
+  AreaSlug,
+  BarcodeResponse,
+  BasketLineOffer,
+  CompareMatch,
+  CompareResponse,
+  Offer,
+  OptimizeBasketResponse,
+  Product,
+  ProductResponse,
+  RateLimitInfo,
+  SearchResponse,
+  StoresResponse,
+} from "./index";
+
+export const CLI_NAME = "azlabs-groceries";
+export const CLI_VERSION = "1.0.0";
+export const DASHBOARD_URL = "https://azlabs.ai/dashboard";
+
+export interface CliIO {
+  stdout: (text: string) => void;
+  stderr: (text: string) => void;
+  env: Record<string, string | undefined>;
+  fetch?: typeof globalThis.fetch;
+}
+
+const COMMANDS = ["compare", "search", "barcode", "basket", "product", "stores", "openapi"] as const;
+type Command = (typeof COMMANDS)[number];
+
+export interface ParsedArgs {
+  command: string | null;
+  positionals: string[];
+  area?: string;
+  retailers?: string;
+  limit?: string;
+  apiKey?: string;
+  baseUrl?: string;
+  json: boolean;
+  delivery: boolean;
+  help: boolean;
+  version: boolean;
+}
+
+export class UsageError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "UsageError";
+  }
+}
+
+const VALUE_FLAGS: Record<string, "area" | "retailers" | "limit" | "apiKey" | "baseUrl"> = {
+  "--area": "area",
+  "--retailers": "retailers",
+  "--limit": "limit",
+  "--api-key": "apiKey",
+  "--base-url": "baseUrl",
+};
+
+/** Parse argv (without `node` and script path). Flags may appear before or after the command. */
+export function parseArgs(argv: readonly string[]): ParsedArgs {
+  const out: ParsedArgs = {
+    command: null,
+    positionals: [],
+    json: false,
+    delivery: false,
+    help: false,
+    version: false,
+  };
+  const rest: string[] = [];
+  let onlyPositionals = false;
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const token = argv[i] as string;
+
+    if (onlyPositionals) {
+      rest.push(token);
+      continue;
+    }
+    if (token === "--") {
+      onlyPositionals = true;
+      continue;
+    }
+    if (token === "--help" || token === "-h") {
+      out.help = true;
+      continue;
+    }
+    if (token === "--version" || token === "-v") {
+      out.version = true;
+      continue;
+    }
+    if (token === "--json") {
+      out.json = true;
+      continue;
+    }
+    if (token === "--delivery") {
+      out.delivery = true;
+      continue;
+    }
+    if (token.startsWith("--")) {
+      const eq = token.indexOf("=");
+      const name = eq === -1 ? token : token.slice(0, eq);
+      const key = VALUE_FLAGS[name];
+      if (!key) {
+        throw new UsageError(`Unknown option "${name}". Run "${CLI_NAME} --help".`);
+      }
+      let value: string | undefined;
+      if (eq !== -1) {
+        value = token.slice(eq + 1);
+      } else {
+        value = argv[i + 1];
+        i += 1;
+      }
+      if (value === undefined || value === "" || (eq === -1 && value.startsWith("--"))) {
+        throw new UsageError(`Option "${name}" requires a value.`);
+      }
+      out[key] = value;
+      continue;
+    }
+    if (token.length > 1 && token.startsWith("-") && !/^-\d/.test(token)) {
+      throw new UsageError(`Unknown option "${token}". Run "${CLI_NAME} --help".`);
+    }
+    rest.push(token);
+  }
+
+  out.command = rest[0] ?? null;
+  out.positionals = rest.slice(1);
+  return out;
+}
+
+export function helpText(): string {
+  return `${CLI_NAME} ${CLI_VERSION}
+AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across Pick n Pay, Checkers, Woolworths, Shoprite and Makro.
+
+Usage:
+  ${CLI_NAME} <command> [arguments] [options]
+
+Commands:
+  compare <query>                  Compare one product across retailers
+  search <query>                   Search products at one or all retailers
+  barcode <ean>                    Look up an EAN-8, UPC-A, EAN-13 or GTIN-14 barcode
+  basket <item1> [item2 ...]       Optimize a basket (max ${MAX_BASKET_ITEMS} items, "2x Milk 2L" sets quantity)
+  product <retailer> <id>          Fetch one product by its retailer product id
+  stores                           List retailers and plan coverage (no quota cost)
+  openapi                          Show the live OpenAPI 3.1 spec summary (no API key needed)
+
+Options:
+  --area <slug>                    Province (default: western-cape). One of:
+                                   ${AREA_SLUGS.join(", ")}
+  --retailers <a,b,...>            Limit to retailers: ${ALL_STORES.join(", ")}
+                                   (compare, search)
+  --limit <n>                      Max results per retailer (compare, search)
+  --delivery                       Include delivery fees (basket)
+  --json                           Print raw JSON instead of formatted text
+  --api-key <key>                  API key (default: $GROCERY_API_KEY, $AZLABS_GROCERY_API_KEY or $AZLABS_API_KEY)
+  --base-url <url>                 Override API base URL (default: ${DEFAULT_BASE_URL})
+  -h, --help                       Show this help
+  -v, --version                    Show version
+
+Notes:
+  --area is accepted by "product" and "stores" for consistency but the API does not use it there.
+  "search" with several --retailers makes one request per retailer.
+
+Examples:
+  export AZLABS_API_KEY=sk-azl-live-...
+  ${CLI_NAME} compare "2L Coke" --area gauteng
+  ${CLI_NAME} search "full cream milk" --retailers pnp,checkers --limit 3
+  ${CLI_NAME} barcode 5449000009067
+  ${CLI_NAME} basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
+  ${CLI_NAME} openapi
+
+Exit codes: 0 ok, 1 API or network error, 2 usage error.
+Get a free API key at ${DASHBOARD_URL}
+`;
+}
+
+// ---------------------------------------------------------------------------
+// Validation helpers
+// ---------------------------------------------------------------------------
+
+function parseArea(value: string | undefined): AreaSlug | undefined {
+  if (value === undefined) return undefined;
+  const slug = value.trim().toLowerCase();
+  if (!(AREA_SLUGS as readonly string[]).includes(slug)) {
+    throw new UsageError(`Invalid --area "${value}". Valid areas: ${AREA_SLUGS.join(", ")}.`);
+  }
+  return slug as AreaSlug;
+}
+
+function parseRetailers(value: string | undefined): StoreSlug[] | undefined {
+  if (value === undefined) return undefined;
+  const slugs = value
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  if (slugs.length === 0) {
+    throw new UsageError(`--retailers needs at least one of: ${ALL_STORES.join(", ")}.`);
+  }
+  for (const slug of slugs) {
+    if (!(ALL_STORES as readonly string[]).includes(slug)) {
+      throw new UsageError(`Unknown retailer "${slug}". Valid retailers: ${ALL_STORES.join(", ")}.`);
+    }
+  }
+  return [...new Set(slugs)] as StoreSlug[];
+}
+
+function parseLimit(value: string | undefined): number | undefined {
+  if (value === undefined) return undefined;
+  if (!/^\d+$/.test(value.trim()) || Number.parseInt(value, 10) < 1) {
+    throw new UsageError(`Invalid --limit "${value}". Use a positive integer.`);
+  }
+  return Number.parseInt(value, 10);
+}
+
+function requireText(label: string, parts: string[]): string {
+  const text = parts.join(" ").trim();
+  if (!text) throw new UsageError(`Missing ${label}. Run "${CLI_NAME} --help".`);
+  return text;
+}
+
+// ---------------------------------------------------------------------------
+// Formatting helpers
+// ---------------------------------------------------------------------------
+
+function zar(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? `R${value.toFixed(2)}` : "n/a";
+}
+
+function pad(text: string, width: number): string {
+  return text.length >= width ? text : text + " ".repeat(width - text.length);
+}
+
+function stockLabel(p: { inStock: boolean; stockState?: string }): string {
+  const state = p.stockState ?? (p.inStock ? "in_stock" : "out_of_stock");
+  if (state === "in_stock") return "in stock";
+  if (state === "out_of_stock") return "out of stock";
+  return "stock unknown";
+}
+
+function productLine(p: Product, indent = "  "): string {
+  const bits = [`${indent}${pad(p.storeName || p.store, 12)} ${pad(zar(p.price), 9)} ${stockLabel(p)}`];
+  if (typeof p.memberPrice === "number") bits.push(`member ${zar(p.memberPrice)}`);
+  if (p.unitPrice?.label) bits.push(p.unitPrice.label);
+  if (p.promotions?.length) bits.push(`promo: ${p.promotions.join("; ")}`);
+  return bits.join("  ");
+}
+
+function rateLimitLine(rl: RateLimitInfo | undefined): string | null {
+  if (!rl) return null;
+  const parts: string[] = [];
+  if (rl.remaining !== null) parts.push(`${rl.remaining}${rl.limit !== null ? `/${rl.limit}` : ""} left today`);
+  if (rl.monthlyRemaining !== null) {
+    parts.push(`${rl.monthlyRemaining}${rl.monthlyLimit !== null ? `/${rl.monthlyLimit}` : ""} left this month`);
+  }
+  if (rl.creditsRefunded) parts.push("credits refunded");
+  return parts.length ? `Quota: ${parts.join(", ")}` : null;
+}
+
+function footer(res: {
+  area?: string;
+  errors?: Record<string, string>;
+  notices?: Array<{ code: string; message: string }>;
+  rateLimit?: RateLimitInfo;
+}): string[] {
+  const lines: string[] = [];
+  const errors = Object.entries(res.errors ?? {});
+  if (errors.length) {
+    lines.push("", "Retailer errors:");
+    for (const [store, message] of errors) lines.push(`  ${store}: ${message}`);
+  }
+  if (res.notices?.length) {
+    lines.push("", "Notices:");
+    for (const n of res.notices) lines.push(`  ${n.code}: ${n.message}`);
+  }
+  const quota = rateLimitLine(res.rateLimit);
+  if (res.area || quota) lines.push("");
+  if (res.area) lines.push(`Area: ${res.area}`);
+  if (quota) lines.push(quota);
+  return lines;
+}
+
+function formatMatches(matches: CompareMatch[]): string[] {
+  const lines: string[] = [];
+  if (matches.length === 0) {
+    lines.push("No matching products found at more than one retailer.");
+    return lines;
+  }
+  for (const m of matches) {
+    lines.push(`${m.name}${m.size ? ` (${m.size})` : ""}`);
+    const cheapest = new Set(m.cheapestStores);
+    for (const offer of m.offers) {
+      lines.push(productLine(offer, cheapest.has(offer.store) ? "* " : "  "));
+    }
+    if (m.cheapestStores.length) lines.push(`  Cheapest in stock: ${m.cheapestStores.join(", ")}`);
+    if (m.lowestPriceStores.length) lines.push(`  Lowest price: ${m.lowestPriceStores.join(", ")}`);
+    if (typeof m.saving === "number") lines.push(`  Saving: ${zar(m.saving)}`);
+    lines.push("");
+  }
+  lines.pop();
+  return lines;
+}
+
+export function formatCompare(res: CompareResponse & { rateLimit?: RateLimitInfo }): string {
+  const lines = [`Compare: ${res.query}`, "", ...formatMatches(res.matches)];
+  const unmatched = Object.entries(res.unmatched ?? {}).filter(([, items]) => items.length > 0);
+  if (unmatched.length) {
+    lines.push("", "Only at one retailer:");
+    for (const [, items] of unmatched) {
+      for (const p of items.slice(0, 3)) lines.push(`${productLine(p)}  ${p.name}`);
+    }
+  }
+  lines.push(...footer(res));
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatSearch(res: SearchResponse & { rateLimit?: RateLimitInfo }): string {
+  const lines = [`Search: ${res.query} (${res.stores.join(", ") || "no retailers"})`, ""];
+  if (res.products.length === 0) lines.push("No products found.");
+  for (const p of res.products) {
+    lines.push(`${productLine(p, "")}  ${p.name}${p.size ? ` (${p.size})` : ""}  [${p.productId}]`);
+  }
+  lines.push(...footer(res));
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatBarcode(res: BarcodeResponse & { rateLimit?: RateLimitInfo }): string {
+  const lines = [`Barcode: ${res.barcode} (${res.format})  found: ${res.found ? "yes" : "no"}`, ""];
+  if (res.found) lines.push(...formatMatches(res.matches), "");
+  lines.push("Per retailer:");
+  for (const [store, r] of Object.entries(res.lookup?.retailers ?? {})) {
+    lines.push(`  ${pad(store, 12)} ${r.status}${r.productId ? `  [${r.productId}]` : ""}${r.note ? `  ${r.note}` : ""}`);
+  }
+  lines.push(...footer(res));
+  return `${lines.join("\n")}\n`;
+}
+
+function basketOfferLine(o: BasketLineOffer): string {
+  return `${pad(o.storeName || o.store, 12)} ${pad(zar(o.lineTotalZar), 9)} (${zar(o.unitPriceZar)} each)  ${o.name}`;
+}
+
+export function formatBasket(res: OptimizeBasketResponse & { rateLimit?: RateLimitInfo }): string {
+  const lines = ["Basket", ""];
+  for (const item of res.items) {
+    lines.push(`${item.quantity}x ${item.query}${item.matchedName ? ` -> ${item.matchedName}` : " -> no match"}`);
+    if (item.bestOffer) lines.push(`    best: ${basketOfferLine(item.bestOffer)}`);
+  }
+  lines.push("", "Single-store totals:");
+  for (const s of res.singleStoreOptions) {
+    const missing = s.missingItems.length ? `  missing: ${s.missingItems.join(", ")}` : "";
+    lines.push(
+      `  ${pad(s.storeName || s.store, 12)} ${pad(zar(s.totalZar), 10)} ${s.itemsFound}/${s.itemsRequested} items` +
+        `${s.deliveryFeeZar ? `  incl. delivery ${zar(s.deliveryFeeZar)}` : ""}${missing}`,
+    );
+  }
+  const split = res.optimalSplitBasket;
+  lines.push("", `Optimal split: ${zar(split.totalZar)} across ${split.storesUsed.join(", ") || "no stores"}`);
+  lines.push(`  items ${split.itemsFound}/${split.itemsRequested}, subtotal ${zar(split.subtotalZar)}, delivery ${zar(split.deliveryFeesZar)}`);
+  lines.push(`  saving vs best single store: ${zar(split.savingsVsBestSingleStoreZar)}`);
+  for (const li of split.lineItems) {
+    lines.push(li.chosenOffer ? `    ${li.quantity}x ${basketOfferLine(li.chosenOffer)}` : `    ${li.quantity}x ${li.query}  not found`);
+  }
+  lines.push(...footer(res));
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatProduct(res: ProductResponse & { rateLimit?: RateLimitInfo }): string {
+  const p = res.product;
+  const lines = [
+    p.name,
+    `  Retailer:  ${p.storeName || p.store}`,
+    `  Product id: ${p.productId}`,
+    `  Price:     ${zar(p.price)}${typeof p.memberPrice === "number" ? ` (member ${zar(p.memberPrice)})` : ""}`,
+    `  Stock:     ${stockLabel(p)}`,
+  ];
+  if (p.size) lines.push(`  Size:      ${p.size}`);
+  if (p.unitPrice?.label) lines.push(`  Unit price: ${p.unitPrice.label}`);
+  if (p.promotions?.length) lines.push(`  Promos:    ${p.promotions.join("; ")}`);
+  if (p.barcodes?.length) lines.push(`  Barcodes:  ${p.barcodes.join(", ")}`);
+  const link = p.url ?? p.retailerUrl;
+  if (link) lines.push(`  Link:      ${link}`);
+  lines.push(...footer(res));
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatStores(res: StoresResponse & { rateLimit?: RateLimitInfo }): string {
+  const lines = [`Retailers (${res.country}, plan: ${res.plan})`, ""];
+  for (const r of res.retailers) {
+    const f = r.features;
+    const flags = [
+      f.liveStock ? "live stock" : "no stock data",
+      f.promotions ? "promos" : null,
+      `barcodes: ${f.barcodes}`,
+    ].filter(Boolean);
+    lines.push(`${pad(r.id, 11)} ${pad(r.displayName || r.name, 14)} ${r.includedInPlan === false ? "not in plan" : "in plan    "}  ${flags.join(", ")}`);
+    lines.push(`${" ".repeat(12)}${r.pricingNote}`);
+  }
+  lines.push(...footer(res));
+  return `${lines.join("\n")}\n`;
+}
+
+interface OpenApiDoc {
+  openapi?: string;
+  info?: { title?: string; version?: string; description?: string };
+  servers?: Array<{ url?: string }>;
+  paths?: Record<string, Record<string, { summary?: string }>>;
+}
+
+export function formatOpenApi(doc: OpenApiDoc, url: string): string {
+  const lines = [
+    `${doc.info?.title ?? "OpenAPI document"} v${doc.info?.version ?? "?"}  (OpenAPI ${doc.openapi ?? "?"})`,
+    `Source: ${url}`,
+  ];
+  const servers = (doc.servers ?? []).map((s) => s.url).filter(Boolean);
+  if (servers.length) lines.push(`Servers: ${servers.join(", ")}`);
+  lines.push("", "Endpoints:");
+  for (const [path, ops] of Object.entries(doc.paths ?? {})) {
+    for (const [method, op] of Object.entries(ops)) {
+      if (!["get", "post", "put", "patch", "delete"].includes(method)) continue;
+      lines.push(`  ${pad(method.toUpperCase(), 5)} ${pad(path, 22)} ${op.summary ?? ""}`.trimEnd());
+    }
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+// ---------------------------------------------------------------------------
+// Retailer filtering (compare) and basket item parsing
+// ---------------------------------------------------------------------------
+
+function lowestStores(offers: Offer[], eligible: (o: Offer) => boolean): string[] {
+  const priced = offers.filter((o) => typeof o.price === "number" && eligible(o));
+  if (priced.length === 0) return [];
+  const min = Math.min(...priced.map((o) => o.price as number));
+  return priced.filter((o) => o.price === min).map((o) => o.store);
+}
+
+/**
+ * The /compare endpoint has no retailer filter, so `--retailers` narrows the response client-side.
+ * Cheapest lists are recomputed over the kept offers; `saving` is cleared when offers were dropped.
+ */
+export function filterCompareByRetailers<T extends CompareResponse>(res: T, retailers: readonly string[]): T {
+  const keep = new Set(retailers);
+  const matches: CompareMatch[] = [];
+  for (const m of res.matches) {
+    const offers = m.offers.filter((o) => keep.has(o.store));
+    if (offers.length === 0) continue;
+    const dropped = offers.length !== m.offers.length;
+    matches.push({
+      ...m,
+      offers,
+      cheapestStores: dropped ? lowestStores(offers, (o) => o.inStock) : m.cheapestStores,
+      lowestPriceStores: dropped ? lowestStores(offers, (o) => o.stockState !== "out_of_stock" && o.inStock !== false || o.stockState === "unknown") : m.lowestPriceStores,
+      saving: dropped ? null : m.saving,
+    });
+  }
+  const unmatched: Record<string, Product[]> = {};
+  for (const [store, items] of Object.entries(res.unmatched ?? {})) {
+    if (keep.has(store)) unmatched[store] = items;
+  }
+  return { ...res, matches, unmatched };
+}
+
+export function parseBasketItem(raw: string): string | { query: string; quantity: number } {
+  const m = /^(\d{1,3})\s*[x×]\s*(.+)$/i.exec(raw.trim());
+  if (m && Number.parseInt(m[1] as string, 10) > 0) {
+    return { query: (m[2] as string).trim(), quantity: Number.parseInt(m[1] as string, 10) };
+  }
+  return raw.trim();
+}
+
+// ---------------------------------------------------------------------------
+// Runner
+// ---------------------------------------------------------------------------
+
+function defaultIO(): CliIO {
+  return {
+    stdout: (t) => void process.stdout.write(t),
+    stderr: (t) => void process.stderr.write(t),
+    env: process.env,
+  };
+}
+
+/** Lookup order: --api-key, GROCERY_API_KEY, AZLABS_GROCERY_API_KEY, AZLABS_API_KEY. Blank values are skipped. */
+export function resolveApiKey(explicit: string | undefined, env: Record<string, string | undefined>): string {
+  for (const value of [explicit, env.GROCERY_API_KEY, env.AZLABS_GROCERY_API_KEY, env.AZLABS_API_KEY]) {
+    if (value && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function json(value: unknown): string {
+  return `${JSON.stringify(value, null, 2)}\n`;
+}
+
+function reportError(err: unknown, wantJson: boolean, io: CliIO): number {
+  if (err instanceof UsageError) {
+    io.stderr(`Error: ${err.message}\n`);
+    return 2;
+  }
+  if (err instanceof AzLabsError) {
+    if (wantJson) {
+      io.stderr(json({ error: { code: err.code, message: err.message, status: err.status } }));
+      return 1;
+    }
+    const lines = [`Error${err.code ? ` [${err.code}]` : ""}: ${err.message}`];
+    if (err instanceof AzLabsAuthError) {
+      lines.push(`Check your API key at ${DASHBOARD_URL}`);
+      if (err.requiredPlan) lines.push(`Required plan: ${err.requiredPlan}`);
+    }
+    if (err instanceof AzLabsRateLimitError) {
+      if (err.retryAfterSeconds !== null && err.retryAfterSeconds !== undefined) {
+        lines.push(`Retry after ${err.retryAfterSeconds}s`);
+      }
+      if (err.upgradeUrl) lines.push(`Upgrade: ${err.upgradeUrl}`);
+    }
+    io.stderr(`${lines.join("\n")}\n`);
+    return 1;
+  }
+  const message = err instanceof Error ? err.message : String(err);
+  io.stderr(wantJson ? json({ error: { code: "unexpected_error", message } }) : `Error: ${message}\n`);
+  return 1;
+}
+
+async function fetchOpenApi(baseUrl: string, io: CliIO): Promise<{ url: string; text: string; doc: OpenApiDoc }> {
+  const fetchFn = io.fetch ?? globalThis.fetch;
+  if (typeof fetchFn !== "function") {
+    throw new UsageError("No global fetch found. Use Node.js 18 or newer.");
+  }
+  const url = `${baseUrl.replace(/\/+$/, "")}/openapi.json`;
+  let res: Response;
+  try {
+    res = await fetchFn(url, { headers: { Accept: "application/json" } });
+  } catch (err) {
+    throw new AzLabsError(`Could not reach ${url}: ${err instanceof Error ? err.message : String(err)}`, {
+      status: 0,
+      code: "network_error",
+    });
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    throw new AzLabsError(`OpenAPI request failed with HTTP ${res.status} at ${url}.`, {
+      status: res.status,
+      code: `http_${res.status}`,
+    });
+  }
+  let doc: OpenApiDoc;
+  try {
+    doc = JSON.parse(text) as OpenApiDoc;
+  } catch {
+    throw new AzLabsError(`Response from ${url} was not valid JSON.`, { status: res.status, code: "invalid_response" });
+  }
+  return { url, text, doc };
+}
+
+/** Run the CLI. Returns the process exit code and never throws. */
+export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO> = {}): Promise<number> {
+  const io: CliIO = { ...defaultIO(), ...ioOverrides };
+  let args: ParsedArgs;
+  try {
+    args = parseArgs(argv);
+  } catch (err) {
+    return reportError(err, false, io);
+  }
+
+  if (args.version) {
+    io.stdout(`${CLI_NAME} ${CLI_VERSION}\n`);
+    return 0;
+  }
+  if (args.help || args.command === null || args.command === "help") {
+    const text = helpText();
+    if (args.command === null && !args.help) {
+      io.stderr(text);
+      return 2;
+    }
+    io.stdout(text);
+    return 0;
+  }
+
+  const command = args.command as Command;
+  if (!(COMMANDS as readonly string[]).includes(command)) {
+    io.stderr(`Error: Unknown command "${args.command}". Run "${CLI_NAME} --help".\n`);
+    return 2;
+  }
+
+  try {
+    const baseUrl = (args.baseUrl ?? io.env.GROCERY_API_BASE_URL ?? DEFAULT_BASE_URL).trim();
+    const area = parseArea(args.area);
+    const emit = (value: unknown, formatted: () => string) => io.stdout(args.json ? json(value) : formatted());
+
+    if (command === "openapi") {
+      const { url, text, doc } = await fetchOpenApi(baseUrl, io);
+      io.stdout(args.json ? `${JSON.stringify(JSON.parse(text), null, 2)}\n` : formatOpenApi(doc, url));
+      return 0;
+    }
+
+    // Validate arguments before requiring a key so usage mistakes are reported first.
+    const retailers = parseRetailers(args.retailers);
+    const limit = parseLimit(args.limit);
+    let query = "";
+    if (command === "compare" || command === "search") query = requireText("<query>", args.positionals);
+    if (command === "barcode") {
+      const ean = args.positionals[0]?.trim() ?? "";
+      if (!/^\d{8,14}$/.test(ean)) throw new UsageError("barcode needs <ean>: 8 to 14 digits (EAN-8, UPC-A, EAN-13, GTIN-14).");
+      query = ean;
+    }
+    if (command === "basket") {
+      if (args.positionals.length === 0) throw new UsageError("basket needs at least one item.");
+      if (args.positionals.length > MAX_BASKET_ITEMS) {
+        throw new UsageError(`basket accepts at most ${MAX_BASKET_ITEMS} items (got ${args.positionals.length}).`);
+      }
+    }
+    if (command === "product" && args.positionals.length < 2) {
+      throw new UsageError("product needs <retailer> <id>, for example: product pnp 000000000000123456_EA");
+    }
+
+    const apiKey = resolveApiKey(args.apiKey, io.env);
+    if (!apiKey) {
+      io.stderr(
+        `Error: Missing API key. Set AZLABS_API_KEY (or GROCERY_API_KEY) or pass --api-key.\n` +
+          `Get a free key at ${DASHBOARD_URL}\n`,
+      );
+      return 1;
+    }
+
+    const client = createGroceryClient({ apiKey, baseUrl, ...(io.fetch ? { fetch: io.fetch } : {}) });
+
+    switch (command) {
+      case "compare": {
+        let res = await client.compare(query, { area, limit });
+        if (retailers) res = filterCompareByRetailers(res, retailers);
+        emit(res, () => formatCompare(res));
+        return 0;
+      }
+      case "search": {
+        let res: SearchResponse & { rateLimit: RateLimitInfo };
+        if (retailers && retailers.length > 1) {
+          const parts = await Promise.all(retailers.map((store) => client.search(query, { store, area, limit })));
+          const first = parts[0] as (typeof parts)[number];
+          res = {
+            ...first,
+            stores: parts.flatMap((p) => p.stores),
+            products: parts.flatMap((p) => p.products),
+            errors: Object.assign({}, ...parts.map((p) => p.errors)),
+            notices: parts.flatMap((p) => p.notices ?? []),
+            rateLimit: (parts[parts.length - 1] as (typeof parts)[number]).rateLimit,
+          };
+        } else {
+          res = await client.search(query, { store: retailers?.[0] ?? "all", area, limit });
+        }
+        emit(res, () => formatSearch(res));
+        return 0;
+      }
+      case "barcode": {
+        const res = await client.lookupBarcode(query, { area });
+        emit(res, () => formatBarcode(res));
+        return 0;
+      }
+      case "basket": {
+        const res = await client.optimizeBasket({
+          items: args.positionals.map(parseBasketItem),
+          ...(area ? { area } : {}),
+          ...(args.delivery ? { includeDeliveryFees: true } : {}),
+        });
+        emit(res, () => formatBasket(res));
+        return 0;
+      }
+      case "product": {
+        const res = await client.getProduct(args.positionals[0] as string, args.positionals.slice(1).join(" "));
+        emit(res, () => formatProduct(res));
+        return 0;
+      }
+      case "stores": {
+        const res = await client.listStores();
+        emit(res, () => formatStores(res));
+        return 0;
+      }
+    }
+    return 0;
+  } catch (err) {
+    return reportError(err, args.json, io);
+  }
+}

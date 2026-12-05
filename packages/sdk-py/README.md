@@ -1,6 +1,6 @@
 # `azlabs-groceries`
 
-Official Python SDK (sync & async) for the **[AZ Labs South Africa Grocery Data API](https://azlabs.ai/products/grocery-api)** — live grocery prices, pack-size normalization, GS1 barcode verification, and smart basket optimization across **Pick n Pay, Checkers, Woolworths, Shoprite, and Makro**.
+Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **Pick n Pay, Checkers, Woolworths, Shoprite and Makro**.
 
 - Python 3.10+, depends only on `httpx>=0.27`
 - Both synchronous `GroceryClient` and asynchronous `AsyncGroceryClient` with context manager support
@@ -24,7 +24,7 @@ import os
 from azlabs_groceries import GroceryClient, BasketItemInput
 
 with GroceryClient(api_key=os.environ["GROCERY_API_KEY"]) as client:
-    # 1. Compare prices across South African retailers
+    # 1. Compare prices across retailers
     comparison = client.compare("2L Coke", area="western-cape", limit=5)
     for match in comparison.matches:
         print(match.name, "cheapest in stock:", match.cheapest_stores, "lowest:", match.lowest_price_stores)
