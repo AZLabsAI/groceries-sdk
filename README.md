@@ -38,45 +38,20 @@ Live supermarket price data, basket optimization and barcode matching across maj
 
 ---
 
-## 1. CLI + Agent Skill (start here)
+## 1. CLI + Agent Skill (start here, 2-second install)
 
-The CLI needs no tool schemas in an agent's context, so it uses far fewer tokens than MCP. The Agent Skill tells the agent how to use it.
-
-### Install the Agent Skill (multi-agent)
-
-Works for **Claude Code, Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf and Pi**:
+The CLI needs no tool schemas in an agent's context, so it uses far fewer tokens than MCP, and returns all 5 retailers normalized in under 1 second. Requires Node 18+ (macOS or Linux), zero dependencies, no `git clone` or `npm install`:
 
 ```bash
-npx skills add AZLabsAI/groceries-sdk
+curl -fsSL https://azlabs.ai/install/groceries.sh | sh
 ```
 
-The installer lets you pick which agents to install into. Manual fallback if you prefer to copy the file yourself:
+That single command installs:
+- `~/.local/bin/azlabs-groceries` (standalone CLI binary)
+- `~/.agents/skills/azlabs-groceries/SKILL.md` (Cursor, Codex, Antigravity, OpenCode, Windsurf, Pi, Aside)
+- `~/.claude/skills/azlabs-groceries/SKILL.md` (Claude Code)
 
-| Agent | Manual location |
-| --- | --- |
-| Claude Code | `~/.claude/skills/azlabs-groceries/SKILL.md` (or `.claude/skills/...` per project) |
-| Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf, Pi | `~/.agents/skills/azlabs-groceries/SKILL.md` (or your agent's own skills directory) |
-
-```bash
-mkdir -p ~/.agents/skills/azlabs-groceries ~/.claude/skills/azlabs-groceries
-curl -fsSL https://raw.githubusercontent.com/AZLabsAI/groceries-sdk/main/skills/azlabs-groceries/SKILL.md -o ~/.agents/skills/azlabs-groceries/SKILL.md
-cp ~/.agents/skills/azlabs-groceries/SKILL.md ~/.claude/skills/azlabs-groceries/SKILL.md
-```
-
-### Install the CLI
-
-```bash
-# Works today from a clone (GitHub or GitLab)
-git clone https://github.com/AZLabsAI/groceries-sdk.git
-cd groceries-sdk
-npm install && npm run build
-npm link --workspace=@azlabs/groceries     # puts `azlabs-groceries` on your PATH
-
-# Or from npm
-npm install -g @azlabs/groceries
-```
-
-Without linking, run `npm run groceries -- stores` or `node packages/sdk-ts/dist/cli.js stores` from the clone.
+You can also install the skill alone with `npx skills add AZLabsAI/groceries-sdk`, or build from source with `npm install && npm run build && npm link --workspace=@azlabs/groceries`.
 
 ### Save your API key safely
 
@@ -107,21 +82,12 @@ Add `--json` for machine-readable output. Exit codes: `0` ok, `1` API or network
 
 ### One-Shot Agent Setup Prompt
 
-Paste this into any coding agent:
+Paste this into Aside, Claude Code, Cursor, Codex, Antigravity, OpenCode, Windsurf or Pi:
 
 ```text
-Set up the AZ Labs Groceries CLI and Agent Skill for me.
-
-1. Install the Agent Skill with: npx skills add AZLabsAI/groceries-sdk
-   Then install the CLI: git clone https://github.com/AZLabsAI/groceries-sdk.git, run
-   npm install && npm run build inside it, and npm link --workspace=@azlabs/groceries so
-   that `azlabs-groceries --version` works.
-2. Ask me to paste my AZLABS_API_KEY (free key from https://azlabs.ai/dashboard). Save it to a
-   .env file or my shell config without echoing it back, without printing it in any command
-   output, and without committing it. Run chmod 600 on the file, then verify with
-   `git check-ignore .env` that .gitignore protects it (add .env to .gitignore if not).
-3. Verify live: run `azlabs-groceries stores`, then `azlabs-groceries compare "2L Coke"`.
-   Report what worked. Never show me the key.
+Install the AZ Labs Groceries CLI and Agent Skill with `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`.
+Grab my AZLABS_API_KEY from https://azlabs.ai/dashboard (or ask me to paste it), save it safely with `chmod 600` without echoing or committing it.
+Run `azlabs-groceries compare "2L Coke"` to verify live prices and show me the result.
 ```
 
 ---

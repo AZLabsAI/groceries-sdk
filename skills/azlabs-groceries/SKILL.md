@@ -9,23 +9,22 @@ Live supermarket price data, basket optimization and barcode matching across maj
 
 Use the CLI first. It needs no tool schemas in context, so it costs far fewer tokens than an MCP server.
 
-## 1. Install the CLI
-
-Pick one:
+## 1. Install the CLI + Skill (2 seconds, Node 18+)
 
 ```bash
-# From a clone (works today, no registry needed)
-git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk
-npm install && npm run build
-npm link --workspace=@azlabs/groceries   # puts `azlabs-groceries` on PATH
-
-# From npm, once published
-npm install -g @azlabs/groceries
+curl -fsSL https://azlabs.ai/install/groceries.sh | sh
 ```
 
-Without linking you can run `node packages/sdk-ts/dist/cli.js <command>` from the clone, or `npm run groceries -- <command>`.
+This installs the zero-dependency `azlabs-groceries` binary to `~/.local/bin/azlabs-groceries` and this skill to `~/.agents/skills/azlabs-groceries/SKILL.md` and `~/.claude/skills/azlabs-groceries/SKILL.md` with no `git clone` or `npm install`.
 
 Check it works: `azlabs-groceries --version`
+
+If `~/.local/bin` is not yet on `PATH`, run `export PATH="$HOME/.local/bin:$PATH"` (or call `~/.local/bin/azlabs-groceries` directly).
+
+Fallback (from npm once published, or from source):
+```bash
+npm install -g @azlabs/groceries
+```
 
 ## 2. Handle the API key safely
 

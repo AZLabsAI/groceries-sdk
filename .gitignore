@@ -4,7 +4,9 @@ node_modules/
 .pnp.js
 
 # Build outputs
-dist/
+dist/*
+!/dist/cli.mjs
+packages/*/dist/
 build/
 *.tsbuildinfo
 *.tgz
