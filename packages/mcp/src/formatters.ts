@@ -1,14 +1,17 @@
-import type {
-  BarcodeResponse,
-  CompareResponse,
-  Notice,
-  OptimizeBasketResponse,
-  Product,
-  ProductResponse,
-  RateLimitInfo,
-  SearchResponse,
-  StoresResponse,
-  WithRateLimit,
+import {
+  CURRENCY_SYMBOLS,
+  type BarcodeResponse,
+  type CartAuditResult,
+  type CompareResponse,
+  type Notice,
+  type OptimizeBasketResponse,
+  type ParsedCart,
+  type Product,
+  type ProductResponse,
+  type RateLimitInfo,
+  type SearchResponse,
+  type StoresResponse,
+  type WithRateLimit,
 } from "@azlabs/groceries";
 
 function formatZar(amount: number | null | undefined, fallback?: string): string {
@@ -69,7 +72,7 @@ function formatRateLimitLine(rateLimit?: RateLimitInfo): string | null {
 function formatProductOfferLine(offer: Product): string {
   const parts: string[] = [
     `**${offer.storeName}** (\`${offer.store}\`, id: \`${offer.productId}\`)`,
-    formatZar(offer.price, offer.priceFormatted),
+    offer.priceFormatted || formatZar(offer.price),
   ];
   if (typeof offer.memberPrice === "number") {
     parts.push(`member: ${formatZar(offer.memberPrice)}`);
@@ -315,7 +318,7 @@ export function formatProductResult(result: WithRateLimit<ProductResponse>): str
 
 export function formatStoresResult(result: WithRateLimit<StoresResponse>): string {
   const lines: string[] = [
-    `## Supported South African Grocery Retailers (${result.country})`,
+    `## Supported Grocery Retailers (${result.country})`,
     `Active Plan: \`${result.plan}\` | Total Retailers: **${result.count}** (0 quota consumed)`,
   ];
 
@@ -332,4 +335,124 @@ export function formatStoresResult(result: WithRateLimit<StoresResponse>): strin
   }
 
   return withJsonBlock(lines, result);
+}
+
+function formatMoney(amount: number | null | undefined, currency?: string | null): string {
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return "n/a";
+  const sym = (currency && CURRENCY_SYMBOLS[currency.toUpperCase()]) ?? "R";
+  return `${sym}${amount.toFixed(2)}`;
+}
+
+export function formatParsedCartResult(parsed: ParsedCart): string {
+  const storeTitle = parsed.retailerName || parsed.retailer || "Unknown Store";
+  const branch = parsed.storeBranch ? ` (${parsed.storeBranch})` : "";
+  const lines: string[] = [
+    `## Parsed Grocery Cart: ${storeTitle}${branch}`,
+    `Country: \`${parsed.country ?? "unknown"}\` | Currency: \`${parsed.currency ?? "unknown"}\` | Area: \`${parsed.area ?? "unknown"}\` | Reconciled: **${parsed.reconciled ? "Yes" : "No"}**`,
+    `- **Items:** ${parsed.computedItemCount} unit(s) across ${parsed.items.length} line(s)${parsed.reportedItemCount !== null ? ` (cart header reported ${parsed.reportedItemCount})` : ""}`,
+    `- **Subtotal:** ${formatMoney(parsed.computedSubtotal, parsed.currency)}${parsed.reportedSubtotal !== null ? ` (cart reported ${formatMoney(parsed.reportedSubtotal, parsed.currency)})` : ""}${parsed.reportedSavings !== null ? ` | **Reported Savings:** ${formatMoney(parsed.reportedSavings, parsed.currency)}` : ""}${parsed.loyaltyPoints !== null ? ` | **Loyalty Points:** ${formatMoney(parsed.loyaltyPoints, parsed.currency)}` : ""}`,
+  ];
+
+  if (parsed.warnings.length > 0) {
+    lines.push("### Warnings");
+    for (const warning of parsed.warnings) {
+      lines.push(`- ${warning}`);
+    }
+  }
+
+  lines.push("### Line Items");
+  if (parsed.items.length === 0) {
+    lines.push("No cart items found.");
+  } else {
+    for (const item of parsed.items) {
+      const qtyTag = `${item.qty}x${item.qtyInferred ? " (inferred)" : ""}`;
+      const saveTag = item.lineSavings !== null ? ` | save ${formatMoney(item.lineSavings, parsed.currency)}` : "";
+      const urlTag = item.productUrl ? ` | [Link](${item.productUrl})` : "";
+      lines.push(
+        `- **${qtyTag} ${item.rawName}** -> query: \`${item.searchQuery}\` | unit ${formatMoney(item.unitPrice, parsed.currency)} | total **${formatMoney(item.lineTotal, parsed.currency)}**${saveTag}${urlTag}`,
+      );
+    }
+  }
+
+  return withJsonBlock(lines, parsed);
+}
+
+export function formatCartAuditResult(audit: CartAuditResult): string {
+  const cur = audit.parsed.currency;
+  const branch = audit.parsed.storeBranch ? ` (${audit.parsed.storeBranch})` : "";
+  const lines: string[] = [
+    `## Grocery Cart Price Audit: ${audit.parsed.retailerName || audit.parsed.retailer || "Pasted Cart"}${branch}`,
+    `Area: \`${audit.area}\` | Country: \`${audit.country}\`${audit.retailers?.length ? ` | Retailers: ${audit.retailers.map((r) => `\`${r}\``).join(", ")}` : ""}`,
+    `- **Pasted Subtotal:** **${formatMoney(audit.pastedCartTotal, cur)}** (${audit.parsed.items.length} lines, ${audit.parsed.computedItemCount} units)${audit.pastedCartSavings !== null ? ` | **Reported Savings:** ${formatMoney(audit.pastedCartSavings, cur)}` : ""}${audit.parsed.loyaltyPoints !== null ? ` | **Loyalty Points:** ${formatMoney(audit.parsed.loyaltyPoints, cur)}` : ""}`,
+  ];
+
+  lines.push(...formatPricedAt(audit.pricedAt));
+
+  if (audit.warnings.length > 0) {
+    lines.push("### Warnings & Reconciled Quantities");
+    for (const warning of audit.warnings) {
+      lines.push(`- ${warning}`);
+    }
+  }
+
+  lines.push("### Single-Store Totals vs Pasted Cart");
+  if (audit.singleStoreOptions.length === 0) {
+    lines.push("No single-store totals returned.");
+  } else {
+    for (const option of audit.singleStoreOptions) {
+      const diff = Math.round((audit.pastedCartTotal - option.totalZar) * 100) / 100;
+      const diffText =
+        diff > 0
+          ? `save ${formatMoney(diff, cur)}`
+          : diff < 0
+            ? `+${formatMoney(Math.abs(diff), cur)}`
+            : "even";
+      const missing = option.missingItems.length ? ` | missing: ${option.missingItems.join(", ")}` : "";
+      lines.push(
+        `- **${option.storeName}** (\`${option.store}\`): ${option.itemsFound}/${option.itemsRequested} items | **${formatZar(option.totalZar)}** (${diffText})${option.deliveryFeeZar ? ` incl. delivery ${formatZar(option.deliveryFeeZar)}` : ""}${missing}`,
+      );
+    }
+  }
+
+  const split = audit.optimalSplitBasket;
+  const splitDiff = Math.round((audit.pastedCartTotal - split.totalZar) * 100) / 100;
+  const splitDiffText =
+    splitDiff > 0
+      ? `save ${formatMoney(splitDiff, cur)} vs pasted`
+      : splitDiff < 0
+        ? `+${formatMoney(Math.abs(splitDiff), cur)} vs pasted`
+        : "matches pasted";
+  lines.push("### Optimal Split Basket");
+  lines.push(
+    `- **Stores used:** ${split.storesUsed.join(", ") || "none"} (${split.itemsFound}/${split.itemsRequested} items) | **Total:** **${formatZar(split.totalZar)}** (${splitDiffText})`,
+  );
+
+  lines.push("### Line-by-Line Comparison");
+  for (const line of audit.lines) {
+    const qtyTag = `${line.qty}x${line.qtyInferred ? "*" : ""}`;
+    const pastedStr = formatMoney(line.pastedLineTotal, cur);
+    if (!line.bestOffer) {
+      lines.push(`- **${qtyTag} ${line.rawName}** (pasted ${pastedStr}) -> No live match found`);
+      continue;
+    }
+    const delta = line.potentialSavingVsPasted;
+    const deltaText =
+      delta === null
+        ? ""
+        : delta > 0
+          ? ` | save ${formatMoney(delta, cur)}`
+          : delta < 0
+            ? ` | +${formatMoney(Math.abs(delta), cur)}`
+            : " | same price";
+    const link = line.bestOffer.url ? ` | [Buy link](${line.bestOffer.url})` : "";
+    lines.push(
+      `- **${qtyTag} ${line.rawName}** (pasted ${pastedStr}) -> **${line.bestOffer.storeName}**: ${line.bestOffer.name} @ ${formatZar(line.bestOffer.lineTotalZar)}${deltaText}${link}`,
+    );
+  }
+
+  lines.push(...formatNoticesAndErrors(audit.notices, audit.errors));
+  const quotaLine = formatRateLimitLine(audit.rateLimit);
+  if (quotaLine) lines.push(quotaLine);
+
+  return withJsonBlock(lines, audit);
 }

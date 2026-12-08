@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "azlabs-groceries"
 version = "1.0.0"
-description = "Official Python SDK (sync & async) for the AZ Labs South Africa Grocery Data API (Pick n Pay, Checkers, Woolworths, Shoprite, Makro)."
+description = "Official Python SDK (sync & async) for the AZ Labs Grocery Data API (251 stores across 22 countries)."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
@@ -14,15 +14,18 @@ authors = [
 ]
 keywords = [
   "azlabs",
+  "global",
   "south-africa",
   "groceries",
   "grocery-api",
   "price-comparison",
+  "supermarket-prices",
   "pick-n-pay",
   "checkers",
   "woolworths",
   "shoprite",
   "makro",
+  "spar",
   "barcode",
   "ean",
   "sdk",

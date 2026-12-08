@@ -193,11 +193,13 @@ describe("@azlabs/groceries-mcp server", () => {
     try {
       const { tools } = await mcpClient.listTools();
       expect(tools.map((t) => t.name).sort()).toEqual([
+        "audit_grocery_cart",
         "compare_grocery_prices",
         "get_grocery_product",
         "list_grocery_stores",
         "lookup_grocery_barcode",
         "optimize_grocery_basket",
+        "parse_grocery_cart",
         "search_grocery_products",
       ]);
 
@@ -263,13 +265,63 @@ describe("@azlabs/groceries-mcp server", () => {
       });
       expect(getTextContent(storesRes)).toContain("Pick n Pay");
       expect(getTextContent(storesRes)).toContain("included in plan");
+
+      const noStoresRes = await mcpClient.callTool({
+        name: "list_grocery_stores",
+        arguments: { country: "NO" },
+      });
+      expect(noStoresRes.isError).toBeFalsy();
+      expect(mockFetch.mock.calls.some(([u]) => String(u).includes("/stores?country=no"))).toBe(true);
+
+      const ukCompareRes = await mcpClient.callTool({
+        name: "compare_grocery_prices",
+        arguments: { query: "milk", country: "UK" },
+      });
+      expect(ukCompareRes.isError).toBeFalsy();
+      expect(mockFetch.mock.calls.some(([u]) => String(u).includes("/compare?") && String(u).includes("country=gb"))).toBe(true);
+
+      const parseCartRes = await mcpClient.callTool({
+        name: "parse_grocery_cart",
+        arguments: {
+          rawText: `
+Pick n Pay Kenilworth
+Your cart (2)
+[PnP Fresh Cream 500ml](https://www.pnp.co.za/pnp-fresh-cream-500ml/p/000000000000351116_EA)
+Qty
+R89.98
+Save R10.00
+Cart total R89.98
+`,
+        },
+      });
+      expect(parseCartRes.isError).toBeFalsy();
+      expect(getTextContent(parseCartRes)).toContain("Fresh Cream 500ml");
+      expect(getTextContent(parseCartRes)).toContain("2x (inferred)");
+
+      const auditCartRes = await mcpClient.callTool({
+        name: "audit_grocery_cart",
+        arguments: {
+          rawText: `
+Pick n Pay Kenilworth
+Your cart (2)
+[PnP Fresh Cream 500ml](https://www.pnp.co.za/pnp-fresh-cream-500ml/p/000000000000351116_EA)
+Qty
+R89.98
+Cart total R89.98
+`,
+          includeDelivery: true,
+        },
+      });
+      expect(auditCartRes.isError).toBeFalsy();
+      expect(getTextContent(auditCartRes)).toContain("Grocery Cart Price Audit");
+      expect(getTextContent(auditCartRes)).toContain("R105.00");
     } finally {
       await mcpClient.close();
       await mcpServer.close();
     }
   });
 
-  it("returns actionable error when API key is missing while still allowing resource discovery", async () => {
+  it("allows parse_grocery_cart without API key while still gating live API tools", async () => {
     const prevKey = process.env.GROCERY_API_KEY;
     const prevAlias = process.env.AZLABS_GROCERY_API_KEY;
     const prevShort = process.env.AZLABS_API_KEY;
@@ -283,6 +335,13 @@ describe("@azlabs/groceries-mcp server", () => {
     await Promise.all([mcpServer.connect(serverTransport), mcpClient.connect(clientTransport)]);
 
     try {
+      const parseRes = await mcpClient.callTool({
+        name: "parse_grocery_cart",
+        arguments: { rawText: "Your cart (1)\nMilk 2L\nR34.99\nCart total R34.99" },
+      });
+      expect(parseRes.isError).toBeFalsy();
+      expect(getTextContent(parseRes)).toContain("Milk 2L");
+
       const res = await mcpClient.callTool({
         name: "list_grocery_stores",
         arguments: {},
@@ -363,7 +422,7 @@ describe("@azlabs/groceries-mcp server", () => {
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(6);
+      expect(tools).toHaveLength(8);
 
       const stores = await client.callTool({ name: "list_grocery_stores", arguments: {} });
       expect(stores.isError).toBeFalsy();

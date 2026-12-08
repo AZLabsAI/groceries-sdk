@@ -1,6 +1,6 @@
 # AZ Labs Groceries API: CLI, Agent Skill, TypeScript & Python SDKs, and optional MCP Server
 
-Live supermarket price data, basket optimization and barcode matching across **109 stores in 6 countries**: ZA (10, incl. SPAR SA), US (36), CA (33), FR (11), GB (10) and AU (9). Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.
+Live supermarket price data, basket optimization and barcode matching across **251 stores in 22 countries**: `ZA` (9, incl. SPAR SA), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), and `IL` (8), across **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`). Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.
 
 [![OpenAPI 3.1.0](https://img.shields.io/badge/OpenAPI-3.1.0-6BA539?logo=openapiinitiative&logoColor=white)](./openapi/grocery-api-v1.openapi.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -22,14 +22,16 @@ Live supermarket price data, basket optimization and barcode matching across **1
 | **Agent Skill `azlabs-groceries`** | [`skills/azlabs-groceries`](./skills/azlabs-groceries/SKILL.md) | Any coding agent | Teaches agents the CLI, safe key handling and answer rules |
 | **`@azlabs/groceries`** | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+, Edge, Workers, Browser | Zero-dependency TypeScript SDK (ESM + CJS + `.d.ts`) |
 | **`azlabs-groceries`** (Python) | [`packages/sdk-py`](./packages/sdk-py) | Python 3.10+ (`httpx>=0.27`) | Sync and async typed Python SDK |
-| **`@azlabs/groceries-mcp`** | [`packages/mcp`](./packages/mcp) | Node 18+ | Optional MCP server (6 tools, 2 resources) |
+| **`@azlabs/groceries-mcp`** | [`packages/mcp`](./packages/mcp) | Node 18+ | Optional MCP server (8 tools, 2 resources) |
 | **OpenAPI 3.1.0 spec** | [`openapi/grocery-api-v1.openapi.json`](./openapi/grocery-api-v1.openapi.json) | Any codegen tool | Synced from the live spec URL above |
 
 ## Current Live Coverage
 
-**109 stores across 6 countries** (pass `--country ZA|US|CA|FR|GB|AU`, default `ZA`): `ZA` 10 stores including **SPAR SA** (`za_spar`), `US` 36, `CA` 33, `FR` 11, `GB` 10, `AU` 9. Run `azlabs-groceries stores --country XX` for each country's retailer ids.
+**251 stores across 22 countries** (pass `--country <code>`, default `ZA`; `UK` accepted as alias for `GB`): `ZA` (9 stores incl. **SPAR SA** `za_spar`), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8).
 
-**Plans:** South Africa Free 3 stores, Starter 6 (incl. SPAR), Pro all 10 plus global. International: Free 3, Starter up to 8, Pro all stores.
+**Currencies (14):** `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`. Run `azlabs-groceries stores --country XX` for each country's retailer ids.
+
+**Plans:** South Africa Free 3 stores (`pnp`, `checkers`, `woolworths`), Starter 6 (adds `shoprite`, `makro`, `za_spar`), Pro all 9 (adds `za_takealot`, `za_dischem`, `za_clicks`) plus all 22 countries. International: Free 3 flagship stores, Starter up to 8, Pro all stores.
 
 **South African core retailers (5):**
 - **Pick n Pay** (`pnp`): live shelf price, promotions, live stock, EAN barcodes
@@ -82,9 +84,9 @@ set -a; . ./.env; set +a
 ### Commands
 
 ```bash
-azlabs-groceries stores --country FR                       # retailers and plan coverage (no quota cost)
+azlabs-groceries stores --country NO                       # retailers and plan coverage (no quota cost)
 azlabs-groceries compare "2L Coke" --area gauteng          # one product across retailers (South Africa)
-azlabs-groceries compare "milk 1L" --country AU            # ZA, US, CA, FR, GB, AU
+azlabs-groceries compare "Vollmilch" --country DE          # any of 22 countries (UK alias accepted for GB)
 azlabs-groceries search "bread" --country ZA --retailers za_spar   # SPAR SA
 azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
 azlabs-groceries barcode 5449000009067                     # EAN-8, UPC-A, EAN-13, GTIN-14
@@ -102,7 +104,7 @@ Paste this into Aside, Claude Code, Cursor, Codex, Antigravity, OpenCode, Windsu
 ```text
 Detect my OS and confirm Node.js 18+ is installed. Install the AZ Labs Groceries CLI and Agent Skill:
 macOS/Linux: `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell: `irm https://azlabs.ai/install/groceries.ps1 | iex`.
-Also run `npx skills add AZLabsAI/groceries-sdk` for my active agent harness. Coverage is 109 stores in 6 countries (ZA incl. SPAR SA, US, CA, FR, GB, AU) via `--country`.
+Also run `npx skills add AZLabsAI/groceries-sdk` for my active agent harness. Coverage is 251 stores across 22 countries (ZA, US, CA, FR, GB/UK, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL) via `--country`.
 Get my AZLABS_API_KEY from https://azlabs.ai/account (or ask me to paste it) and store it as a user environment variable without echoing, logging or committing it.
 Run `azlabs-groceries compare "2L Coke" --country ZA` to verify live prices and show me the result.
 ```
@@ -188,7 +190,7 @@ AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE node packages/mcp/dist/cli.js
 
 Once published, `npx -y @azlabs/groceries-mcp` will work. Today, from a clone, build it and point your client at `node /path/to/groceries-sdk/packages/mcp/dist/cli.js`.
 
-It exposes **6 tools** (`compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`) and **2 resources** (`azlabs://grocery/openapi`, `azlabs://grocery/guide`).
+It exposes **8 tools** (`compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`) and **2 resources** (`azlabs://grocery/openapi`, `azlabs://grocery/guide`).
 
 ### Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`), Antigravity, Windsurf (`~/.codeium/windsurf/mcp_config.json`)
 

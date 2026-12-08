@@ -1,13 +1,13 @@
 ---
 name: azlabs-groceries
-description: Live supermarket prices, basket optimization and barcode matching via the AZ Labs Groceries CLI across 109 stores in 6 countries (ZA incl. SPAR SA, US, CA, FR, GB, AU). Use when the user asks where a grocery item is cheapest, wants a shopping list or recipe costed, or needs a barcode (EAN/UPC/GTIN) checked across retailers.
+description: Live supermarket prices, basket optimization and barcode matching via the AZ Labs Groceries CLI across 251 stores in 22 countries (ZA incl. SPAR SA, US, CA, FR, GB/UK, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL). Use when the user asks where a grocery item is cheapest, wants a shopping list or recipe costed, or needs a barcode (EAN/UPC/GTIN) checked across retailers.
 ---
 
 # AZ Labs Groceries
 
-Live supermarket price data, basket optimization and barcode matching across **109 stores in 6 countries**: `ZA` (10 stores incl. **SPAR SA**), `US` (36), `CA` (33), `FR` (11), `GB` (10) and `AU` (9). Pick a country with `--country ZA|US|CA|FR|GB|AU` (default `ZA`). South Africa also takes 9 `--area` province slugs: `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`. South African retailer ids: `pnp`, `checkers`, `shoprite`, `woolworths`, `makro`, `za_spar` and more; run `azlabs-groceries stores --country XX` for any country's ids.
+Live supermarket price data, basket optimization and barcode matching across **251 stores in 22 countries**: `ZA` (9 stores incl. **SPAR SA**), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), and `IL` (8), across **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`). Pick a country with `--country <code>` (`ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL`; `UK` accepted for `GB`; default `ZA`). South Africa also takes 9 `--area` province slugs: `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`. South African retailer ids: `pnp`, `checkers`, `shoprite`, `woolworths`, `makro`, `za_spar`, `za_takealot`, `za_dischem`, `za_clicks`; run `azlabs-groceries stores --country XX` for any country's ids.
 
-Plans: South Africa Free 3 stores, Starter 6 (incl. SPAR), Pro all 10 plus global. International: Free 3, Starter up to 8, Pro all stores.
+Plans: South Africa Free 3 stores, Starter 6 (incl. SPAR), Pro all 9 plus all 22 countries. International: Free 3 flagship stores, Starter up to 8, Pro all stores.
 
 Use the CLI first. It needs no tool schemas in context, so it costs far fewer tokens than an MCP server.
 
@@ -62,25 +62,35 @@ git check-ignore -q .env && echo ".env is ignored by git"
 ## 3. Commands
 
 ```bash
-azlabs-groceries stores --country AU                      # retailers and plan coverage (no quota cost)
+azlabs-groceries stores --country NO                      # retailers and plan coverage (no quota cost)
 azlabs-groceries compare "2L Coke" --area gauteng         # one product across retailers (South Africa)
-azlabs-groceries compare "milk 1L" --country FR           # US, CA, FR, GB, AU, ZA
+azlabs-groceries compare "Vollmilch" --country DE         # any of 22 countries (UK alias accepted for GB)
 azlabs-groceries search "bread" --country ZA --retailers za_spar   # SPAR SA
 azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
 azlabs-groceries barcode 5449000009067                    # EAN-8, UPC-A, EAN-13, GTIN-14
 azlabs-groceries basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
+pbpaste | azlabs-groceries parse-cart --json              # parse pasted cart webpage text (no key needed)
+azlabs-groceries audit-cart --file cart.txt --delivery    # parse pasted cart + compare live across stores
 azlabs-groceries product pnp 000000000000123456_EA        # one product by retailer id
 azlabs-groceries openapi                                  # live spec summary, no key needed
 ```
 
-Options: `--country <code>`, `--area <slug>`, `--retailers a,b`, `--limit <n>`, `--delivery`, `--json`, `--base-url <url>`, `--help`, `--version`.
+Options: `--country <code>`, `--area <slug>`, `--retailers a,b`, `--limit <n>`, `--file <path>`, `--delivery`, `--json`, `--base-url <url>`, `--help`, `--version`.
 Exit codes: `0` ok, `1` API or network error, `2` usage error.
 
 Add `--json` when you need to parse results. Errors then arrive on stderr as `{"error":{"code","message","status"}}`.
 
+### Auditing a pasted webpage cart (Paste-a-Cart)
+
+When the user pastes raw text copied from Pick n Pay, Checkers, Woolworths, SPAR, Makro, Shoprite, or an international grocery cart page (desktop or mobile selection, with or without markdown links):
+
+1. Pipe the raw text into `azlabs-groceries parse-cart --json` (zero API key / quota cost) or run `azlabs-groceries audit-cart [--file <path>] [--delivery] [--retailers a,b] [--json]` directly.
+2. The parser automatically extracts `retailer`, `storeBranch`, `area`, `reportedItemCount`, `reportedSubtotal`, `reportedSavings`, and `loyaltyPoints` before stripping navigation chrome and upsell carousels (`We think you may like these`, `You may also like`, `Add to cart` items).
+3. Browser copy-paste often omits HTML `<input>` quantity values (`Qty` with no number). When `reportedItemCount` exceeds the line count and line totals sum to `reportedSubtotal`, `parse-cart` / `audit-cart` reconciles `qty` and `unitPrice` (`qtyInferred: true`) and surfaces transparent notes in `warnings[]`. Always mention inferred quantities to the user.
+
 ## 4. Answering well
 
-- Quote prices in the country's currency (for example `R29.99`, `$4.99`, `€2.49`) and mention the area or postcode the prices are for. `barcode` is South Africa only.
+- Quote prices in the country's currency (for example `R29.99`, `$4.99`, `£2.50`, `€2.49`, `kr 29.90`, `₪12.90`; 14 supported currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`) and mention the area or postcode the prices are for. `barcode` is South Africa only.
 - `cheapestStores` means lowest price among confirmed in-stock offers. `lowestPriceStores` also includes stores with unknown stock (Woolworths and Shoprite do not publish stock). Say which one you mean.
 - For barcodes, read `lookup.retailers` before saying a store does not carry an item. `unverifiable`, `not_searched` and `not_in_plan` do not mean out of range.
 - Link to the retailer product page from `url`. The API never takes orders.
@@ -98,7 +108,7 @@ AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE node packages/mcp/dist/cli.js
 
 Claude Code: `claude mcp add azlabs-groceries -e AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE -- node /ABSOLUTE/PATH/TO/groceries-sdk/packages/mcp/dist/cli.js`
 
-Tools: `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`.
+Tools: `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
 Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 
 ## 6. SDKs

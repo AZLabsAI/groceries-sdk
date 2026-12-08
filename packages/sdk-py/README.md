@@ -1,6 +1,6 @@
 # `azlabs-groceries`
 
-Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **Pick n Pay, Checkers, Woolworths, Shoprite and Makro**.
+Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
 - Python 3.10+, depends only on `httpx>=0.27`
 - Both synchronous `GroceryClient` and asynchronous `AsyncGroceryClient` with context manager support
@@ -24,11 +24,15 @@ import os
 from azlabs_groceries import GroceryClient, BasketItemInput
 
 with GroceryClient(api_key=os.environ["GROCERY_API_KEY"]) as client:
-    # 1. Compare prices across retailers
-    comparison = client.compare("2L Coke", area="western-cape", limit=5)
+    # 1. Compare prices across retailers (any of 22 countries; default ZA)
+    comparison = client.compare("2L Coke", country="ZA", area="western-cape", limit=5)
     for match in comparison.matches:
         print(match.name, "cheapest in stock:", match.cheapest_stores, "lowest:", match.lowest_price_stores)
     print("Remaining today:", comparison.rate_limit.remaining)
+
+    # International example (e.g. Germany, Norway, UK, Israel)
+    de_milk = client.compare("Vollmilch", country="DE", limit=5)
+    print(de_milk.matches)
 
     # 2. Optimize a multi-item basket or recipe
     basket = client.optimize_basket(
@@ -56,7 +60,7 @@ from azlabs_groceries import AsyncGroceryClient
 
 async def main() -> None:
     async with AsyncGroceryClient(api_key=os.environ["GROCERY_API_KEY"]) as client:
-        stores = await client.list_stores()
+        stores = await client.list_stores(country="NO")
         print("Active plan:", stores.plan, "Retailers:", [r.id for r in stores.retailers])
 
 asyncio.run(main())

@@ -8,18 +8,34 @@
  * `runCli(argv, io)` is a pure, testable entry point: it never calls `process.exit`
  * and returns the intended exit code (0 ok, 1 runtime/API error, 2 usage error).
  */
+import { readFile as fsReadFile } from "node:fs/promises";
+import { auditCart } from "./cartAudit";
+import { parseCartText } from "./cartParser";
 import { createGroceryClient } from "./client";
-import { ALL_STORES, AREA_SLUGS, COUNTRIES, ZA_EXTRA_STORES, DEFAULT_BASE_URL, MAX_BASKET_ITEMS } from "./constants";
+import {
+  ALL_STORES,
+  AREA_SLUGS,
+  COUNTRIES,
+  COUNTRY_COUNT,
+  CURRENCY_SYMBOLS,
+  DEFAULT_BASE_URL,
+  MAX_BASKET_ITEMS,
+  TOTAL_STORE_COUNT,
+  ZA_EXTRA_STORES,
+  normalizeCountryCode,
+} from "./constants";
 import type { StoreSlug } from "./constants";
 import { AzLabsAuthError, AzLabsError, AzLabsRateLimitError } from "./errors";
 import type {
   AreaSlug,
   BarcodeResponse,
   BasketLineOffer,
+  CartAuditResult,
   CompareMatch,
   CompareResponse,
   Offer,
   OptimizeBasketResponse,
+  ParsedCart,
   Product,
   ProductResponse,
   RateLimitInfo,
@@ -36,9 +52,21 @@ export interface CliIO {
   stderr: (text: string) => void;
   env: Record<string, string | undefined>;
   fetch?: typeof globalThis.fetch;
+  stdin?: () => Promise<string>;
+  readFile?: (path: string) => Promise<string>;
 }
 
-const COMMANDS = ["compare", "search", "barcode", "basket", "product", "stores", "openapi"] as const;
+const COMMANDS = [
+  "compare",
+  "search",
+  "barcode",
+  "basket",
+  "product",
+  "stores",
+  "openapi",
+  "parse-cart",
+  "audit-cart",
+] as const;
 type Command = (typeof COMMANDS)[number];
 
 export interface ParsedArgs {
@@ -48,6 +76,7 @@ export interface ParsedArgs {
   country?: string;
   retailers?: string;
   limit?: string;
+  file?: string;
   apiKey?: string;
   baseUrl?: string;
   json: boolean;
@@ -63,11 +92,15 @@ export class UsageError extends Error {
   }
 }
 
-const VALUE_FLAGS: Record<string, "area" | "country" | "retailers" | "limit" | "apiKey" | "baseUrl"> = {
+const VALUE_FLAGS: Record<
+  string,
+  "area" | "country" | "retailers" | "limit" | "file" | "apiKey" | "baseUrl"
+> = {
   "--area": "area",
   "--country": "country",
   "--retailers": "retailers",
   "--limit": "limit",
+  "--file": "file",
   "--api-key": "apiKey",
   "--base-url": "baseUrl",
 };
@@ -145,7 +178,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
 
 export function helpText(): string {
   return `${CLI_NAME} ${CLI_VERSION}
-AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across 109 stores in 6 countries (ZA incl. SPAR SA, US, CA, FR, GB, AU).
+AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRIES.join(", ")}; UK alias accepted for GB).
 
 Usage:
   ${CLI_NAME} <command> [arguments] [options]
@@ -155,18 +188,22 @@ Commands:
   search <query>                   Search products at one or all retailers
   barcode <ean>                    Look up an EAN-8, UPC-A, EAN-13 or GTIN-14 barcode
   basket <item1> [item2 ...]       Optimize a basket (max ${MAX_BASKET_ITEMS} items, "2x Milk 2L" sets quantity)
+  parse-cart [--file <path>]       Parse pasted supermarket cart text from --file or stdin (no API key needed)
+  audit-cart [--file <path>]       Parse pasted cart text and compare all items against live store prices
   product <retailer> <id>          Fetch one product by its retailer product id
   stores                           List retailers and plan coverage (no quota cost)
   openapi                          Show the live OpenAPI 3.1 spec summary (no API key needed)
 
 Options:
-  --country <code>                 Country: ${COUNTRIES.join(", ")} (default: ZA; ZA includes SPAR as za_spar)
+  --country <code>                 Country (${COUNTRY_COUNT} supported, UK accepted for GB; default: ZA):
+                                   ${COUNTRIES.join(", ")}
   --area <slug>                    South Africa only. Province (default: western-cape). One of:
                                    ${AREA_SLUGS.join(", ")}
   --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
-                                   (compare, search)
+                                   (compare, search, audit-cart)
   --limit <n>                      Max results per retailer (compare, search)
-  --delivery                       Include delivery fees (basket)
+  --file <path>                    Read pasted cart text from file instead of stdin (parse-cart, audit-cart)
+  --delivery                       Include delivery fees (basket, audit-cart)
   --json                           Print raw JSON instead of formatted text
   --api-key <key>                  API key (default: $GROCERY_API_KEY, $AZLABS_GROCERY_API_KEY or $AZLABS_API_KEY)
   --base-url <url>                 Override API base URL (default: ${DEFAULT_BASE_URL})
@@ -180,11 +217,14 @@ Notes:
 Examples:
   export AZLABS_API_KEY=sk-azl-live-...
   ${CLI_NAME} compare "2L Coke" --area gauteng
-  ${CLI_NAME} compare "milk 1L" --country FR
+  ${CLI_NAME} compare "Vollmilch" --country DE
+  ${CLI_NAME} compare "Melk" --country NO
   ${CLI_NAME} search "bread" --country ZA --retailers za_spar
   ${CLI_NAME} search "full cream milk" --retailers pnp,checkers --limit 3
   ${CLI_NAME} barcode 5449000009067
   ${CLI_NAME} basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
+  pbpaste | ${CLI_NAME} parse-cart --json
+  pbpaste | ${CLI_NAME} audit-cart --delivery
   ${CLI_NAME} openapi
 
 Exit codes: 0 ok, 1 API or network error, 2 usage error.
@@ -207,9 +247,9 @@ function parseArea(value: string | undefined): AreaSlug | undefined {
 
 function parseCountry(value: string | undefined): string | undefined {
   if (value === undefined) return undefined;
-  const code = value.trim().toUpperCase();
-  if (!(COUNTRIES as readonly string[]).includes(code)) {
-    throw new UsageError(`Invalid --country "${value}". Valid countries: ${COUNTRIES.join(", ")}.`);
+  const code = normalizeCountryCode(value);
+  if (!code) {
+    throw new UsageError(`Invalid --country "${value}". Valid countries: ${COUNTRIES.join(", ")} (UK accepted for GB).`);
   }
   return code;
 }
@@ -270,7 +310,8 @@ function stockLabel(p: { inStock: boolean; stockState?: string }): string {
 }
 
 function productLine(p: Product, indent = "  "): string {
-  const bits = [`${indent}${pad(p.storeName || p.store, 12)} ${pad(zar(p.price), 9)} ${stockLabel(p)}`];
+  const priceText = p.priceFormatted ?? zar(p.price);
+  const bits = [`${indent}${pad(p.storeName || p.store, 12)} ${pad(priceText, 9)} ${stockLabel(p)}`];
   if (typeof p.memberPrice === "number") bits.push(`member ${zar(p.memberPrice)}`);
   if (p.unitPrice?.label) bits.push(p.unitPrice.label);
   if (p.promotions?.length) bits.push(`promo: ${p.promotions.join("; ")}`);
@@ -454,6 +495,110 @@ export function formatOpenApi(doc: OpenApiDoc, url: string): string {
   return `${lines.join("\n")}\n`;
 }
 
+function fmtMoney(value: number | null | undefined, currency: string | null | undefined): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "n/a";
+  const sym = (currency && CURRENCY_SYMBOLS[currency.toUpperCase()]) ?? "R";
+  return `${sym}${value.toFixed(2)}`;
+}
+
+export function formatParsedCart(parsed: ParsedCart): string {
+  const titleParts = [parsed.retailerName || parsed.retailer || "Unknown Store"];
+  if (parsed.storeBranch) titleParts.push(`(${parsed.storeBranch})`);
+  const lines: string[] = [
+    `Parsed Cart: ${titleParts.join(" ")}`,
+    `Country: ${parsed.country ?? "unknown"}  Currency: ${parsed.currency ?? "unknown"}  Area: ${parsed.area ?? "unknown"}`,
+    `Items: ${parsed.computedItemCount} unit(s) across ${parsed.items.length} line(s)` +
+      `${parsed.reportedItemCount !== null ? ` (reported: ${parsed.reportedItemCount})` : ""}` +
+      `  Reconciled: ${parsed.reconciled ? "yes" : "no"}`,
+    `Subtotal: ${fmtMoney(parsed.computedSubtotal, parsed.currency)}` +
+      `${parsed.reportedSubtotal !== null ? ` (reported: ${fmtMoney(parsed.reportedSubtotal, parsed.currency)})` : ""}` +
+      `${parsed.reportedSavings !== null ? `  Savings: ${fmtMoney(parsed.reportedSavings, parsed.currency)}` : ""}` +
+      `${parsed.loyaltyPoints !== null ? `  Loyalty: ${fmtMoney(parsed.loyaltyPoints, parsed.currency)}` : ""}`,
+    "",
+  ];
+
+  if (parsed.items.length === 0) {
+    lines.push("No cart items found.");
+  } else {
+    lines.push(`${pad("Qty", 5)} ${pad("Item", 42)} ${pad("Search Query", 36)} ${pad("Unit", 9)} ${pad("Total", 9)} Save`);
+    for (const item of parsed.items) {
+      const qtyLabel = `${item.qty}${item.qtyInferred ? "*" : ""}`;
+      const saveLabel = item.lineSavings !== null ? fmtMoney(item.lineSavings, parsed.currency) : "";
+      lines.push(
+        `${pad(qtyLabel, 5)} ${pad(item.rawName.slice(0, 41), 42)} ${pad(item.searchQuery.slice(0, 35), 36)} ` +
+          `${pad(fmtMoney(item.unitPrice, parsed.currency), 9)} ${pad(fmtMoney(item.lineTotal, parsed.currency), 9)} ${saveLabel}`.trimEnd(),
+      );
+    }
+  }
+
+  if (parsed.warnings.length > 0) {
+    lines.push("", "Warnings:");
+    for (const w of parsed.warnings) lines.push(`  - ${w}`);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+export function formatCartAudit(audit: CartAuditResult): string {
+  const cur = audit.parsed.currency;
+  const branch = audit.parsed.storeBranch ? ` (${audit.parsed.storeBranch})` : "";
+  const lines: string[] = [
+    `Cart Audit: ${audit.parsed.retailerName || audit.parsed.retailer || "Pasted Cart"}${branch}`,
+    `Pasted subtotal: ${fmtMoney(audit.pastedCartTotal, cur)} (${audit.parsed.items.length} lines, ${audit.parsed.computedItemCount} units)` +
+      `${audit.pastedCartSavings !== null ? ` | Reported savings: ${fmtMoney(audit.pastedCartSavings, cur)}` : ""}` +
+      `${audit.parsed.loyaltyPoints !== null ? ` | Loyalty: ${fmtMoney(audit.parsed.loyaltyPoints, cur)}` : ""}`,
+    `Area: ${audit.area}  Country: ${audit.country}${audit.retailers ? `  Retailers: ${audit.retailers.join(", ")}` : ""}`,
+  ];
+
+  if (audit.warnings.length > 0) {
+    lines.push("", "Warnings:");
+    for (const w of audit.warnings) lines.push(`  - ${w}`);
+  }
+
+  lines.push("", "Line-by-line comparison:");
+  for (const line of audit.lines) {
+    const qtyTag = `${line.qty}x${line.qtyInferred ? "*" : ""}`;
+    const pastedStr = line.pastedLineTotal !== null ? fmtMoney(line.pastedLineTotal, cur) : "n/a";
+    if (!line.bestOffer) {
+      lines.push(`  ${pad(qtyTag, 4)} ${line.rawName}  [pasted: ${pastedStr}] -> no live match`);
+      continue;
+    }
+    const delta = line.potentialSavingVsPasted;
+    const deltaStr =
+      delta === null ? "" : delta > 0 ? `  (save ${fmtMoney(delta, cur)})` : delta < 0 ? `  (+${fmtMoney(Math.abs(delta), cur)})` : "  (same)";
+    lines.push(
+      `  ${pad(qtyTag, 4)} ${pad(line.rawName.slice(0, 38), 39)} pasted ${pad(pastedStr, 8)} -> ` +
+        `${pad(line.bestOffer.storeName || line.bestOffer.store, 12)} ${fmtMoney(line.bestOffer.lineTotalZar, cur)}${deltaStr}`,
+    );
+  }
+
+  lines.push("", "Single-store totals vs pasted cart:");
+  for (const s of audit.singleStoreOptions) {
+    const diff = roundDiff(audit.pastedCartTotal, s.totalZar);
+    const diffLabel = diff > 0 ? `save ${fmtMoney(diff, cur)}` : diff < 0 ? `+${fmtMoney(Math.abs(diff), cur)}` : "even";
+    const missing = s.missingItems.length ? `  missing: ${s.missingItems.join(", ")}` : "";
+    lines.push(
+      `  ${pad(s.storeName || s.store, 12)} ${pad(fmtMoney(s.totalZar, cur), 10)} ${s.itemsFound}/${s.itemsRequested} items` +
+        `${s.deliveryFeeZar ? ` (incl. delivery ${fmtMoney(s.deliveryFeeZar, cur)})` : ""}  [${diffLabel}]${missing}`,
+    );
+  }
+
+  const split = audit.optimalSplitBasket;
+  const splitDiff = roundDiff(audit.pastedCartTotal, split.totalZar);
+  const splitLabel =
+    splitDiff > 0 ? `save ${fmtMoney(splitDiff, cur)} vs pasted` : splitDiff < 0 ? `+${fmtMoney(Math.abs(splitDiff), cur)} vs pasted` : "matches pasted";
+  lines.push(
+    "",
+    `Optimal split: ${fmtMoney(split.totalZar, cur)} across ${split.storesUsed.join(", ") || "no stores"} (${split.itemsFound}/${split.itemsRequested} items, ${splitLabel})`,
+  );
+
+  lines.push(...footer({ area: audit.area, errors: audit.errors, notices: audit.notices, rateLimit: audit.rateLimit }));
+  return `${lines.join("\n")}\n`;
+}
+
+function roundDiff(pasted: number, live: number): number {
+  return Math.round((pasted - live) * 100) / 100;
+}
+
 // ---------------------------------------------------------------------------
 // Retailer filtering (compare) and basket item parsing
 // ---------------------------------------------------------------------------
@@ -508,7 +653,40 @@ function defaultIO(): CliIO {
     stdout: (t) => void process.stdout.write(t),
     stderr: (t) => void process.stderr.write(t),
     env: process.env,
+    readFile: (path) => fsReadFile(path, "utf8"),
+    stdin: async () => {
+      if (process.stdin.isTTY) {
+        throw new UsageError("No cart text provided. Pipe cart text via stdin or pass --file <path>.");
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of process.stdin) {
+        chunks.push(typeof chunk === "string" ? Buffer.from(chunk, "utf8") : (chunk as Buffer));
+      }
+      return Buffer.concat(chunks).toString("utf8");
+    },
   };
+}
+
+async function readCartInput(args: ParsedArgs, io: CliIO): Promise<string> {
+  let raw = "";
+  if (args.file && args.file !== "-") {
+    if (!io.readFile) {
+      throw new UsageError("File reading is not available in this environment.");
+    }
+    try {
+      raw = await io.readFile(args.file);
+    } catch (err) {
+      throw new UsageError(`Could not read "${args.file}": ${err instanceof Error ? err.message : String(err)}`);
+    }
+  } else if (io.stdin) {
+    raw = await io.stdin();
+  } else {
+    throw new UsageError("No cart input provided. Pass --file <path> or pipe cart text to stdin.");
+  }
+  if (!raw.trim()) {
+    throw new UsageError("Cart input is empty. Paste webpage cart text via stdin or --file <path>.");
+  }
+  return raw;
 }
 
 /** Lookup order: --api-key, GROCERY_API_KEY, AZLABS_GROCERY_API_KEY, AZLABS_API_KEY. Blank values are skipped. */
@@ -625,8 +803,25 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
       return 0;
     }
 
+    if (command === "parse-cart") {
+      const rawText = await readCartInput(args, io);
+      const parsed = parseCartText(rawText);
+      emit(parsed, () => formatParsedCart(parsed));
+      return 0;
+    }
+
     // Validate arguments before requiring a key so usage mistakes are reported first.
-    const retailers = parseRetailers(args.retailers, country);
+    let rawCartText = "";
+    let parsedCartCountry: string | undefined;
+    if (command === "audit-cart") {
+      rawCartText = await readCartInput(args, io);
+      const preview = parseCartText(rawCartText);
+      if (preview.items.length === 0) {
+        throw new UsageError("No cart items could be parsed from the input.");
+      }
+      parsedCartCountry = typeof preview.country === "string" ? preview.country : undefined;
+    }
+    const retailers = parseRetailers(args.retailers, country ?? parsedCartCountry);
     const limit = parseLimit(args.limit);
     let query = "";
     if (command === "compare" || command === "search") query = requireText("<query>", args.positionals);
@@ -657,6 +852,16 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
     const client = createGroceryClient({ apiKey, baseUrl, ...(io.fetch ? { fetch: io.fetch } : {}) });
 
     switch (command) {
+      case "audit-cart": {
+        const res = await auditCart(client, rawCartText, {
+          ...(area ? { area } : {}),
+          ...(country ? { country } : {}),
+          ...(retailers ? { retailers } : {}),
+          ...(args.delivery ? { includeDeliveryFees: true } : {}),
+        });
+        emit(res, () => formatCartAudit(res));
+        return 0;
+      }
       case "compare": {
         const needsServerFilter = Boolean(country) || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
         let res = await client.compare(query, {

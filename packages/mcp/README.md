@@ -1,6 +1,6 @@
 # `@azlabs/groceries-mcp`
 
-Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, promotions, barcode matching and basket optimization across **Pick n Pay, Checkers, Woolworths, Shoprite and Makro**.
+Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, promotions, barcode matching and basket optimization across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
 > Want the lowest token overhead? Use the **CLI + Agent Skill** first (`npx skills add AZLabsAI/groceries-sdk`, then `azlabs-groceries compare "2L Coke"`). Use this MCP server when your tool works best with MCP. See the [repo README](https://github.com/AZLabsAI/groceries-sdk#readme).
 
@@ -8,16 +8,18 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 
 ## Tools & Resources
 
-### 6 MCP Tools
+### 8 MCP Tools
 
 | Tool | Description |
 | --- | --- |
-| `compare_grocery_prices` | Compare live prices across covered retailers (`cheapestStores` vs `lowestPriceStores`, ZAR savings, `pricedAt`, buy links). |
-| `search_grocery_products` | Search products at one store (`pnp`, `checkers`, `shoprite`, `woolworths`, `makro`) or `all`. |
-| `lookup_grocery_barcode` | Verify an EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across retailers with full `lookup.retailers` provenance. |
-| `optimize_grocery_basket` | Optimize 1–15 shopping list or recipe items with single-store totals and optimal multi-store split savings. |
+| `compare_grocery_prices` | Compare live prices across covered retailers in any of 22 countries (`cheapestStores` vs `lowestPriceStores`, savings, `pricedAt`, buy links). |
+| `search_grocery_products` | Search products at one store (e.g. `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`) or `all` across 22 countries. |
+| `lookup_grocery_barcode` | Verify an EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across South African retailers with full `lookup.retailers` provenance. |
+| `optimize_grocery_basket` | Optimize 1–15 shopping list or recipe items with single-store totals and optimal multi-store split savings in any of 22 countries. |
 | `get_grocery_product` | Look up one product by its retailer `productId`. |
-| `list_grocery_stores` | Inspect supported retailers, pricing/stock/barcode capabilities, and plan coverage (0 quota cost). |
+| `list_grocery_stores` | Inspect supported retailers, pricing/stock/barcode capabilities, and plan coverage for any country (0 quota cost). |
+| `parse_grocery_cart` | Deterministically parse raw pasted supermarket cart webpage text with zero API key or quota cost. |
+| `audit_grocery_cart` | Parse pasted cart webpage text and compare all items side-by-side against live store prices. |
 
 ### 2 MCP Resources
 

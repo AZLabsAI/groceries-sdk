@@ -1,4 +1,4 @@
-import type { AreaSlug, StoreSlug } from "./constants";
+import type { AreaSlug, CountryCode, StoreSlug } from "./constants";
 
 export type SearchStoreFilter = StoreSlug | "all" | (string & {});
 export type IncludeOption = "barcodes";
@@ -197,7 +197,7 @@ export interface RetailerInfo {
 }
 
 export interface StoresResponse {
-  country: "ZA" | (string & {});
+  country: CountryCode | (string & {});
   plan: string;
   count: number;
   retailers: RetailerInfo[];
@@ -266,8 +266,8 @@ export interface OptimizeBasketRequest {
   /** 1 to 15 item queries (plain strings or `{ query, quantity }` objects). */
   items: Array<string | BasketItemInput>;
   area?: AreaSlug;
-  /** ISO country: ZA (default), US, CA, FR, GB or AU. */
-  country?: string;
+  /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
+  country?: CountryCode | (string & {});
   include?: IncludeOption;
   includeDeliveryFees?: boolean;
   /** Optional caller-supplied catalogues keyed by item query -> store slug -> products (BYO-payload mode). */
@@ -305,14 +305,14 @@ export interface RequestOptions {
 }
 
 export interface ListStoresOptions extends RequestOptions {
-  /** ISO country: ZA (default), US, CA, FR, GB or AU. */
-  country?: string;
+  /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
+  country?: CountryCode | (string & {});
 }
 
 export interface CompareOptions extends RequestOptions {
   area?: AreaSlug;
-  /** ISO country: ZA (default), US, CA, FR, GB or AU. */
-  country?: string;
+  /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
+  country?: CountryCode | (string & {});
   /** Comma-separated retailer ids when a country is set (for example "za_spar" or "fr_leclerc"). */
   store?: string;
   limit?: number;
@@ -326,8 +326,8 @@ export interface CompareOptions extends RequestOptions {
 export interface SearchOptions extends RequestOptions {
   store?: SearchStoreFilter;
   area?: AreaSlug;
-  /** ISO country: ZA (default), US, CA, FR, GB or AU. */
-  country?: string;
+  /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
+  country?: CountryCode | (string & {});
   limit?: number;
   include?: IncludeOption;
   postcode?: string;

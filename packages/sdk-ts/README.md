@@ -1,6 +1,6 @@
 # `@azlabs/groceries`
 
-Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **Pick n Pay, Checkers, Woolworths, Shoprite and Makro**, built to scale across markets.
+Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
 - `azlabs-groceries` CLI (Node 18+) and an Agent Skill, see [the repo README](https://github.com/AZLabsAI/groceries-sdk#1-cli--agent-skill-start-here)
 - Zero runtime dependencies (uses standard `fetch`, works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers)
@@ -24,8 +24,9 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 
 ```bash
 export AZLABS_API_KEY=sk-azl-live-...     # also accepted: GROCERY_API_KEY, AZLABS_GROCERY_API_KEY, or --api-key
-azlabs-groceries stores
+azlabs-groceries stores --country NO
 azlabs-groceries compare "2L Coke" --area gauteng
+azlabs-groceries compare "Vollmilch" --country DE
 azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
 azlabs-groceries barcode 5449000009067
 azlabs-groceries basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
@@ -88,14 +89,20 @@ console.log("Found:", barcode.found, "Per retailer:", barcode.lookup.retailers);
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `compare(query, options?)` | `GET /compare` | Pair identical products across retailers and identify `cheapestStores` and `lowestPriceStores`. |
-| `search(query, options?)` | `GET /search` | Search one store (`pnp`, `checkers`, `shoprite`, `woolworths`, `makro`) or `all`. |
+| `search(query, options?)` | `GET /search` | Search one store (e.g. `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`) or `all` in any of 22 countries. |
 | `getProduct(store, id, options?)` | `GET /products` | Look up one product by its retailer `productId`. |
 | `lookupBarcode(ean, options?)` | `GET /barcode/{ean}` | Verify an EAN-8 / UPC-A / EAN-13 / GTIN-14 across retailers with `lookup.retailers` provenance. |
 | `listStores(options?)` | `GET /stores` | List retailers, pricing/stock capabilities, and plan coverage (0 quota cost). |
 | `optimizeBasket(request, options?)` | `POST /optimize-basket` | Rank single-store totals and optimal multi-store split for up to 15 items (live or BYO-payload). |
 | `comparePayload(request, options?)` | `POST /compare-payload` | Normalize pack sizes, compute unit prices, and match caller-supplied store payloads. |
 
-## Areas (`AreaSlug`)
+## Countries (22 countries, 251 stores)
+
+`ZA` (9), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8).
+
+Currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`.
+
+## Areas (`AreaSlug`, South Africa only)
 
 `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`.
 

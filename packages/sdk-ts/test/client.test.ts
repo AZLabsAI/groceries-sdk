@@ -5,9 +5,13 @@ import {
   AzLabsNotFoundError,
   AzLabsRateLimitError,
   AzLabsValidationError,
+  COUNTRIES,
+  COUNTRY_STORE_COUNTS,
   DEFAULT_BASE_URL,
   GroceryClient,
+  TOTAL_STORE_COUNT,
   createGroceryClient,
+  normalizeCountryCode,
   parseRateLimitHeaders,
 } from "../src";
 
@@ -455,5 +459,23 @@ describe("@azlabs/groceries GroceryClient", () => {
       code: "aborted",
     });
     expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("exposes all 22 countries, 251 total stores, and normalizes UK alias to gb", async () => {
+    expect(COUNTRIES).toHaveLength(22);
+    const total = Object.values(COUNTRY_STORE_COUNTS).reduce((sum, n) => sum + n, 0);
+    expect(total).toBe(251);
+    expect(TOTAL_STORE_COUNT).toBe(251);
+    expect(normalizeCountryCode("uk")).toBe("GB");
+    expect(normalizeCountryCode("NO")).toBe("NO");
+    expect(normalizeCountryCode("il")).toBe("IL");
+    expect(normalizeCountryCode("zz")).toBeNull();
+
+    const mockFetch = vi.fn<typeof fetch>().mockResolvedValue(
+      jsonResponse({ country: "GB", plan: "pro", count: 10, retailers: [] }),
+    );
+    const client = createGroceryClient({ apiKey: "sk-test", fetch: mockFetch });
+    await client.listStores({ country: "UK" });
+    expect(mockFetch.mock.calls[0]![0]).toBe(`${DEFAULT_BASE_URL}/stores?country=gb`);
   });
 });

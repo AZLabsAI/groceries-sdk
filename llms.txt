@@ -1,6 +1,6 @@
 # AZ Labs Groceries API: CLI, Agent Skill, SDKs & MCP Server
 
-> Live supermarket price data, basket optimization and barcode matching across 109 stores in 6 countries (ZA incl. SPAR SA 10, US 36, CA 33, FR 11, GB 10, AU 9). Pick a country with `--country`/`?country=`. Plans: ZA Free 3, Starter 6 incl. SPAR, Pro all 10 + global; international Free 3, Starter up to 8, Pro all.
+> Live supermarket price data, basket optimization and barcode matching across 251 stores in 22 countries (ZA 9 incl. SPAR SA, US 36, CA 33, FR 11, GB/UK 10, AU 9, DE 8, NL 8, ES 9, IE 9, NZ 7, CH 8, SG 9, SE 9, IT 10, AE 8, BE 9, AT 7, NO 12, DK 10, FI 12, IL 8) and 14 currencies (ZAR, USD, GBP, CAD, AUD, EUR, NZD, CHF, SGD, SEK, AED, NOK, DKK, ILS). Pick a country with `--country`/`?country=`. Plans: ZA Free 3, Starter 6 incl. SPAR, Pro all 9 + global; international Free 3, Starter up to 8, Pro all.
 
 Base URL: `https://azlabs.ai/api/v1/grocery`
 Authentication: `Authorization: Bearer sk-azl-live-...` (free API key at https://azlabs.ai/account)
@@ -11,7 +11,7 @@ Product Docs & Pricing: https://azlabs.ai/products/grocery-api
 - Install CLI + Skill, macOS/Linux: `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell: `irm https://azlabs.ai/install/groceries.ps1 | iex` (Node 18+). Raw files: https://azlabs.ai/install/azlabs-groceries.mjs and https://azlabs.ai/install/SKILL.md
 - Install the Agent Skill (Claude Code, Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf, Pi): `npx skills add AZLabsAI/groceries-sdk`
 - Skill file: https://github.com/AZLabsAI/groceries-sdk/blob/main/skills/azlabs-groceries/SKILL.md
-- CLI (`azlabs-groceries`, installed by the scripts above; `@azlabs/groceries` is not on npm yet): `compare`, `search`, `barcode`, `basket`, `product`, `stores`, `openapi`; add `--json` for machine output.
+- CLI (`azlabs-groceries`, installed by the scripts above; `@azlabs/groceries` is not on npm yet): `compare`, `search`, `barcode`, `basket`, `parse-cart`, `audit-cart`, `product`, `stores`, `openapi`; add `--json` for machine output.
 - API key env var: `AZLABS_API_KEY` (aliases `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`). Never echo or commit it; keep it in a `chmod 600` `.env` that `.gitignore` covers.
 - Repositories: https://github.com/AZLabsAI/groceries-sdk and https://gitlab.com/azlabs-ai/groceries-sdk
 
@@ -26,7 +26,7 @@ Product Docs & Pricing: https://azlabs.ai/products/grocery-api
 - [Repository README](https://gitlab.com/azlabs-ai/groceries-sdk#readme): CLI and Agent Skill install, SDKs, and MCP setup for Claude Code, Claude Desktop, Cursor, Antigravity, Windsurf, VS Code, Lovable, and Bolt.
 
 ## Key Semantics for Agents
-- Quote prices in the country's currency (e.g. `R29.99`, `$4.99`) and cite `pricedAt`.
+- Quote prices in the country's currency (e.g. `R29.99`, `$4.99`, `£2.50`, `€2.49`, `kr 29.90`, `₪12.90`) and cite `pricedAt`.
 - Distinguish `cheapestStores` (confirmed in-stock) from `lowestPriceStores` (includes unknown-stock stores like Woolworths & Shoprite).
 - For barcodes (`GET /barcode/{ean}`), read `lookup.retailers` before stating a store does not stock an item (`unverifiable`, `not_searched`, and `not_in_plan` do not mean out of range).
 - Send shoppers to retailer product pages via `url`; this API never takes orders.

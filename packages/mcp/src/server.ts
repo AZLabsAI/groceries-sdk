@@ -1,19 +1,25 @@
 import { readFile } from "node:fs/promises";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import {
-  ALL_STORES,
+  auditCart,
   AzLabsError,
   AzLabsRateLimitError,
+  COUNTRIES,
+  COUNTRY_COUNT,
   GroceryClient,
+  normalizeCountryCode,
+  parseCartText,
+  TOTAL_STORE_COUNT,
   type AreaSlug,
   type GroceryClientConfig,
-  type StoreSlug,
 } from "@azlabs/groceries";
 import { z } from "zod";
 import {
   formatBarcodeResult,
   formatBasketResult,
+  formatCartAuditResult,
   formatCompareResult,
+  formatParsedCartResult,
   formatProductResult,
   formatSearchResult,
   formatStoresResult,
@@ -34,27 +40,32 @@ const AREA_ENUM = z.enum([
   "northern-cape",
 ]);
 
-const STORE_ENUM = z.enum(ALL_STORES);
-const SEARCH_STORE_ENUM = z.enum([...ALL_STORES, "all"]);
+const MCP_COUNTRIES = [...COUNTRIES, "UK"] as const;
+const COUNTRY_ENUM = z.enum(MCP_COUNTRIES);
+const COUNTRY_LIST_DESC = `${COUNTRIES.join(", ")} (UK accepted as alias for GB)`;
 
-export const AGENT_GUIDE_MARKDOWN = `# AZ Labs South Africa Grocery Data API — Agent Guide
+export const AGENT_GUIDE_MARKDOWN = `# AZ Labs Grocery Data API — Agent Guide
 
-Live catalogue prices across five South African grocery retailers: **Pick n Pay (\`pnp\`)**, **Checkers (\`checkers\`)**, **Shoprite (\`shoprite\`)**, **Woolworths (\`woolworths\`)**, and **Makro (\`makro\`)**.
+Live catalogue prices across **${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries**: ZA (9, incl. Pick n Pay, Checkers, Shoprite, Woolworths, Makro, SPAR SA), US (36), CA (33), FR (11), GB/UK (10), AU (9), DE (8), NL (8), ES (9), IE (9), NZ (7), CH (8), SG (9), SE (9), IT (10), AE (8), BE (9), AT (7), NO (12), DK (10), FI (12), and IL (8).
+
+Supported currencies (14): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`, \`NZD\`, \`CHF\`, \`SGD\`, \`SEK\`, \`AED\`, \`NOK\`, \`DKK\`, \`ILS\`.
 
 ## Tool Selection
-- **\`compare_grocery_prices\`**: Default choice for "where is X cheapest?" questions. Pairs identical products by pack size and name (or barcode) and identifies \`cheapestStores\` and \`lowestPriceStores\`.
+- **\`parse_grocery_cart\`**: Parse raw pasted supermarket cart webpage text (Pick n Pay, Checkers, Woolworths, SPAR, Makro, Shoprite, or international stores) into clean items, metadata, and reconciled quantities with zero API quota or key required.
+- **\`audit_grocery_cart\`**: Parse pasted supermarket cart text AND compare all items side-by-side against live prices across retailers (showing savings vs the pasted cart subtotal and any inferred-quantity warnings).
+- **\`compare_grocery_prices\`**: Default choice for "where is X cheapest?" questions across any of the ${COUNTRY_COUNT} countries (\`country\`, default \`ZA\`). Pairs identical products by pack size and name (or barcode) and identifies \`cheapestStores\` and \`lowestPriceStores\`.
 - **\`optimize_grocery_basket\`**: Best for multi-item shopping lists or recipes (1–15 items). Ranks single-store totals and computes the optimal multi-store split basket (with optional SA delivery fees).
-- **\`lookup_grocery_barcode\`**: Use when the user provides a scanned EAN-8, UPC-A (12 digits), EAN-13, or GTIN-14 barcode.
-- **\`search_grocery_products\`**: Search one retailer or all retailers when browsing a category or finding a \`productId\`.
+- **\`lookup_grocery_barcode\`**: Use when the user provides a scanned EAN-8, UPC-A (12 digits), EAN-13, or GTIN-14 barcode (South Africa).
+- **\`search_grocery_products\`**: Search one retailer or all retailers in any of the ${COUNTRY_COUNT} countries when browsing a category or finding a \`productId\`.
 - **\`get_grocery_product\`**: Fetch full details for one known \`productId\` at one store.
-- **\`list_grocery_stores\`**: Inspect retailer capabilities and which stores the API key's plan covers (consumes 0 quota).
+- **\`list_grocery_stores\`**: Inspect retailer capabilities and which stores the API key's plan covers for any \`country\` (consumes 0 quota).
 
 ## Critical Rules for Accurate Shopper Answers
-1. **Always quote prices in South African Rand (ZAR)** (e.g. \`R29.99\`) and note loyalty/member prices (\`memberPrice\`) when lower than shelf price.
-2. **Always report \`pricedAt\`**: State which store, pricing zone, or delivery postcode prices came from (and note when a retailer falls back to a Cape Town reference store).
+1. **Always quote prices in the country's local currency** (e.g. \`R29.99\` for ZA, \`$4.99\` for US, \`£2.50\` for GB, \`€2.49\` for EUR markets, \`kr 29.90\` for NO/SE/DK, \`₪12.90\` for IL) and note loyalty/member prices (\`memberPrice\`) when lower than shelf price.
+2. **Always report \`pricedAt\`**: State which store, pricing zone, or delivery postcode prices came from (and note when a retailer falls back to a reference store).
 3. **Distinguish \`cheapestStores\` vs \`lowestPriceStores\`**:
    - \`cheapestStores\` only counts offers with **confirmed stock**.
-   - \`lowestPriceStores\` also includes offers whose stock is unknown (Woolworths and Shoprite publish prices without stock).
+   - \`lowestPriceStores\` also includes offers whose stock is unknown (for example Woolworths and Shoprite in ZA publish prices without stock).
    - Explicitly explain the difference whenever they do not match.
 4. **Read \`lookup.retailers\` before making barcode claims**:
    - Only say a retailer does not stock a barcode if its status is \`not_found\`.
@@ -63,7 +74,8 @@ Live catalogue prices across five South African grocery retailers: **Pick n Pay 
 5. **Send shoppers to buy via \`url\`**: Include the product's \`url\` buy link when present. This API never places orders. Some retailers publish no product links, so \`url\` can be \`null\`.
 6. **Live prices & freshness**: Prices are fetched live (\`fetchedAt\`) and can differ from an individual branch's physical shelf.
 7. **Quota & refunds**: Requests where no retailer answered or the plan does not cover the requested retailer are automatically refunded (\`X-AZL-Credits-Refunded: 1\`). Live baskets cost 1 request per item.
-8. **Provinces (\`area\`)**: \`western-cape\` (default), \`gauteng\`, \`kwazulu-natal\`, \`eastern-cape\`, \`free-state\`, \`limpopo\`, \`mpumalanga\`, \`north-west\`, \`northern-cape\`.
+8. **Countries (\`country\`)**: ${COUNTRY_LIST_DESC} (default \`ZA\`).
+9. **South Africa provinces (\`area\`, ZA only)**: \`western-cape\` (default), \`gauteng\`, \`kwazulu-natal\`, \`eastern-cape\`, \`free-state\`, \`limpopo\`, \`mpumalanga\`, \`north-west\`, \`northern-cape\`.
 
 Get a free API key at https://azlabs.ai/account — docs & pricing at https://azlabs.ai/products/grocery-api.
 `;
@@ -186,17 +198,24 @@ export function createGroceriesMcpServer(
   server.registerTool(
     "compare_grocery_prices",
     {
-      title: "Compare South Africa Grocery Prices",
-      description:
-        "Compare live prices for a grocery product across Pick n Pay, Checkers, Shoprite, Woolworths, and Makro. Pairs identical products by pack size and name (or barcode) and identifies cheapestStores (confirmed in-stock) vs lowestPriceStores.",
+      title: "Compare Grocery Prices (22 Countries, 251 Stores)",
+      description: `Compare live prices for a grocery product across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRY_LIST_DESC}; default ZA). Pairs identical products by pack size and name (or barcode) and identifies cheapestStores (confirmed in-stock) vs lowestPriceStores.`,
       inputSchema: {
         query: z
           .string()
           .min(1)
           .max(80)
-          .describe('Plain-language product query including pack size, e.g. "2L Coke" or "Jungle Oats 1kg".'),
+          .describe('Plain-language product query including pack size, e.g. "2L Coke", "Vollmilch", or "Jungle Oats 1kg".'),
+        country: COUNTRY_ENUM.optional().describe(
+          `ISO country code (${COUNTRY_LIST_DESC}; default ZA). Use list_grocery_stores with country to inspect retailer ids.`,
+        ),
+        store: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Optional comma-separated retailer ids (for example "za_spar", "fr_leclerc", "de_rewe", "no_meny").'),
         area: AREA_ENUM.optional().describe(
-          "South African province slug (defaults to western-cape). Retailers resolve to the nearest supported store/zone and report it in pricedAt.",
+          "South African province slug (ZA only; defaults to western-cape). Retailers resolve to the nearest supported store/zone and report it in pricedAt.",
         ),
         limit: z
           .number()
@@ -220,9 +239,11 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ query, area, limit, includeBarcodes, postcode }) => {
+    async ({ query, country, store, area, limit, includeBarcodes, postcode }) => {
       try {
         const result = await getClient().compare(query, {
+          country: country ? (normalizeCountryCode(country) ?? country) : undefined,
+          store,
           area: area as AreaSlug | undefined,
           limit,
           include: includeBarcodes ? "barcodes" : undefined,
@@ -239,19 +260,23 @@ export function createGroceriesMcpServer(
   server.registerTool(
     "search_grocery_products",
     {
-      title: "Search South Africa Grocery Products",
-      description:
-        "Search live product listings at a single South African retailer (pnp, checkers, shoprite, woolworths, makro) or across all covered retailers.",
+      title: "Search Grocery Products (22 Countries, 251 Stores)",
+      description: `Search live product listings at one retailer or all covered retailers across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRY_LIST_DESC}; default ZA).`,
       inputSchema: {
         query: z
           .string()
           .min(1)
           .max(80)
           .describe('Search query, e.g. "full cream milk 2L" or "bakers tennis biscuits".'),
-        store: SEARCH_STORE_ENUM.optional().describe(
-          'Filter to one retailer ("pnp", "checkers", "shoprite", "woolworths", "makro") or "all" (default).',
+        country: COUNTRY_ENUM.optional().describe(
+          `ISO country code (${COUNTRY_LIST_DESC}; default ZA).`,
         ),
-        area: AREA_ENUM.optional().describe("South African province slug (defaults to western-cape)."),
+        store: z
+          .string()
+          .min(1)
+          .optional()
+          .describe('Filter to one retailer id (e.g. "pnp", "checkers", "za_spar", "de_rewe", "no_meny") or "all" (default). Call list_grocery_stores for a country\'s retailer ids.'),
+        area: AREA_ENUM.optional().describe("South African province slug (ZA only; defaults to western-cape)."),
         limit: z.number().int().min(1).max(20).optional().describe("Products per retailer (1–20, default 5)."),
         includeBarcodes: z
           .boolean()
@@ -268,9 +293,10 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ query, store, area, limit, includeBarcodes, postcode }) => {
+    async ({ query, country, store, area, limit, includeBarcodes, postcode }) => {
       try {
         const result = await getClient().search(query, {
+          country: country ? (normalizeCountryCode(country) ?? country) : undefined,
           store,
           area: area as AreaSlug | undefined,
           limit,
@@ -320,8 +346,7 @@ export function createGroceriesMcpServer(
     "optimize_grocery_basket",
     {
       title: "Optimize Multi-Item Grocery Basket",
-      description:
-        "Optimize a shopping list or recipe (1–15 items) across South African retailers. Ranks single-store totals and calculates the optimal multi-store split basket with savings in ZAR. Note: a live basket uses 1 request credit per item.",
+      description: `Optimize a shopping list or recipe (1–15 items) across retailers in any of ${COUNTRY_COUNT} countries (${COUNTRY_LIST_DESC}; default ZA). Ranks single-store totals and calculates the optimal multi-store split basket. Note: a live basket uses 1 request credit per item.`,
       inputSchema: {
         items: z
           .array(
@@ -342,7 +367,10 @@ export function createGroceriesMcpServer(
           .min(1)
           .max(15)
           .describe("1 to 15 grocery items (strings or { query, quantity } objects)."),
-        area: AREA_ENUM.optional().describe("South African province slug (defaults to western-cape)."),
+        country: COUNTRY_ENUM.optional().describe(
+          `ISO country code (${COUNTRY_LIST_DESC}; default ZA).`,
+        ),
+        area: AREA_ENUM.optional().describe("South African province slug (ZA only; defaults to western-cape)."),
         includeDeliveryFees: z
           .boolean()
           .optional()
@@ -357,10 +385,11 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ items, area, includeDeliveryFees, includeBarcodes }) => {
+    async ({ items, country, area, includeDeliveryFees, includeBarcodes }) => {
       try {
         const result = await getClient().optimizeBasket({
           items,
+          country: country ? (normalizeCountryCode(country) ?? country) : undefined,
           area: area as AreaSlug | undefined,
           includeDeliveryFees,
           include: includeBarcodes ? "barcodes" : undefined,
@@ -380,7 +409,10 @@ export function createGroceriesMcpServer(
       description:
         "Look up a single product using the retailer slug and the productId returned by search_grocery_products or compare_grocery_prices.",
       inputSchema: {
-        store: STORE_ENUM.describe("Retailer slug: pnp, checkers, shoprite, woolworths, or makro."),
+        store: z
+          .string()
+          .min(1)
+          .describe('Retailer slug (e.g. "pnp", "checkers", "shoprite", "woolworths", "makro", "za_spar", "de_rewe", "no_meny").'),
         id: z.string().min(1).describe("The retailer-specific productId from a search or compare result."),
         includeBarcodes: z
           .boolean()
@@ -394,7 +426,7 @@ export function createGroceriesMcpServer(
     },
     async ({ store, id, includeBarcodes }) => {
       try {
-        const result = await getClient().getProduct(store as StoreSlug, id, {
+        const result = await getClient().getProduct(store, id, {
           include: includeBarcodes ? "barcodes" : undefined,
         });
         return { content: [{ type: "text", text: formatProductResult(result) }] };
@@ -408,20 +440,111 @@ export function createGroceriesMcpServer(
   server.registerTool(
     "list_grocery_stores",
     {
-      title: "List Supported South African Grocery Retailers",
-      description:
-        "List all supported South African grocery retailers, their pricing/stock/barcode capabilities, and which retailers the current API key plan covers. Consumes zero quota.",
-      inputSchema: {},
+      title: "List Supported Grocery Retailers (22 Countries, 251 Stores)",
+      description: `List all supported grocery retailers in a country (${TOTAL_STORE_COUNT} stores across ${COUNTRY_COUNT} countries: ${COUNTRY_LIST_DESC}; default ZA), their pricing/stock/barcode capabilities, and which retailers the current API key plan covers. Consumes zero quota.`,
+      inputSchema: {
+        country: COUNTRY_ENUM.optional().describe(
+          `ISO country code (${COUNTRY_LIST_DESC}; default ZA).`,
+        ),
+      },
       annotations: {
         readOnlyHint: true,
         idempotentHint: true,
         openWorldHint: true,
       },
     },
-    async () => {
+    async ({ country }) => {
       try {
-        const result = await getClient().listStores();
+        const result = await getClient().listStores(
+          country ? { country: normalizeCountryCode(country) ?? country } : {},
+        );
         return { content: [{ type: "text", text: formatStoresResult(result) }] };
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  // Tool 7: parse_grocery_cart
+  server.registerTool(
+    "parse_grocery_cart",
+    {
+      title: "Parse Pasted Supermarket Cart Webpage Text",
+      description:
+        "Deterministically parse raw pasted webpage text from Pick n Pay, Checkers, Woolworths, SPAR, Makro, Shoprite, or international grocery carts. Strips navigation chrome and upsell carousels, extracts branch/area/savings/loyalty metadata, normalizes cross-store search queries, and reconciles hidden HTML <input> quantities. Consumes zero API quota and requires no API key.",
+      inputSchema: {
+        rawText: z
+          .string()
+          .min(1)
+          .describe("Raw copied webpage text (markdown links or plain text) from a supermarket cart page."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
+    },
+    async ({ rawText }) => {
+      try {
+        const parsed = parseCartText(rawText);
+        return { content: [{ type: "text", text: formatParsedCartResult(parsed) }] };
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
+
+  // Tool 8: audit_grocery_cart
+  server.registerTool(
+    "audit_grocery_cart",
+    {
+      title: "Audit Pasted Grocery Cart Against Live Store Prices",
+      description:
+        "Parse raw pasted supermarket cart webpage text and compare every line item against live prices across competing retailers, returning side-by-side savings vs the pasted subtotal, single-store totals, optimal split basket, and any inferred-quantity warnings.",
+      inputSchema: {
+        rawText: z
+          .string()
+          .min(1)
+          .describe("Raw copied webpage text (markdown links or plain text) from a supermarket cart page."),
+        country: COUNTRY_ENUM.optional().describe(
+          `Optional ISO country code override (${COUNTRY_LIST_DESC}). Auto-detected from cart text when omitted.`,
+        ),
+        area: AREA_ENUM.optional().describe(
+          "Optional South African province slug override (defaults to detected branch area or western-cape).",
+        ),
+        retailers: z
+          .union([z.array(z.string().min(1)), z.string().min(1)])
+          .optional()
+          .describe(
+            'Optional retailer slugs to compare against (array or comma-separated string, e.g. ["pnp","checkers","woolworths"]).',
+          ),
+        includeDelivery: z
+          .boolean()
+          .optional()
+          .describe("Whether to include standard SA retailer delivery fees in single-store and split totals."),
+      },
+      annotations: {
+        readOnlyHint: true,
+        openWorldHint: true,
+      },
+    },
+    async ({ rawText, country, area, retailers, includeDelivery }) => {
+      try {
+        const retailerList = Array.isArray(retailers)
+          ? retailers
+          : typeof retailers === "string"
+            ? retailers
+                .split(",")
+                .map((s) => s.trim())
+                .filter(Boolean)
+            : undefined;
+        const result = await auditCart(getClient(), rawText, {
+          country: country ? (normalizeCountryCode(country) ?? country) : undefined,
+          area: area as AreaSlug | undefined,
+          retailers: retailerList,
+          includeDeliveryFees: includeDelivery,
+        });
+        return { content: [{ type: "text", text: formatCartAuditResult(result) }] };
       } catch (err) {
         return formatToolError(err);
       }
@@ -435,7 +558,7 @@ export function createGroceriesMcpServer(
     "azlabs://grocery/openapi",
     {
       title: "AZ Labs Grocery Data API OpenAPI 3.1.0 Specification",
-      description: "Full OpenAPI 3.1.0 JSON schema for the AZ Labs South Africa Grocery Data API.",
+      description: `Full OpenAPI 3.1.0 JSON schema for the AZ Labs Grocery Data API (${TOTAL_STORE_COUNT} stores across ${COUNTRY_COUNT} countries).`,
       mimeType: "application/json",
     },
     async (uri) => {
@@ -457,9 +580,8 @@ export function createGroceriesMcpServer(
     "grocery-agent-guide",
     "azlabs://grocery/guide",
     {
-      title: "AZ Labs South Africa Grocery Comparison Agent Guide",
-      description:
-        "Best practices for AI agents comparing South African grocery prices, interpreting stock/barcode states, and citing pricedAt & ZAR buy links.",
+      title: "AZ Labs Grocery Comparison Agent Guide",
+      description: `Best practices for AI agents comparing grocery prices across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries, interpreting stock/barcode states, and citing pricedAt & buy links.`,
       mimeType: "text/markdown",
     },
     async (uri) => ({

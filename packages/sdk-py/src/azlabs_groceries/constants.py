@@ -15,6 +15,56 @@ IncludeOption = Literal["barcodes"]
 StockState = Literal["in_stock", "out_of_stock", "unknown"]
 BarcodeFormat = Literal["EAN-8", "EAN-13", "GTIN-14"]
 
+CountryCode = Literal[
+    "ZA",
+    "US",
+    "CA",
+    "FR",
+    "GB",
+    "AU",
+    "DE",
+    "NL",
+    "ES",
+    "IE",
+    "NZ",
+    "CH",
+    "SG",
+    "SE",
+    "IT",
+    "AE",
+    "BE",
+    "AT",
+    "NO",
+    "DK",
+    "FI",
+    "IL",
+]
+
+CountrySlug = Literal[
+    "za",
+    "us",
+    "ca",
+    "fr",
+    "uk",
+    "au",
+    "de",
+    "nl",
+    "es",
+    "ie",
+    "nz",
+    "ch",
+    "sg",
+    "se",
+    "it",
+    "ae",
+    "be",
+    "at",
+    "no",
+    "dk",
+    "fi",
+    "il",
+]
+
 AreaSlug = Literal[
     "western-cape",
     "gauteng",
@@ -38,6 +88,143 @@ RetailerBarcodeStatus = Literal[
 ]
 
 ALL_STORES: tuple[StoreSlug, ...] = ("pnp", "checkers", "shoprite", "woolworths", "makro")
+
+ZA_EXTRA_STORES: tuple[str, ...] = ("za_spar", "za_takealot", "za_dischem", "za_clicks")
+
+COUNTRIES: tuple[CountryCode, ...] = (
+    "ZA",
+    "US",
+    "CA",
+    "FR",
+    "GB",
+    "AU",
+    "DE",
+    "NL",
+    "ES",
+    "IE",
+    "NZ",
+    "CH",
+    "SG",
+    "SE",
+    "IT",
+    "AE",
+    "BE",
+    "AT",
+    "NO",
+    "DK",
+    "FI",
+    "IL",
+)
+
+COUNTRY_SLUGS: tuple[CountrySlug, ...] = (
+    "za",
+    "us",
+    "ca",
+    "fr",
+    "uk",
+    "au",
+    "de",
+    "nl",
+    "es",
+    "ie",
+    "nz",
+    "ch",
+    "sg",
+    "se",
+    "it",
+    "ae",
+    "be",
+    "at",
+    "no",
+    "dk",
+    "fi",
+    "il",
+)
+
+COUNTRY_STORE_COUNTS: dict[CountryCode, int] = {
+    "ZA": 9,
+    "US": 36,
+    "CA": 33,
+    "FR": 11,
+    "GB": 10,
+    "AU": 9,
+    "DE": 8,
+    "NL": 8,
+    "ES": 9,
+    "IE": 9,
+    "NZ": 7,
+    "CH": 8,
+    "SG": 9,
+    "SE": 9,
+    "IT": 10,
+    "AE": 8,
+    "BE": 9,
+    "AT": 7,
+    "NO": 12,
+    "DK": 10,
+    "FI": 12,
+    "IL": 8,
+}
+
+TOTAL_STORE_COUNT = 251
+COUNTRY_COUNT = len(COUNTRIES)
+
+COUNTRY_CURRENCIES: dict[CountryCode, str] = {
+    "ZA": "ZAR",
+    "US": "USD",
+    "CA": "CAD",
+    "FR": "EUR",
+    "GB": "GBP",
+    "AU": "AUD",
+    "DE": "EUR",
+    "NL": "EUR",
+    "ES": "EUR",
+    "IE": "EUR",
+    "NZ": "NZD",
+    "CH": "CHF",
+    "SG": "SGD",
+    "SE": "SEK",
+    "IT": "EUR",
+    "AE": "AED",
+    "BE": "EUR",
+    "AT": "EUR",
+    "NO": "NOK",
+    "DK": "DKK",
+    "FI": "EUR",
+    "IL": "ILS",
+}
+
+CURRENCY_SYMBOLS: dict[str, str] = {
+    "ZAR": "R",
+    "USD": "$",
+    "GBP": "£",
+    "CAD": "CA$",
+    "AUD": "A$",
+    "EUR": "€",
+    "NZD": "NZ$",
+    "CHF": "CHF ",
+    "SGD": "S$",
+    "SEK": "kr ",
+    "AED": "AED ",
+    "NOK": "kr ",
+    "DKK": "kr ",
+    "ILS": "₪",
+}
+
+
+def normalize_country_code(value: str | None) -> CountryCode | None:
+    """Normalize a country code or slug (`uk` -> `GB`, case-insensitive). Returns None when unknown."""
+    if not isinstance(value, str):
+        return None
+    upper = value.strip().upper()
+    if not upper:
+        return None
+    if upper == "UK":
+        return "GB"
+    if upper in COUNTRIES:
+        return upper  # type: ignore[return-value]
+    return None
+
 
 AREA_SLUGS: tuple[AreaSlug, ...] = (
     "western-cape",

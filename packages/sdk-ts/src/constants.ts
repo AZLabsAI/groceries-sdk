@@ -8,11 +8,141 @@ export const MAX_BASKET_ITEMS = 15;
 export const ALL_STORES = ["pnp", "checkers", "shoprite", "woolworths", "makro"] as const;
 export type StoreSlug = (typeof ALL_STORES)[number];
 
-export const COUNTRIES = ["ZA", "US", "CA", "FR", "GB", "AU"] as const;
+export const COUNTRIES = [
+  "ZA",
+  "US",
+  "CA",
+  "FR",
+  "GB",
+  "AU",
+  "DE",
+  "NL",
+  "ES",
+  "IE",
+  "NZ",
+  "CH",
+  "SG",
+  "SE",
+  "IT",
+  "AE",
+  "BE",
+  "AT",
+  "NO",
+  "DK",
+  "FI",
+  "IL",
+] as const;
 export type CountryCode = (typeof COUNTRIES)[number];
 
-/** Extra South African retailers served with ?country=ZA (SPAR SA is za_spar). */
-export const ZA_EXTRA_STORES = ["za_spar", "za_takealot", "za_dischem", "za_faithfultonature", "za_wellnesswarehouse"] as const;
+export const COUNTRY_SLUGS = [
+  "za",
+  "us",
+  "ca",
+  "fr",
+  "uk",
+  "au",
+  "de",
+  "nl",
+  "es",
+  "ie",
+  "nz",
+  "ch",
+  "sg",
+  "se",
+  "it",
+  "ae",
+  "be",
+  "at",
+  "no",
+  "dk",
+  "fi",
+  "il",
+] as const;
+export type CountrySlug = (typeof COUNTRY_SLUGS)[number];
+
+/** Live store count per country (251 stores across 22 countries). */
+export const COUNTRY_STORE_COUNTS: Readonly<Record<CountryCode, number>> = {
+  ZA: 9,
+  US: 36,
+  CA: 33,
+  FR: 11,
+  GB: 10,
+  AU: 9,
+  DE: 8,
+  NL: 8,
+  ES: 9,
+  IE: 9,
+  NZ: 7,
+  CH: 8,
+  SG: 9,
+  SE: 9,
+  IT: 10,
+  AE: 8,
+  BE: 9,
+  AT: 7,
+  NO: 12,
+  DK: 10,
+  FI: 12,
+  IL: 8,
+};
+
+export const TOTAL_STORE_COUNT = 251;
+export const COUNTRY_COUNT = COUNTRIES.length;
+
+/** ISO 4217 currency per supported country (14 currencies). */
+export const COUNTRY_CURRENCIES: Readonly<Record<CountryCode, string>> = {
+  ZA: "ZAR",
+  US: "USD",
+  CA: "CAD",
+  FR: "EUR",
+  GB: "GBP",
+  AU: "AUD",
+  DE: "EUR",
+  NL: "EUR",
+  ES: "EUR",
+  IE: "EUR",
+  NZ: "NZD",
+  CH: "CHF",
+  SG: "SGD",
+  SE: "SEK",
+  IT: "EUR",
+  AE: "AED",
+  BE: "EUR",
+  AT: "EUR",
+  NO: "NOK",
+  DK: "DKK",
+  FI: "EUR",
+  IL: "ILS",
+};
+
+export const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
+  ZAR: "R",
+  USD: "$",
+  GBP: "£",
+  CAD: "CA$",
+  AUD: "A$",
+  EUR: "€",
+  NZD: "NZ$",
+  CHF: "CHF ",
+  SGD: "S$",
+  SEK: "kr ",
+  AED: "AED ",
+  NOK: "kr ",
+  DKK: "kr ",
+  ILS: "₪",
+};
+
+/** Normalize a country code or public slug (`uk` -> `GB`, case-insensitive). Returns null when unknown. */
+export function normalizeCountryCode(value: string | null | undefined): CountryCode | null {
+  if (typeof value !== "string") return null;
+  const upper = value.trim().toUpperCase();
+  if (!upper) return null;
+  if (upper === "UK") return "GB";
+  return (COUNTRIES as readonly string[]).includes(upper) ? (upper as CountryCode) : null;
+}
+
+/** Extra South African retailers served with ?country=ZA (9 total SA stores: 5 core + 4 extra, incl. SPAR SA as za_spar). */
+export const ZA_EXTRA_STORES = ["za_spar", "za_takealot", "za_dischem", "za_clicks"] as const;
 
 export const STORE_NAMES: Record<StoreSlug, string> = {
   pnp: "Pick n Pay",

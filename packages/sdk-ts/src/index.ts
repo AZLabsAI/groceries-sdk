@@ -1,8 +1,16 @@
 export {
   ALL_STORES,
   COUNTRIES,
+  COUNTRY_COUNT,
+  COUNTRY_CURRENCIES,
+  COUNTRY_SLUGS,
+  COUNTRY_STORE_COUNTS,
+  CURRENCY_SYMBOLS,
+  TOTAL_STORE_COUNT,
   ZA_EXTRA_STORES,
+  normalizeCountryCode,
   type CountryCode,
+  type CountrySlug,
   AREAS,
   AREA_SLUGS,
   DEFAULT_AREA,
@@ -17,6 +25,12 @@ export {
 export type { AreaInfo, AreaSlug, StoreSlug } from "./constants";
 
 export { GroceryClient, createGroceryClient, parseRateLimitHeaders } from "./client";
+
+export { parseCartText, normalizeSearchQuery, parsePriceAmount } from "./cartParser";
+export type { ParsedCart, ParsedCartItem } from "./cartParser";
+
+export { auditCart } from "./cartAudit";
+export type { AuditCartOptions, CartAuditLine, CartAuditResult } from "./cartAudit";
 
 export {
   AzLabsAuthError,

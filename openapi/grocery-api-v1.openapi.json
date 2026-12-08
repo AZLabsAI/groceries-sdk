@@ -3,8 +3,8 @@
   "info": {
     "title": "AZ Labs Grocery Data API",
     "version": "1.0.0",
-    "summary": "Live grocery prices from five South African retailers, for price comparison, shopping agents, meal planners and other apps.",
-    "description": "Compare current catalogue prices at Pick n Pay, Checkers, Shoprite, Woolworths and Makro in one call.\nUse it when a shopper asks where something is cheapest, what is on promotion, or what a basket costs at each store.\n\nGuidance for agents:\n- Prefer /compare for \"where is X cheapest\" questions: it pairs identical products across retailers and names the cheapest store.\n- Prefer POST /optimize-basket for multi-item shopping lists or recipes: it ranks single-store totals and computes the optimal split basket.\n- Use GET /barcode/{ean} when the shopper or app has a scanned barcode and wants that exact product at each retailer. Read `lookup.retailers` before saying a retailer does not stock it: a retailer can be `not_searched` or `unverifiable` rather than out of range.\n- Use POST /compare-payload when your app or device already fetched store product payloads and needs SKU normalization and GS1 barcode matching.\n- Quote prices in rand (ZAR) and say which store or zone they are for (`pricedAt`).\n- `cheapestStores` only counts offers with confirmed stock; `lowestPriceStores` also counts offers whose stock is unknown. Say so when they differ.\n- Products have a `url` that opens the retailer's own product page. Send the shopper there to buy; this API never takes orders. Some retailers publish no product links, so `url` can be null.\n- Prices are fetched live (`fetchedAt`) and can differ from a branch's shelf.\n- A request that no retailer answered, or that your plan does not cover, is not charged: look for the `X-AZL-Credits-Refunded: 1` header. A live basket costs one request per item.\n\nPublic retail prices are passed through at R0.00. Create a free API key at https://azlabs.ai/account. Compute tiers (https://azlabs.ai/products/grocery-api#pricing): Free: 50 a day, 250 a month; Starter: 1,000 a day, 25,000 a month; Pro: 6,000 a day, 150,000 a month; Enterprise: 50,000 a day, 1,000,000 a month.\nThe Free tier covers pnp, checkers, woolworths; Starter (R399/mo), Pro (R1,499/mo), and Enterprise add every retailer, smart-basket optimization, and (on Pro/Enterprise) GS1 barcode matching.",
+    "summary": "Live grocery prices from 251 stores across 22 countries (South Africa incl. SPAR SA, US, Canada, France, UK, Australia, Germany, Netherlands, Spain, Ireland, New Zealand, Switzerland, Singapore, Sweden, Italy, UAE, Belgium, Austria, Norway, Denmark, Finland, Israel), for price comparison, shopping agents, meal planners and other apps.",
+    "description": "Compare current catalogue prices across 251 stores in 22 countries in one call: 36 US, 33 Canada, 12 Norway, 12 Finland, 11 France, 10 UK, 10 Italy, 10 Denmark, 9 Australia, 9 South Africa (Pick n Pay, Checkers, Shoprite, Woolworths, Makro, SPAR and more), 9 Spain, 9 Ireland, 9 Singapore, 9 Sweden, 9 Belgium, 8 Germany, 8 Netherlands, 8 Switzerland, 8 UAE, 8 Israel, 7 New Zealand and 7 Austria. Pass `country` (ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL; default ZA).\nUse it when a shopper asks where something is cheapest, what is on promotion, or what a basket costs at each store.\n\nGuidance for agents:\n- Prefer /compare for \"where is X cheapest\" questions: it pairs identical products across retailers and names the cheapest store.\n- Prefer POST /optimize-basket for multi-item shopping lists or recipes: it ranks single-store totals and computes the optimal split basket.\n- Use GET /barcode/{ean} when the shopper or app has a scanned barcode and wants that exact product at each retailer. Read `lookup.retailers` before saying a retailer does not stock it: a retailer can be `not_searched` or `unverifiable` rather than out of range.\n- Use POST /compare-payload when your app or device already fetched store product payloads and needs SKU normalization and GS1 barcode matching.\n- Quote prices in the country's own currency (rand for ZA, USD, CAD, EUR, GBP, AUD, NZD, CHF, SGD, SEK, AED, NOK, DKK, ILS) and say which store or zone they are for (`pricedAt`).\n- `cheapestStores` only counts offers with confirmed stock; `lowestPriceStores` also counts offers whose stock is unknown. Say so when they differ.\n- Products have a `url` that opens the retailer's own product page. Send the shopper there to buy; this API never takes orders. Some retailers publish no product links, so `url` can be null.\n- Prices are fetched live (`fetchedAt`) and can differ from a branch's shelf.\n- A request that no retailer answered, or that your plan does not cover, is not charged: look for the `X-AZL-Credits-Refunded: 1` header. A live basket costs one request per item.\n\nPublic retail prices are passed through at R0.00. Create a free API key at https://azlabs.ai/account. Compute tiers (https://azlabs.ai/products/grocery-api#pricing): Free: 50 a day, 250 a month; Starter: 1,000 a day, 25,000 a month; Pro: 6,000 a day, 150,000 a month; Enterprise: 50,000 a day, 1,000,000 a month.\nThe South African Free tier covers pnp, checkers, woolworths (3 stores); Starter (R399/mo), Pro (R1,499/mo), and Enterprise add more stores and smart-basket optimization: Starter covers 6 stores including SPAR, while Pro and Enterprise cover all 9 South African stores plus global coverage and GS1 barcode matching. International countries: Free 3 stores, Starter up to 8, Pro all stores.",
     "contact": {
       "name": "AZ Labs",
       "url": "https://azlabs.ai/contact"
@@ -44,6 +44,62 @@
               "maxLength": 80
             },
             "example": "2L Coke"
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "description": "Country to price in. Defaults to ZA. Use GET /stores?country=XX for that country's retailer ids (for example za_spar for SPAR South Africa, fr_leclerc for E.Leclerc France, de_rewe for REWE Germany, nz_huckleberry for Huckleberry New Zealand). Retail prices are in the country's own currency.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ZA",
+                "US",
+                "CA",
+                "FR",
+                "GB",
+                "AU",
+                "DE",
+                "NL",
+                "ES",
+                "IE",
+                "NZ",
+                "CH",
+                "SG",
+                "SE",
+                "IT",
+                "AE",
+                "BE",
+                "AT",
+                "NO",
+                "DK",
+                "FI",
+                "IL",
+                "za",
+                "us",
+                "ca",
+                "fr",
+                "gb",
+                "au",
+                "de",
+                "nl",
+                "es",
+                "ie",
+                "nz",
+                "ch",
+                "sg",
+                "se",
+                "it",
+                "ae",
+                "be",
+                "at",
+                "no",
+                "dk",
+                "fi",
+                "il"
+              ],
+              "default": "ZA"
+            }
           },
           {
             "name": "area",
@@ -206,6 +262,62 @@
                 "all"
               ],
               "default": "all"
+            }
+          },
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "description": "Country to price in. Defaults to ZA. Use GET /stores?country=XX for that country's retailer ids (for example za_spar for SPAR South Africa, fr_leclerc for E.Leclerc France, de_rewe for REWE Germany, nz_huckleberry for Huckleberry New Zealand). Retail prices are in the country's own currency.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ZA",
+                "US",
+                "CA",
+                "FR",
+                "GB",
+                "AU",
+                "DE",
+                "NL",
+                "ES",
+                "IE",
+                "NZ",
+                "CH",
+                "SG",
+                "SE",
+                "IT",
+                "AE",
+                "BE",
+                "AT",
+                "NO",
+                "DK",
+                "FI",
+                "IL",
+                "za",
+                "us",
+                "ca",
+                "fr",
+                "gb",
+                "au",
+                "de",
+                "nl",
+                "es",
+                "ie",
+                "nz",
+                "ch",
+                "sg",
+                "se",
+                "it",
+                "ae",
+                "be",
+                "at",
+                "no",
+                "dk",
+                "fi",
+                "il"
+              ],
+              "default": "ZA"
             }
           },
           {
@@ -601,6 +713,64 @@
         "operationId": "listGroceryRetailers",
         "summary": "Retailers, what they report, and which the key's tier covers",
         "description": "Does not use any of the allowance.",
+        "parameters": [
+          {
+            "name": "country",
+            "in": "query",
+            "required": false,
+            "description": "Country to price in. Defaults to ZA. Use GET /stores?country=XX for that country's retailer ids (for example za_spar for SPAR South Africa, fr_leclerc for E.Leclerc France, de_rewe for REWE Germany, nz_huckleberry for Huckleberry New Zealand). Retail prices are in the country's own currency.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ZA",
+                "US",
+                "CA",
+                "FR",
+                "GB",
+                "AU",
+                "DE",
+                "NL",
+                "ES",
+                "IE",
+                "NZ",
+                "CH",
+                "SG",
+                "SE",
+                "IT",
+                "AE",
+                "BE",
+                "AT",
+                "NO",
+                "DK",
+                "FI",
+                "IL",
+                "za",
+                "us",
+                "ca",
+                "fr",
+                "gb",
+                "au",
+                "de",
+                "nl",
+                "es",
+                "ie",
+                "nz",
+                "ch",
+                "sg",
+                "se",
+                "it",
+                "ae",
+                "be",
+                "at",
+                "no",
+                "dk",
+                "fi",
+                "il"
+              ],
+              "default": "ZA"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Supported retailers.",
@@ -611,7 +781,30 @@
                   "properties": {
                     "country": {
                       "type": "string",
-                      "const": "ZA"
+                      "enum": [
+                        "ZA",
+                        "US",
+                        "CA",
+                        "FR",
+                        "GB",
+                        "AU",
+                        "DE",
+                        "NL",
+                        "ES",
+                        "IE",
+                        "NZ",
+                        "CH",
+                        "SG",
+                        "SE",
+                        "IT",
+                        "AE",
+                        "BE",
+                        "AT",
+                        "NO",
+                        "DK",
+                        "FI",
+                        "IL"
+                      ]
                     },
                     "plan": {
                       "type": "string"
@@ -951,7 +1144,7 @@
               "number",
               "null"
             ],
-            "description": "Shelf price in ZAR."
+            "description": "Shelf price in the requested country's currency (ZAR for ZA)."
           },
           "priceFormatted": {
             "type": "string",
@@ -1044,7 +1237,7 @@
             "properties": {
               "value": {
                 "type": "number",
-                "description": "ZAR per 100 g or 100 ml.",
+                "description": "Price per 100 g or 100 ml in the requested country's currency (ZAR for ZA).",
                 "examples": [
                   1.5
                 ]
@@ -1116,7 +1309,7 @@
               "number",
               "null"
             ],
-            "description": "ZAR saved against the dearest confirmed in-stock offer."
+            "description": "Amount saved in the requested country's currency against the dearest confirmed in-stock offer."
           },
           "matchedBy": {
             "type": "string",

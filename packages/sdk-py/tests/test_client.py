@@ -14,7 +14,12 @@ from azlabs_groceries import (
     AzLabsRateLimitError,
     AzLabsValidationError,
     BasketItemInput,
+    COUNTRIES,
+    COUNTRY_COUNT,
+    COUNTRY_STORE_COUNTS,
     GroceryClient,
+    TOTAL_STORE_COUNT,
+    normalize_country_code,
 )
 
 
@@ -443,3 +448,57 @@ def test_client_side_input_validation() -> None:
             client.optimize_basket([f"item-{i}" for i in range(16)])
         with pytest.raises(AzLabsValidationError):
             client.compare_payload({})
+
+
+def test_22_countries_251_stores_and_country_params() -> None:
+    assert COUNTRY_COUNT == 22
+    assert len(COUNTRIES) == 22
+    assert sum(COUNTRY_STORE_COUNTS.values()) == 251
+    assert TOTAL_STORE_COUNT == 251
+    assert normalize_country_code("uk") == "GB"
+    assert normalize_country_code("NO") == "NO"
+    assert normalize_country_code("il") == "IL"
+    assert normalize_country_code("zz") is None
+
+    seen: list[tuple[str, str, dict[str, Any] | None]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode()) if request.content else None
+        seen.append((request.method, str(request.url), body))
+        if request.url.path.endswith("/stores"):
+            return _json_response({"country": "GB", "plan": "pro", "count": 10, "retailers": []})
+        if request.url.path.endswith("/compare"):
+            return _json_response({"query": "Melk", "matches": [], "unmatched": {}, "errors": {}})
+        if request.url.path.endswith("/optimize-basket"):
+            return _json_response(
+                {
+                    "mode": "live-compute",
+                    "items": [],
+                    "singleStoreOptions": [],
+                    "optimalSplitBasket": {
+                        "itemsFound": 0,
+                        "itemsRequested": 1,
+                        "storesUsed": [],
+                        "subtotalZar": 0.0,
+                        "deliveryFeesZar": 0.0,
+                        "totalZar": 0.0,
+                        "savingsVsBestSingleStoreZar": 0.0,
+                        "lineItems": [],
+                    },
+                    "errors": {},
+                }
+            )
+        return _json_response({"query": "milk", "stores": [], "products": [], "errors": {}})
+
+    transport = httpx.MockTransport(handler)
+    with GroceryClient("sk-test", transport=transport) as client:
+        client.list_stores(country="UK")
+        client.compare("Melk", country="NO", store="no_meny")
+        client.search("Maito", country="FI")
+        client.optimize_basket(["Volle melk"], country="BE")
+
+    assert "country=gb" in seen[0][1]
+    assert "country=no" in seen[1][1]
+    assert "store=no_meny" in seen[1][1]
+    assert "country=fi" in seen[2][1]
+    assert seen[3][2] is not None and seen[3][2]["country"] == "be"

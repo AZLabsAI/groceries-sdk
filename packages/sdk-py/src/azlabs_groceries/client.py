@@ -17,9 +17,11 @@ from .constants import (
     MAX_BASKET_ITEMS,
     MAX_RETRY_DELAY_SECONDS,
     AreaSlug,
+    CountryCode,
     IncludeOption,
     SearchStoreFilter,
     StoreSlug,
+    normalize_country_code,
 )
 from .errors import (
     AzLabsAuthError,
@@ -166,6 +168,16 @@ def _build_http_error(
     )
 
 
+def _normalize_country_param(country: CountryCode | str | None) -> str | None:
+    if country is None:
+        return None
+    trimmed = country.strip()
+    if not trimmed:
+        return None
+    normalized = normalize_country_code(trimmed)
+    return (normalized or trimmed).lower()
+
+
 def _clean_params(params: Mapping[str, Any]) -> dict[str, str]:
     return {
         k: str(v)
@@ -233,7 +245,7 @@ class _BaseGroceryClient:
 
 
 class GroceryClient(_BaseGroceryClient):
-    """Synchronous client for the AZ Labs South Africa Grocery Data API."""
+    """Synchronous client for the AZ Labs Grocery Data API (251 stores across 22 countries)."""
 
     def __init__(
         self,
@@ -326,6 +338,8 @@ class GroceryClient(_BaseGroceryClient):
         self,
         query: str,
         *,
+        country: CountryCode | str | None = None,
+        store: str | None = None,
         area: AreaSlug | str | None = None,
         limit: int | None = None,
         include: IncludeOption | str | None = None,
@@ -340,6 +354,8 @@ class GroceryClient(_BaseGroceryClient):
             "/compare",
             params={
                 "q": trimmed,
+                "country": _normalize_country_param(country),
+                "store": store,
                 "area": area,
                 "limit": limit,
                 "include": include,
@@ -354,6 +370,7 @@ class GroceryClient(_BaseGroceryClient):
         query: str,
         *,
         store: SearchStoreFilter | str | None = None,
+        country: CountryCode | str | None = None,
         area: AreaSlug | str | None = None,
         limit: int | None = None,
         include: IncludeOption | str | None = None,
@@ -369,6 +386,7 @@ class GroceryClient(_BaseGroceryClient):
             params={
                 "q": trimmed,
                 "store": store,
+                "country": _normalize_country_param(country),
                 "area": area,
                 "limit": limit,
                 "include": include,
@@ -419,14 +437,19 @@ class GroceryClient(_BaseGroceryClient):
         )
         return BarcodeResponse.from_dict(data, rate_limit)
 
-    def list_stores(self) -> StoresResponse:
-        data, rate_limit = self._request("GET", "/stores")
+    def list_stores(self, *, country: CountryCode | str | None = None) -> StoresResponse:
+        data, rate_limit = self._request(
+            "GET",
+            "/stores",
+            params={"country": _normalize_country_param(country)},
+        )
         return StoresResponse.from_dict(data, rate_limit)
 
     def optimize_basket(
         self,
         items: Sequence[str | BasketItemInput | BasketItemDict | Mapping[str, Any]],
         *,
+        country: CountryCode | str | None = None,
         area: AreaSlug | str | None = None,
         include: IncludeOption | str | None = None,
         include_delivery_fees: bool = False,
@@ -436,6 +459,9 @@ class GroceryClient(_BaseGroceryClient):
             "items": _serialize_basket_items(items),
             "includeDeliveryFees": bool(include_delivery_fees),
         }
+        normalized_country = _normalize_country_param(country)
+        if normalized_country is not None:
+            body["country"] = normalized_country
         if area is not None:
             body["area"] = area
         if include is not None:
@@ -470,7 +496,7 @@ class GroceryClient(_BaseGroceryClient):
 
 
 class AsyncGroceryClient(_BaseGroceryClient):
-    """Asynchronous client for the AZ Labs South Africa Grocery Data API."""
+    """Asynchronous client for the AZ Labs Grocery Data API (251 stores across 22 countries)."""
 
     def __init__(
         self,
@@ -563,6 +589,8 @@ class AsyncGroceryClient(_BaseGroceryClient):
         self,
         query: str,
         *,
+        country: CountryCode | str | None = None,
+        store: str | None = None,
         area: AreaSlug | str | None = None,
         limit: int | None = None,
         include: IncludeOption | str | None = None,
@@ -577,6 +605,8 @@ class AsyncGroceryClient(_BaseGroceryClient):
             "/compare",
             params={
                 "q": trimmed,
+                "country": _normalize_country_param(country),
+                "store": store,
                 "area": area,
                 "limit": limit,
                 "include": include,
@@ -591,6 +621,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
         query: str,
         *,
         store: SearchStoreFilter | str | None = None,
+        country: CountryCode | str | None = None,
         area: AreaSlug | str | None = None,
         limit: int | None = None,
         include: IncludeOption | str | None = None,
@@ -606,6 +637,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
             params={
                 "q": trimmed,
                 "store": store,
+                "country": _normalize_country_param(country),
                 "area": area,
                 "limit": limit,
                 "include": include,
@@ -656,14 +688,19 @@ class AsyncGroceryClient(_BaseGroceryClient):
         )
         return BarcodeResponse.from_dict(data, rate_limit)
 
-    async def list_stores(self) -> StoresResponse:
-        data, rate_limit = await self._request("GET", "/stores")
+    async def list_stores(self, *, country: CountryCode | str | None = None) -> StoresResponse:
+        data, rate_limit = await self._request(
+            "GET",
+            "/stores",
+            params={"country": _normalize_country_param(country)},
+        )
         return StoresResponse.from_dict(data, rate_limit)
 
     async def optimize_basket(
         self,
         items: Sequence[str | BasketItemInput | BasketItemDict | Mapping[str, Any]],
         *,
+        country: CountryCode | str | None = None,
         area: AreaSlug | str | None = None,
         include: IncludeOption | str | None = None,
         include_delivery_fees: bool = False,
@@ -673,6 +710,9 @@ class AsyncGroceryClient(_BaseGroceryClient):
             "items": _serialize_basket_items(items),
             "includeDeliveryFees": bool(include_delivery_fees),
         }
+        normalized_country = _normalize_country_param(country)
+        if normalized_country is not None:
+            body["country"] = normalized_country
         if area is not None:
             body["area"] = area
         if include is not None:

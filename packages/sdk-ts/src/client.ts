@@ -5,6 +5,7 @@ import {
   DEFAULT_TIMEOUT_MS,
   MAX_BASKET_ITEMS,
   MAX_RETRY_DELAY_MS,
+  normalizeCountryCode,
   type StoreSlug,
 } from "./constants";
 import {
@@ -108,6 +109,14 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+function normalizeCountryParam(country: string | undefined): string | undefined {
+  if (country === undefined) return undefined;
+  const trimmed = country.trim();
+  if (!trimmed) return undefined;
+  const normalized = normalizeCountryCode(trimmed);
+  return (normalized ?? trimmed).toLowerCase();
+}
+
 function buildQuery(params: Record<string, string | number | undefined>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
@@ -174,7 +183,7 @@ export class GroceryClient {
   }
 
   /**
-   * Compare current prices for a product across covered South African retailers (`GET /compare`).
+   * Compare current prices for a product across covered retailers in any of 22 countries (`GET /compare`).
    */
   async compare(
     query: string,
@@ -189,7 +198,7 @@ export class GroceryClient {
     const qs = buildQuery({
       q: trimmed,
       area: options.area,
-      country: options.country?.toLowerCase(),
+      country: normalizeCountryParam(options.country),
       store: options.store,
       limit: options.limit,
       include: options.include,
@@ -200,7 +209,7 @@ export class GroceryClient {
   }
 
   /**
-   * Search products at one retailer or all covered retailers (`GET /search`).
+   * Search products at one retailer or all covered retailers across 22 countries (`GET /search`).
    */
   async search(
     query: string,
@@ -216,7 +225,7 @@ export class GroceryClient {
       q: trimmed,
       store: options.store,
       area: options.area,
-      country: options.country?.toLowerCase(),
+      country: normalizeCountryParam(options.country),
       limit: options.limit,
       include: options.include,
       postcode: options.postcode,
@@ -276,11 +285,11 @@ export class GroceryClient {
   }
 
   /**
-   * List supported retailers (South Africa by default, or any of 6 countries via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
+   * List supported retailers (South Africa by default, or any of 22 countries / 251 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
    * Does not consume quota.
    */
   async listStores(options: ListStoresOptions = {}): Promise<WithRateLimit<StoresResponse>> {
-    const qs = buildQuery({ country: options.country?.toLowerCase() });
+    const qs = buildQuery({ country: normalizeCountryParam(options.country) });
     return this.request<StoresResponse>("GET", `/stores${qs}`, undefined, options.signal);
   }
 
@@ -303,10 +312,14 @@ export class GroceryClient {
         { code: "too_many_items" },
       );
     }
+    const payload =
+      request.country !== undefined
+        ? { ...request, country: normalizeCountryParam(request.country) }
+        : request;
     return this.request<OptimizeBasketResponse>(
       "POST",
       "/optimize-basket",
-      request,
+      payload,
       options.signal,
     );
   }
