@@ -7,6 +7,7 @@ import {
   COUNTRIES,
   COUNTRY_COUNT,
   GroceryClient,
+  getMarketStarters,
   normalizeCountryCode,
   parseCartText,
   TOTAL_STORE_COUNT,
@@ -44,13 +45,14 @@ const MCP_COUNTRIES = [...COUNTRIES, "UK"] as const;
 const COUNTRY_ENUM = z.enum(MCP_COUNTRIES);
 const COUNTRY_LIST_DESC = `${COUNTRIES.join(", ")} (UK accepted as alias for GB)`;
 
-export const AGENT_GUIDE_MARKDOWN = `# AZ Labs Grocery Data API — Agent Guide
+export const AGENT_GUIDE_MARKDOWN = `# AZ Labs Grocery Data API: Agent Guide
 
 Live catalogue prices across **${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries**: ZA (9, incl. Pick n Pay, Checkers, Shoprite, Woolworths, Makro, SPAR SA), US (36), CA (33), FR (11), GB/UK (10), AU (9), DE (8), NL (8), ES (9), IE (9), NZ (7), CH (8), SG (9), SE (9), IT (10), AE (8), BE (9), AT (7), NO (12), DK (10), FI (12), and IL (8).
 
 Supported currencies (14): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`, \`NZD\`, \`CHF\`, \`SGD\`, \`SEK\`, \`AED\`, \`NOK\`, \`DKK\`, \`ILS\`.
 
 ## Tool Selection
+- **\`get_grocery_starters\`**: Get offline sample search, comparison and basket queries for a country. These are examples, not prices or availability.
 - **\`parse_grocery_cart\`**: Parse raw pasted supermarket cart webpage text (Pick n Pay, Checkers, Woolworths, SPAR, Makro, Shoprite, or international stores) into clean items, metadata, and reconciled quantities with zero API quota or key required.
 - **\`audit_grocery_cart\`**: Parse pasted supermarket cart text AND compare all items side-by-side against live prices across retailers (showing savings vs the pasted cart subtotal and any inferred-quantity warnings).
 - **\`compare_grocery_prices\`**: Default choice for "where is X cheapest?" questions across any of the ${COUNTRY_COUNT} countries (\`country\`, default \`ZA\`). Pairs identical products by pack size and name (or barcode) and identifies \`cheapestStores\` and \`lowestPriceStores\`.
@@ -69,7 +71,7 @@ Supported currencies (14): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`,
    - Explicitly explain the difference whenever they do not match.
 4. **Read \`lookup.retailers\` before making barcode claims**:
    - Only say a retailer does not stock a barcode if its status is \`not_found\`.
-   - Makro publishes no barcodes (\`unverifiable\`) — its name candidates appear under \`unmatched\` and are never verified barcode matches.
+   - Makro publishes no barcodes (\`unverifiable\`); its name candidates appear under \`unmatched\` and are never verified barcode matches.
    - Statuses \`not_searched\` and \`not_in_plan\` mean the retailer was not checked, not that the item is absent.
 5. **Send shoppers to buy via \`url\`**: Include the product's \`url\` buy link when present. This API never places orders. Some retailers publish no product links, so \`url\` can be \`null\`.
 6. **Live prices & freshness**: Prices are fetched live (\`fetchedAt\`) and can differ from an individual branch's physical shelf.
@@ -77,7 +79,7 @@ Supported currencies (14): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`,
 8. **Countries (\`country\`)**: ${COUNTRY_LIST_DESC} (default \`ZA\`).
 9. **South Africa provinces (\`area\`, ZA only)**: \`western-cape\` (default), \`gauteng\`, \`kwazulu-natal\`, \`eastern-cape\`, \`free-state\`, \`limpopo\`, \`mpumalanga\`, \`north-west\`, \`northern-cape\`.
 
-Get a free API key at https://azlabs.ai/account — docs & pricing at https://azlabs.ai/products/grocery-api.
+Get a free API key at https://azlabs.ai/account; docs & pricing at https://azlabs.ai/products/grocery-api.
 `;
 
 export interface CreateGroceriesMcpServerOptions {
@@ -178,6 +180,19 @@ export function createGroceriesMcpServer(
 
   let cachedClient: GroceryClient | undefined = options.client;
 
+  server.registerTool(
+    "get_grocery_starters",
+    {
+      title: "Get Grocery Sample Queries",
+      description: "Get offline sample search, compare and basket queries for a country. No API key or quota required; examples do not assert prices or availability.",
+      inputSchema: { country: COUNTRY_ENUM.optional().describe(`Country (${COUNTRY_LIST_DESC}; default ZA).`) },
+    },
+    async ({ country }) => {
+      const code = normalizeCountryCode(country ?? "ZA") ?? "ZA";
+      return { content: [{ type: "text", text: JSON.stringify({ country: code, ...getMarketStarters(code) }, null, 2) }] };
+    },
+  );
+
   function getClient(): GroceryClient {
     if (cachedClient) return cachedClient;
     const apiKey = resolveApiKey(options.apiKey);
@@ -230,9 +245,9 @@ export function createGroceriesMcpServer(
           .describe("Include EAN/GTIN barcodes and barcode-based match metadata (Pro and Enterprise tiers)."),
         postcode: z
           .string()
-          .regex(/^\d{4}$/, "Postcode must be a 4-digit South African postcode")
+          .min(1).max(20)
           .optional()
-          .describe("Optional 4-digit South African postcode for localized Makro/Woolworths pricing (paid plans)."),
+          .describe("Optional postcode. South Africa requires four digits; international markets accept local postcodes."),
       },
       annotations: {
         readOnlyHint: true,
@@ -249,7 +264,7 @@ export function createGroceriesMcpServer(
           include: includeBarcodes ? "barcodes" : undefined,
           postcode,
         });
-        return { content: [{ type: "text", text: formatCompareResult(result) }] };
+        return { content: [{ type: "text", text: formatCompareResult(result, normalizeCountryCode(country ?? "ZA") ?? "ZA") }] };
       } catch (err) {
         return formatToolError(err);
       }
@@ -284,9 +299,9 @@ export function createGroceriesMcpServer(
           .describe("Include EAN/GTIN barcodes when allowed by the account plan."),
         postcode: z
           .string()
-          .regex(/^\d{4}$/, "Postcode must be a 4-digit South African postcode")
+          .min(1).max(20)
           .optional()
-          .describe("Optional 4-digit South African postcode override (paid plans)."),
+          .describe("Optional postcode. South Africa requires four digits; international markets accept local postcodes."),
       },
       annotations: {
         readOnlyHint: true,
@@ -303,7 +318,7 @@ export function createGroceriesMcpServer(
           include: includeBarcodes ? "barcodes" : undefined,
           postcode,
         });
-        return { content: [{ type: "text", text: formatSearchResult(result) }] };
+        return { content: [{ type: "text", text: formatSearchResult(result, normalizeCountryCode(country ?? "ZA") ?? "ZA") }] };
       } catch (err) {
         return formatToolError(err);
       }
@@ -394,7 +409,7 @@ export function createGroceriesMcpServer(
           includeDeliveryFees,
           include: includeBarcodes ? "barcodes" : undefined,
         });
-        return { content: [{ type: "text", text: formatBasketResult(result) }] };
+        return { content: [{ type: "text", text: formatBasketResult(result, normalizeCountryCode(country ?? "ZA") ?? "ZA") }] };
       } catch (err) {
         return formatToolError(err);
       }

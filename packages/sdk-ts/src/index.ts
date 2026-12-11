@@ -24,6 +24,9 @@ export {
 } from "./constants";
 export type { AreaInfo, AreaSlug, StoreSlug } from "./constants";
 
+export { getMarketStarters } from "./starters";
+export type { MarketStarters } from "./starters";
+
 export { GroceryClient, createGroceryClient, parseRateLimitHeaders } from "./client";
 
 export { parseCartText, normalizeSearchQuery, parsePriceAmount } from "./cartParser";

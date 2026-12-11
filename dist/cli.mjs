@@ -37,6 +37,30 @@ var COUNTRIES = [
 ];
 var TOTAL_STORE_COUNT = 251;
 var COUNTRY_COUNT = COUNTRIES.length;
+var COUNTRY_CURRENCIES = {
+  ZA: "ZAR",
+  US: "USD",
+  CA: "CAD",
+  FR: "EUR",
+  GB: "GBP",
+  AU: "AUD",
+  DE: "EUR",
+  NL: "EUR",
+  ES: "EUR",
+  IE: "EUR",
+  NZ: "NZD",
+  CH: "CHF",
+  SG: "SGD",
+  SE: "SEK",
+  IT: "EUR",
+  AE: "AED",
+  BE: "EUR",
+  AT: "EUR",
+  NO: "NOK",
+  DK: "DKK",
+  FI: "EUR",
+  IL: "ILS"
+};
 var CURRENCY_SYMBOLS = {
   ZAR: "R",
   USD: "$",
@@ -366,7 +390,7 @@ function normalizeSearchQuery(rawName) {
       }
     }
   }
-  return q.replace(/^[-–—:,.\s]+|[-–—:,.\s]+$/g, "").trim() || rawName.trim();
+  return q.replace(/^[-–\u2014:,.\s]+|[-–\u2014:,.\s]+$/g, "").trim() || rawName.trim();
 }
 function detectRetailerAndCountry(text) {
   const lower = text.toLowerCase();
@@ -678,7 +702,7 @@ function parseMarkdownLinkLine(line) {
     return { label: exact[1].trim(), url: exact[2].trim(), trailingPrice: null };
   }
   const withPrice = new RegExp(
-    `^\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+|\\/[^)\\s]+)\\)(?:\\s*[-\u2013\u2014|]?\\s*)${CURRENCY_TOKEN}\\s*${AMOUNT_TOKEN}$`,
+    `^\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+|\\/[^)\\s]+)\\)(?:\\s*[-\u2013\\u2014|]?\\s*)${CURRENCY_TOKEN}\\s*${AMOUNT_TOKEN}$`,
     "i"
   ).exec(trimmed);
   if (withPrice) {
@@ -768,7 +792,7 @@ function parseExplicitQtyLine(line, prevLine, nextLine) {
 function parseInlineItemLine(line) {
   const trimmed = line.trim();
   const re = new RegExp(
-    `^(?:(\\d{1,3})\\s*[x\xD7]\\s+)?(.+?)(?:\\s*[-\u2013\u2014|]\\s*|\\s{2,}|\\s+)${CURRENCY_TOKEN}\\s*${AMOUNT_TOKEN}$`,
+    `^(?:(\\d{1,3})\\s*[x\xD7]\\s+)?(.+?)(?:\\s*[-\u2013\\u2014|]\\s*|\\s{2,}|\\s+)${CURRENCY_TOKEN}\\s*${AMOUNT_TOKEN}$`,
     "i"
   );
   const m = re.exec(trimmed);
@@ -1877,11 +1901,485 @@ function createGroceryClient(config) {
   return new GroceryClient(config);
 }
 
+// src/starterData.ts
+var STARTER_DATA = {
+  "ZA": {
+    "currency": "ZAR",
+    "chips": [
+      "Koo Baked Beans in Tomato Sauce 400g",
+      "Albany Everyday White Bread 700g",
+      "Tastic Long Grain Parboiled Rice 2kg",
+      "Kellogg's Corn Flakes 500g",
+      "Coca-Cola Original Taste 2L",
+      "Sunlight Dishwashing Liquid 750ml"
+    ],
+    "comparisons": [
+      "Koo Baked Beans in Tomato Sauce 400g",
+      "Albany Everyday White Bread 700g",
+      "Tastic Long Grain Parboiled Rice 2kg"
+    ],
+    "basket": [
+      "Koo Baked Beans in Tomato Sauce 400g",
+      "Albany Everyday White Bread 700g",
+      "Tastic Long Grain Parboiled Rice 2kg"
+    ]
+  },
+  "US": {
+    "currency": "USD",
+    "chips": [
+      "General Mills Cheerios 8.9 oz",
+      "Kerrygold Salted Irish Butter 8 oz",
+      "King Arthur Unbleached All-Purpose Flour 5 lb",
+      "Heinz Simply Tomato Ketchup 31 oz",
+      "Rummo Spaghetti Pasta 16 oz",
+      "Stumptown Coffee Founders Blend Whole Bean 12 oz"
+    ],
+    "comparisons": [
+      "General Mills Cheerios 8.9 oz",
+      "Kerrygold Salted Irish Butter 8 oz",
+      "King Arthur Unbleached All-Purpose Flour 5 lb"
+    ],
+    "basket": [
+      "General Mills Cheerios 8.9 oz",
+      "Kerrygold Salted Irish Butter 8 oz",
+      "King Arthur Unbleached All-Purpose Flour 5 lb"
+    ]
+  },
+  "CA": {
+    "currency": "CAD",
+    "chips": [
+      "Kraft Smooth Peanut Butter 1 kg",
+      "100% Whole Wheat Bread 675 g",
+      "Salted Butter 454 g",
+      "Heinz Beans in Tomato Sauce 398 ml",
+      "Ruffles Regular Potato Chips 200 g",
+      "Robin Hood All Purpose Flour 2.5 kg"
+    ],
+    "comparisons": [
+      "Kraft Smooth Peanut Butter 1 kg",
+      "100% Whole Wheat Bread 675 g",
+      "Salted Butter 454 g"
+    ],
+    "basket": [
+      "Kraft Smooth Peanut Butter 1 kg",
+      "100% Whole Wheat Bread 675 g",
+      "Salted Butter 454 g"
+    ]
+  },
+  "FR": {
+    "currency": "EUR",
+    "chips": [
+      "Pr\xE9sident Beurre doux gastronomique 125 g",
+      "Bonne Maman Confiture de fraise Intense 335 g",
+      "Panzani Nouilles fines 500 g",
+      "Nutella 1 kg",
+      "Amora Moutarde Forte 185 g",
+      "Brets Chips saveur Poulet Brais\xE9 125 g"
+    ],
+    "comparisons": [
+      "Pr\xE9sident Beurre doux gastronomique 125 g",
+      "Bonne Maman Confiture de fraise Intense 335 g",
+      "Panzani Nouilles fines 500 g"
+    ],
+    "basket": [
+      "Pr\xE9sident Beurre doux gastronomique 125 g",
+      "Bonne Maman Confiture de fraise Intense 335 g",
+      "Panzani Nouilles fines 500 g"
+    ]
+  },
+  "GB": {
+    "currency": "GBP",
+    "chips": [
+      "Whole Milk 2 litre",
+      "Free Range Eggs 12",
+      "Chopped Tomatoes 400g",
+      "Basmati Rice 1kg",
+      "Plain White Flour 1.5kg",
+      "Unsalted Butter 250g"
+    ],
+    "comparisons": [
+      "Whole Milk 2 litre",
+      "Free Range Eggs 12",
+      "Chopped Tomatoes 400g"
+    ],
+    "basket": [
+      "Whole Milk 2 litre",
+      "Free Range Eggs 12",
+      "Chopped Tomatoes 400g"
+    ]
+  },
+  "AU": {
+    "currency": "AUD",
+    "chips": [
+      "Full Cream Milk 2L",
+      "Full Cream Milk 1L",
+      "Vegemite 380g",
+      "Sanitarium Weet-Bix 575g",
+      "Arnott's Tim Tam Original 200g",
+      "Helga's Traditional White Bread 750g"
+    ],
+    "comparisons": [
+      "Full Cream Milk 2L",
+      "Full Cream Milk 1L"
+    ],
+    "basket": [
+      "Full Cream Milk 2L",
+      "Vegemite 380g",
+      "Sanitarium Weet-Bix 575g"
+    ]
+  },
+  "DE": {
+    "currency": "EUR",
+    "chips": [
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g",
+      "Barilla Spaghetti Nr. 5 500 g",
+      "Haferdrink 1 l",
+      "Eier 10 St\xFCck",
+      "Nutella 450 g"
+    ],
+    "comparisons": [
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g",
+      "Barilla Spaghetti Nr. 5 500 g"
+    ],
+    "basket": [
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g",
+      "Barilla Spaghetti Nr. 5 500 g"
+    ]
+  },
+  "NL": {
+    "currency": "EUR",
+    "chips": [
+      "Calv\xE9 Pindakaas 350 g",
+      "Halfvolle melk 1 l",
+      "Roomboter ongezouten 250 g",
+      "Scharreleieren 10 stuks",
+      "Spaghetti 500 g",
+      "Coca-Cola 1,5 l"
+    ],
+    "comparisons": [
+      "Calv\xE9 Pindakaas 350 g",
+      "Halfvolle melk 1 l",
+      "Roomboter ongezouten 250 g"
+    ],
+    "basket": [
+      "Calv\xE9 Pindakaas 350 g",
+      "Halfvolle melk 1 l",
+      "Roomboter ongezouten 250 g"
+    ]
+  },
+  "ES": {
+    "currency": "EUR",
+    "chips": [
+      "Aceite de oliva virgen extra 1 l",
+      "Arroz largo 1 kg",
+      "Caf\xE9 molido natural 500 g",
+      "Leche entera 1 l",
+      "Macarrones 1 kg",
+      "Huevos 12 unidades"
+    ],
+    "comparisons": [
+      "Aceite de oliva virgen extra 1 l",
+      "Arroz largo 1 kg",
+      "Caf\xE9 molido natural 500 g"
+    ],
+    "basket": [
+      "Aceite de oliva virgen extra 1 l",
+      "Arroz largo 1 kg",
+      "Caf\xE9 molido natural 500 g"
+    ]
+  },
+  "IE": {
+    "currency": "EUR",
+    "chips": [
+      "Irish Creamery Butter 227g",
+      "Free Range Eggs 12",
+      "Porridge Oats 1kg",
+      "Spaghetti 500g",
+      "Basmati Rice 1kg",
+      "Granulated Sugar 1kg"
+    ],
+    "comparisons": [
+      "Irish Creamery Butter 227g",
+      "Free Range Eggs 12",
+      "Porridge Oats 1kg"
+    ],
+    "basket": [
+      "Irish Creamery Butter 227g",
+      "Free Range Eggs 12",
+      "Porridge Oats 1kg"
+    ]
+  },
+  "NZ": {
+    "currency": "NZD",
+    "chips": [
+      "Oat Milk 1 L",
+      "Chickpeas 400 g",
+      "Coconut Milk 400 ml",
+      "Almond Milk 1 L",
+      "Anchor Butter 500 g",
+      "Free Range Eggs 12"
+    ],
+    "comparisons": [
+      "Oat Milk 1 L",
+      "Chickpeas 400 g",
+      "Coconut Milk 400 ml"
+    ],
+    "basket": [
+      "Oat Milk 1 L",
+      "Chickpeas 400 g",
+      "Coconut Milk 400 ml"
+    ]
+  },
+  "CH": {
+    "currency": "CHF",
+    "chips": [
+      "Die Butter 250 g",
+      "Vollmilch 1 l",
+      "Kaffee 500 g",
+      "Spaghetti 500 g",
+      "Eier 6 St\xFCck",
+      "Langkornreis 1 kg"
+    ],
+    "comparisons": [
+      "Die Butter 250 g",
+      "Vollmilch 1 l",
+      "Kaffee 500 g"
+    ],
+    "basket": [
+      "Die Butter 250 g",
+      "Vollmilch 1 l",
+      "Kaffee 500 g"
+    ]
+  },
+  "SG": {
+    "currency": "SGD",
+    "chips": [
+      "Supreme Gold Basmati Rice 5 kg",
+      "Ayam Brand Coconut Milk 200 ml",
+      "Full Cream UHT Milk 1 L",
+      "President Salted Butter 200 g",
+      "Oat Milk Unsweetened 1 L",
+      "Extra Virgin Olive Oil 500 ml"
+    ],
+    "comparisons": [
+      "Supreme Gold Basmati Rice 5 kg",
+      "Ayam Brand Coconut Milk 200 ml",
+      "Full Cream UHT Milk 1 L"
+    ],
+    "basket": [
+      "Supreme Gold Basmati Rice 5 kg",
+      "Ayam Brand Coconut Milk 200 ml",
+      "Full Cream UHT Milk 1 L"
+    ]
+  },
+  "SE": {
+    "currency": "SEK",
+    "chips": [
+      "Arla Ko Mellanmj\xF6lk 1 l",
+      "Sm\xF6r Normalsaltat 500 g",
+      "Str\xF6socker 2 kg",
+      "Vetemj\xF6l 2 kg",
+      "Gevalia Bryggkaffe 450 g",
+      "Garant Vetemj\xF6l 2 kg"
+    ],
+    "comparisons": [
+      "Arla Ko Mellanmj\xF6lk 1 l",
+      "Sm\xF6r Normalsaltat 500 g",
+      "Str\xF6socker 2 kg"
+    ],
+    "basket": [
+      "Arla Ko Mellanmj\xF6lk 1 l",
+      "Sm\xF6r Normalsaltat 500 g",
+      "Str\xF6socker 2 kg"
+    ]
+  },
+  "IT": {
+    "currency": "EUR",
+    "chips": [
+      "Passata di pomodoro 700 g",
+      "Spaghetti 500 g",
+      "Olio extra vergine di oliva 1 l",
+      "Latte UHT intero 1 l",
+      "Burro 250 g",
+      "Caff\xE8 macinato 500 g"
+    ],
+    "comparisons": [
+      "Passata di pomodoro 700 g",
+      "Spaghetti 500 g",
+      "Olio extra vergine di oliva 1 l"
+    ],
+    "basket": [
+      "Passata di pomodoro 700 g",
+      "Spaghetti 500 g",
+      "Olio extra vergine di oliva 1 l"
+    ]
+  },
+  "AE": {
+    "currency": "AED",
+    "chips": [
+      "Tilda Pure Basmati Rice 1 kg",
+      "Al Jazira Organic Eggs 10",
+      "Lurpak Spreadable Butter 250 g",
+      "Al Rawabi Full Cream Milk 2 L",
+      "Thai Choice Coconut Milk 400 ml",
+      "Capilano Organic Raw Honey 340 g"
+    ],
+    "comparisons": [
+      "Tilda Pure Basmati Rice 1 kg",
+      "Al Jazira Organic Eggs 10",
+      "Lurpak Spreadable Butter 250 g"
+    ],
+    "basket": [
+      "Tilda Pure Basmati Rice 1 kg",
+      "Al Jazira Organic Eggs 10",
+      "Lurpak Spreadable Butter 250 g"
+    ]
+  },
+  "BE": {
+    "currency": "EUR",
+    "chips": [
+      "Volle melk 1 l",
+      "Bio-eieren 6 stuks",
+      "Nutella Hazelnootpasta 200 g",
+      "Sinaasappelsap 1 l",
+      "Tomatenketchup 500 ml",
+      "Rijst 1 kg"
+    ],
+    "comparisons": [
+      "Volle melk 1 l",
+      "Bio-eieren 6 stuks",
+      "Nutella Hazelnootpasta 200 g"
+    ],
+    "basket": [
+      "Volle melk 1 l",
+      "Bio-eieren 6 stuks",
+      "Nutella Hazelnootpasta 200 g"
+    ]
+  },
+  "AT": {
+    "currency": "EUR",
+    "chips": [
+      "Wiener Zucker Feinkristallzucker 1 kg",
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g",
+      "Weizenmehl 1 kg",
+      "Barilla Spaghetti Nr. 5 500 g",
+      "Joghurt Natur 3,6 % 500 g"
+    ],
+    "comparisons": [
+      "Wiener Zucker Feinkristallzucker 1 kg",
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g"
+    ],
+    "basket": [
+      "Wiener Zucker Feinkristallzucker 1 kg",
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g"
+    ]
+  },
+  "NO": {
+    "currency": "NOK",
+    "chips": [
+      "Tine Helmelk 1 l",
+      "Egg 10 stk",
+      "Tine Sm\xF8r Setertype 500 g",
+      "Sopps Spaghetti 500 g",
+      "Filtermalt Kaffe 250 g",
+      "Sukker 1 kg"
+    ],
+    "comparisons": [
+      "Tine Helmelk 1 l",
+      "Egg 10 stk",
+      "Tine Sm\xF8r Setertype 500 g"
+    ],
+    "basket": [
+      "Tine Helmelk 1 l",
+      "Egg 10 stk",
+      "Tine Sm\xF8r Setertype 500 g"
+    ]
+  },
+  "DK": {
+    "currency": "DKK",
+    "chips": [
+      "Arla Minim\xE6lk 0,4 % 1 l",
+      "Lurpak Saltet Sm\xF8rbar 200 g",
+      "Skrabe\xE6g 15 stk",
+      "Finvalsede Havregryn 1 kg",
+      "Spaghetti 500 g",
+      "Formalet Kaffe 400 g"
+    ],
+    "comparisons": [
+      "Arla Minim\xE6lk 0,4 % 1 l",
+      "Lurpak Saltet Sm\xF8rbar 200 g",
+      "Skrabe\xE6g 15 stk"
+    ],
+    "basket": [
+      "Arla Minim\xE6lk 0,4 % 1 l",
+      "Lurpak Saltet Sm\xF8rbar 200 g",
+      "Skrabe\xE6g 15 stk"
+    ]
+  },
+  "FI": {
+    "currency": "EUR",
+    "chips": [
+      "Paulig Juhla Mokka kahvi 500 g",
+      "Rasvaton maito 1 l",
+      "Valio Luomu voi 200 g",
+      "Spagetti 1 kg",
+      "Dansukker Siro erikoishieno sokeri 1 kg",
+      "Puolikarkea vehn\xE4jauho 2 kg"
+    ],
+    "comparisons": [
+      "Paulig Juhla Mokka kahvi 500 g",
+      "Rasvaton maito 1 l",
+      "Valio Luomu voi 200 g"
+    ],
+    "basket": [
+      "Paulig Juhla Mokka kahvi 500 g",
+      "Rasvaton maito 1 l",
+      "Valio Luomu voi 200 g"
+    ]
+  },
+  "IL": {
+    "currency": "ILS",
+    "chips": [
+      "\u05E7\u05D5\u05D8\u05D2\u05F3 5% 250 \u05D2\u05E8\u05DD",
+      "\u05D7\u05DC\u05D1 1% 1 \u05DC\u05D9\u05D8\u05E8",
+      "\u05D1\u05D9\u05E6\u05D9\u05DD 12 \u05D9\u05D7\u05D9\u05D3\u05D5\u05EA",
+      "\u05E7\u05E4\u05D4 \u05D8\u05D5\u05E8\u05E7\u05D9 \u05E2\u05DC\u05D9\u05EA 200 \u05D2\u05E8\u05DD",
+      "\u05E9\u05DE\u05DF \u05D6\u05D9\u05EA 750 \u05DE\u05F4\u05DC",
+      "\u05D0\u05D5\u05E8\u05D6 \u05D1\u05E1\u05DE\u05D8\u05D9 \u05E1\u05D5\u05D2\u05EA 1 \u05E7\u05F4\u05D2"
+    ],
+    "comparisons": [
+      "\u05E7\u05D5\u05D8\u05D2\u05F3 5% 250 \u05D2\u05E8\u05DD",
+      "\u05D7\u05DC\u05D1 1% 1 \u05DC\u05D9\u05D8\u05E8",
+      "\u05D1\u05D9\u05E6\u05D9\u05DD 12 \u05D9\u05D7\u05D9\u05D3\u05D5\u05EA"
+    ],
+    "basket": [
+      "\u05E7\u05D5\u05D8\u05D2\u05F3 5% 250 \u05D2\u05E8\u05DD",
+      "\u05D7\u05DC\u05D1 1% 1 \u05DC\u05D9\u05D8\u05E8",
+      "\u05D1\u05D9\u05E6\u05D9\u05DD 12 \u05D9\u05D7\u05D9\u05D3\u05D5\u05EA"
+    ]
+  }
+};
+
+// src/starters.ts
+function getMarketStarters(country = "ZA") {
+  const code = normalizeCountryCode(country);
+  if (!code) throw new RangeError(`Unsupported country: ${country}`);
+  const data = STARTER_DATA[code];
+  return { ...data, chips: [...data.chips], comparisons: [...data.comparisons], basket: [...data.basket] };
+}
+
 // src/cli.ts
 var CLI_NAME = "azlabs-groceries";
 var CLI_VERSION = "1.0.0";
 var DASHBOARD_URL = "https://azlabs.ai/account";
 var COMMANDS = [
+  "starters",
   "compare",
   "search",
   "barcode",
@@ -1981,6 +2479,7 @@ Usage:
   ${CLI_NAME} <command> [arguments] [options]
 
 Commands:
+  starters                         Show offline sample queries for a country (no API key needed)
   compare <query>                  Compare one product across retailers
   search <query>                   Search products at one or all retailers
   barcode <ean>                    Look up an EAN-8, UPC-A, EAN-13 or GTIN-14 barcode
@@ -2016,6 +2515,7 @@ Examples:
   ${CLI_NAME} compare "2L Coke" --area gauteng
   ${CLI_NAME} compare "Vollmilch" --country DE
   ${CLI_NAME} compare "Melk" --country NO
+  ${CLI_NAME} starters --country NO --json
   ${CLI_NAME} search "bread" --country ZA --retailers za_spar
   ${CLI_NAME} search "full cream milk" --retailers pnp,checkers --limit 3
   ${CLI_NAME} barcode 5449000009067
@@ -2073,9 +2573,6 @@ function requireText(label, parts) {
   if (!text) throw new UsageError(`Missing ${label}. Run "${CLI_NAME} --help".`);
   return text;
 }
-function zar(value) {
-  return typeof value === "number" && Number.isFinite(value) ? `R${value.toFixed(2)}` : "n/a";
-}
 function pad(text, width) {
   return text.length >= width ? text : text + " ".repeat(width - text.length);
 }
@@ -2085,10 +2582,10 @@ function stockLabel(p) {
   if (state === "out_of_stock") return "out of stock";
   return "stock unknown";
 }
-function productLine(p, indent = "  ") {
-  const priceText = p.priceFormatted ?? zar(p.price);
+function productLine(p, indent = "  ", currency = "ZAR") {
+  const priceText = p.priceFormatted ?? fmtMoney(p.price, currency);
   const bits = [`${indent}${pad(p.storeName || p.store, 12)} ${pad(priceText, 9)} ${stockLabel(p)}`];
-  if (typeof p.memberPrice === "number") bits.push(`member ${zar(p.memberPrice)}`);
+  if (typeof p.memberPrice === "number") bits.push(`member ${fmtMoney(p.memberPrice, currency)}`);
   if (p.unitPrice?.label) bits.push(p.unitPrice.label);
   if (p.promotions?.length) bits.push(`promo: ${p.promotions.join("; ")}`);
   return bits.join("  ");
@@ -2103,7 +2600,7 @@ function rateLimitLine(rl) {
   if (rl.creditsRefunded) parts.push("credits refunded");
   return parts.length ? `Quota: ${parts.join(", ")}` : null;
 }
-function footer(res) {
+function footer(res, includeArea = true) {
   const lines = [];
   const errors = Object.entries(res.errors ?? {});
   if (errors.length) {
@@ -2115,12 +2612,12 @@ function footer(res) {
     for (const n of res.notices) lines.push(`  ${n.code}: ${n.message}`);
   }
   const quota = rateLimitLine(res.rateLimit);
-  if (res.area || quota) lines.push("");
-  if (res.area) lines.push(`Area: ${res.area}`);
+  if (includeArea && res.area || quota) lines.push("");
+  if (includeArea && res.area) lines.push(`Area: ${res.area}`);
   if (quota) lines.push(quota);
   return lines;
 }
-function formatMatches(matches) {
+function formatMatches(matches, currency = "ZAR") {
   const lines = [];
   if (matches.length === 0) {
     lines.push("No matching products found at more than one retailer.");
@@ -2130,36 +2627,36 @@ function formatMatches(matches) {
     lines.push(`${m.name}${m.size ? ` (${m.size})` : ""}`);
     const cheapest = new Set(m.cheapestStores);
     for (const offer of m.offers) {
-      lines.push(productLine(offer, cheapest.has(offer.store) ? "* " : "  "));
+      lines.push(productLine(offer, cheapest.has(offer.store) ? "* " : "  ", currency));
     }
     if (m.cheapestStores.length) lines.push(`  Cheapest in stock: ${m.cheapestStores.join(", ")}`);
     if (m.lowestPriceStores.length) lines.push(`  Lowest price: ${m.lowestPriceStores.join(", ")}`);
-    if (typeof m.saving === "number") lines.push(`  Saving: ${zar(m.saving)}`);
+    if (typeof m.saving === "number") lines.push(`  Saving: ${fmtMoney(m.saving, currency)}`);
     lines.push("");
   }
   lines.pop();
   return lines;
 }
-function formatCompare(res) {
-  const lines = [`Compare: ${res.query}`, "", ...formatMatches(res.matches)];
+function formatCompare(res, currency = "ZAR") {
+  const lines = [`Compare: ${res.query}`, "", ...formatMatches(res.matches, currency)];
   const unmatched = Object.entries(res.unmatched ?? {}).filter(([, items]) => items.length > 0);
   if (unmatched.length) {
     lines.push("", "Only at one retailer:");
     for (const [, items] of unmatched) {
-      for (const p of items.slice(0, 3)) lines.push(`${productLine(p)}  ${p.name}`);
+      for (const p of items.slice(0, 3)) lines.push(`${productLine(p, "  ", currency)}  ${p.name}`);
     }
   }
-  lines.push(...footer(res));
+  lines.push(...footer(res, currency === "ZAR"));
   return `${lines.join("\n")}
 `;
 }
-function formatSearch(res) {
+function formatSearch(res, currency = "ZAR") {
   const lines = [`Search: ${res.query} (${res.stores.join(", ") || "no retailers"})`, ""];
   if (res.products.length === 0) lines.push("No products found.");
   for (const p of res.products) {
-    lines.push(`${productLine(p, "")}  ${p.name}${p.size ? ` (${p.size})` : ""}  [${p.productId}]`);
+    lines.push(`${productLine(p, "", currency)}  ${p.name}${p.size ? ` (${p.size})` : ""}  [${p.productId}]`);
   }
-  lines.push(...footer(res));
+  lines.push(...footer(res, currency === "ZAR"));
   return `${lines.join("\n")}
 `;
 }
@@ -2174,40 +2671,43 @@ function formatBarcode(res) {
   return `${lines.join("\n")}
 `;
 }
-function basketOfferLine(o) {
-  return `${pad(o.storeName || o.store, 12)} ${pad(zar(o.lineTotalZar), 9)} (${zar(o.unitPriceZar)} each)  ${o.name}`;
+function basketOfferLine(o, currency) {
+  return `${pad(o.storeName || o.store, 12)} ${pad(fmtMoney(o.lineTotalZar, currency), 9)} (${fmtMoney(o.unitPriceZar, currency)} each)  ${o.name}`;
 }
-function formatBasket(res) {
+function formatBasket(res, currency = "ZAR") {
   const lines = ["Basket", ""];
   for (const item of res.items) {
     lines.push(`${item.quantity}x ${item.query}${item.matchedName ? ` -> ${item.matchedName}` : " -> no match"}`);
-    if (item.bestOffer) lines.push(`    best: ${basketOfferLine(item.bestOffer)}`);
+    if (item.bestOffer) lines.push(`    best: ${basketOfferLine(item.bestOffer, currency)}`);
   }
   lines.push("", "Single-store totals:");
   for (const s of res.singleStoreOptions) {
     const missing = s.missingItems.length ? `  missing: ${s.missingItems.join(", ")}` : "";
     lines.push(
-      `  ${pad(s.storeName || s.store, 12)} ${pad(zar(s.totalZar), 10)} ${s.itemsFound}/${s.itemsRequested} items${s.deliveryFeeZar ? `  incl. delivery ${zar(s.deliveryFeeZar)}` : ""}${missing}`
+      `  ${pad(s.storeName || s.store, 12)} ${pad(fmtMoney(s.totalZar, currency), 10)} ${s.itemsFound}/${s.itemsRequested} items${s.deliveryFeeZar ? `  incl. delivery ${fmtMoney(s.deliveryFeeZar, currency)}` : ""}${missing}`
     );
   }
   const split = res.optimalSplitBasket;
-  lines.push("", `Optimal split: ${zar(split.totalZar)} across ${split.storesUsed.join(", ") || "no stores"}`);
-  lines.push(`  items ${split.itemsFound}/${split.itemsRequested}, subtotal ${zar(split.subtotalZar)}, delivery ${zar(split.deliveryFeesZar)}`);
-  lines.push(`  saving vs best single store: ${zar(split.savingsVsBestSingleStoreZar)}`);
+  lines.push("", `Optimal split: ${fmtMoney(split.totalZar, currency)} across ${split.storesUsed.join(", ") || "no stores"}`);
+  lines.push(`  items ${split.itemsFound}/${split.itemsRequested}, subtotal ${fmtMoney(split.subtotalZar, currency)}${currency === "ZAR" ? `, delivery ${fmtMoney(split.deliveryFeesZar, currency)}` : ", delivery excluded"}`);
+  lines.push(`  saving vs best single store: ${fmtMoney(split.savingsVsBestSingleStoreZar, currency)}`);
   for (const li of split.lineItems) {
-    lines.push(li.chosenOffer ? `    ${li.quantity}x ${basketOfferLine(li.chosenOffer)}` : `    ${li.quantity}x ${li.query}  not found`);
+    lines.push(li.chosenOffer ? `    ${li.quantity}x ${basketOfferLine(li.chosenOffer, currency)}` : `    ${li.quantity}x ${li.query}  not found`);
   }
-  lines.push(...footer(res));
+  lines.push(...footer(res, currency === "ZAR"));
   return `${lines.join("\n")}
 `;
 }
 function formatProduct(res) {
   const p = res.product;
+  const store = res.store ?? p.store;
+  const code = normalizeCountryCode(store.includes("_") ? store.split("_")[0] : "ZA");
+  const currency = code ? COUNTRY_CURRENCIES[code] : "";
   const lines = [
     p.name,
     `  Retailer:  ${p.storeName || p.store}`,
     `  Product id: ${p.productId}`,
-    `  Price:     ${zar(p.price)}${typeof p.memberPrice === "number" ? ` (member ${zar(p.memberPrice)})` : ""}`,
+    `  Price:     ${p.priceFormatted ?? fmtMoney(p.price, currency)}${typeof p.memberPrice === "number" ? ` (member ${fmtMoney(p.memberPrice, currency)})` : ""}`,
     `  Stock:     ${stockLabel(p)}`
   ];
   if (p.size) lines.push(`  Size:      ${p.size}`);
@@ -2255,7 +2755,7 @@ function formatOpenApi(doc, url) {
 }
 function fmtMoney(value, currency) {
   if (typeof value !== "number" || !Number.isFinite(value)) return "n/a";
-  const sym = (currency && CURRENCY_SYMBOLS[currency.toUpperCase()]) ?? "R";
+  const sym = currency ? CURRENCY_SYMBOLS[currency.toUpperCase()] ?? `${currency} ` : "";
   return `${sym}${value.toFixed(2)}`;
 }
 function formatParsedCart(parsed) {
@@ -2288,12 +2788,13 @@ function formatParsedCart(parsed) {
 `;
 }
 function formatCartAudit(audit) {
-  const cur = audit.parsed.currency;
+  const code = normalizeCountryCode(audit.country);
+  const cur = audit.parsed.currency ?? (code ? COUNTRY_CURRENCIES[code] : null);
   const branch = audit.parsed.storeBranch ? ` (${audit.parsed.storeBranch})` : "";
   const lines = [
     `Cart Audit: ${audit.parsed.retailerName || audit.parsed.retailer || "Pasted Cart"}${branch}`,
     `Pasted subtotal: ${fmtMoney(audit.pastedCartTotal, cur)} (${audit.parsed.items.length} lines, ${audit.parsed.computedItemCount} units)${audit.pastedCartSavings !== null ? ` | Reported savings: ${fmtMoney(audit.pastedCartSavings, cur)}` : ""}${audit.parsed.loyaltyPoints !== null ? ` | Loyalty: ${fmtMoney(audit.parsed.loyaltyPoints, cur)}` : ""}`,
-    `Area: ${audit.area}  Country: ${audit.country}${audit.retailers ? `  Retailers: ${audit.retailers.join(", ")}` : ""}`
+    `${audit.country === "ZA" ? `Area: ${audit.area}  ` : ""}Country: ${audit.country}${audit.retailers ? `  Retailers: ${audit.retailers.join(", ")}` : ""}`
   ];
   if (audit.warnings.length > 0) {
     lines.push("", "Warnings:");
@@ -2512,7 +3013,21 @@ async function runCli(argv, ioOverrides = {}) {
     const baseUrl = (args.baseUrl ?? io.env.GROCERY_API_BASE_URL ?? DEFAULT_BASE_URL).trim();
     const area = parseArea(args.area);
     const country = parseCountry(args.country);
+    const currency = COUNTRY_CURRENCIES[country ?? "ZA"];
     const emit = (value, formatted) => io.stdout(args.json ? json(value) : formatted());
+    if (command === "starters") {
+      const code = country ?? "ZA";
+      const starters = getMarketStarters(code);
+      emit(
+        { country: code, ...starters },
+        () => `Sample queries (${code}, ${starters.currency})
+Search: ${starters.chips.join(", ")}
+Compare: ${starters.comparisons.join(", ")}
+Basket: ${starters.basket.join(", ")}
+`
+      );
+      return 0;
+    }
     if (command === "openapi") {
       const { url, text, doc } = await fetchOpenApi(baseUrl, io);
       io.stdout(args.json ? `${JSON.stringify(JSON.parse(text), null, 2)}
@@ -2583,7 +3098,7 @@ Get a free key at ${DASHBOARD_URL}
           ...needsServerFilter && retailers ? { store: retailers.join(",") } : {}
         });
         if (retailers && !needsServerFilter) res = filterCompareByRetailers(res, retailers);
-        emit(res, () => formatCompare(res));
+        emit(res, () => formatCompare(res, currency));
         return 0;
       }
       case "search": {
@@ -2602,7 +3117,7 @@ Get a free key at ${DASHBOARD_URL}
         } else {
           res = await client.search(query, { store: retailers?.[0] ?? "all", area, limit, ...country ? { country } : {} });
         }
-        emit(res, () => formatSearch(res));
+        emit(res, () => formatSearch(res, currency));
         return 0;
       }
       case "barcode": {
@@ -2617,7 +3132,7 @@ Get a free key at ${DASHBOARD_URL}
           ...country ? { country: country.toLowerCase() } : {},
           ...args.delivery ? { includeDeliveryFees: true } : {}
         });
-        emit(res, () => formatBasket(res));
+        emit(res, () => formatBasket(res, currency));
         return 0;
       }
       case "product": {

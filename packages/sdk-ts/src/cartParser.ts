@@ -289,7 +289,7 @@ export function normalizeSearchQuery(rawName: string): string {
       }
     }
   }
-  return q.replace(/^[-–—:,.\s]+|[-–—:,.\s]+$/g, "").trim() || rawName.trim();
+  return q.replace(/^[-–\u2014:,.\s]+|[-–\u2014:,.\s]+$/g, "").trim() || rawName.trim();
 }
 
 function detectRetailerAndCountry(text: string): {
@@ -646,7 +646,7 @@ function parseMarkdownLinkLine(line: string): {
     return { label: (exact[1] as string).trim(), url: (exact[2] as string).trim(), trailingPrice: null };
   }
   const withPrice = new RegExp(
-    `^\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+|\\/[^)\\s]+)\\)(?:\\s*[-–—|]?\\s*)${CURRENCY_TOKEN}\\s*${AMOUNT_TOKEN}$`,
+    `^\\[([^\\]]+)\\]\\((https?:\\/\\/[^)\\s]+|\\/[^)\\s]+)\\)(?:\\s*[-–\\u2014|]?\\s*)${CURRENCY_TOKEN}\\s*${AMOUNT_TOKEN}$`,
     "i",
   ).exec(trimmed);
   if (withPrice) {
@@ -757,7 +757,7 @@ function parseInlineItemLine(line: string): {
   const trimmed = line.trim();
   // Match "2x Product Name ... R69.98" or "Product Name - R34.99" or "Product Name   $4.99"
   const re = new RegExp(
-    `^(?:(\\d{1,3})\\s*[x×]\\s+)?(.+?)(?:\\s*[-–—|]\\s*|\\s{2,}|\\s+)${CURRENCY_TOKEN}\\s*${AMOUNT_TOKEN}$`,
+    `^(?:(\\d{1,3})\\s*[x×]\\s+)?(.+?)(?:\\s*[-–\\u2014|]\\s*|\\s{2,}|\\s+)${CURRENCY_TOKEN}\\s*${AMOUNT_TOKEN}$`,
     "i",
   );
   const m = re.exec(trimmed);

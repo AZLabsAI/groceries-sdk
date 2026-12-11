@@ -31,6 +31,10 @@ Live supermarket price data, basket optimization and barcode matching across **2
 
 **Currencies (14):** `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`. Run `azlabs-groceries stores --country XX` for each country's retailer ids.
 
+For offline local examples, run `azlabs-groceries starters --country DE --json`. The `chips` list contains search examples, `comparisons` contains compare examples, and `basket` contains basket examples. These are sample queries, not product availability or prices. TypeScript exposes `getMarketStarters("DE")`; Python exposes `get_market_starters("DE")`; MCP exposes `get_grocery_starters`. They cover all 22 markets and accept `UK` as `GB`.
+
+Maintainers can regenerate the SDK snapshots from the adjacent website checkout with `npm run sync:starters` and verify them with `npm run check:starters`. Set `GROCERY_WEBSITE_ROOT` if the website checkout is elsewhere. This sync requires a Node version supporting TypeScript stripping; published clients do not depend on the website checkout.
+
 **Plans:** South Africa Free 3 stores (`pnp`, `checkers`, `woolworths`), Starter 6 (adds `shoprite`, `makro`, `za_spar`), Pro all 9 (adds `za_takealot`, `za_dischem`, `za_clicks`) plus all 22 countries. International: Free 3 flagship stores, Starter up to 8, Pro all stores.
 
 **South African core retailers (5):**

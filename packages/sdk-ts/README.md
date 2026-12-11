@@ -98,6 +98,8 @@ console.log("Found:", barcode.found, "Per retailer:", barcode.lookup.retailers);
 
 ## Countries (22 countries, 251 stores)
 
+Use `getMarketStarters("DE")` or `azlabs-groceries starters --country DE --json` to get offline search (`chips`), compare (`comparisons`), and basket examples in the market's currency. Examples do not assert prices or availability. `UK` is accepted for `GB`.
+
 `ZA` (9), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8).
 
 Currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`.

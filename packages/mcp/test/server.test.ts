@@ -196,6 +196,7 @@ describe("@azlabs/groceries-mcp server", () => {
         "audit_grocery_cart",
         "compare_grocery_prices",
         "get_grocery_product",
+        "get_grocery_starters",
         "list_grocery_stores",
         "lookup_grocery_barcode",
         "optimize_grocery_basket",
@@ -275,10 +276,16 @@ describe("@azlabs/groceries-mcp server", () => {
 
       const ukCompareRes = await mcpClient.callTool({
         name: "compare_grocery_prices",
-        arguments: { query: "milk", country: "UK" },
+        arguments: { query: "milk", country: "UK", postcode: "SW1A 1AA" },
       });
       expect(ukCompareRes.isError).toBeFalsy();
       expect(mockFetch.mock.calls.some(([u]) => String(u).includes("/compare?") && String(u).includes("country=gb"))).toBe(true);
+      expect(mockFetch.mock.calls.some(([u]) => new URL(String(u)).searchParams.get("postcode") === "SW1A 1AA")).toBe(true);
+
+      const ukBasket = await mcpClient.callTool({ name: "optimize_grocery_basket", arguments: { items: ["milk"], country: "UK" } });
+      expect(getTextContent(ukBasket)).toContain("£105.00");
+      expect(getTextContent(ukBasket)).toContain("delivery excluded");
+      expect(getTextContent(ukBasket).split("```json")[0]).not.toContain("western-cape");
 
       const parseCartRes = await mcpClient.callTool({
         name: "parse_grocery_cart",
@@ -315,6 +322,13 @@ Cart total R89.98
       expect(auditCartRes.isError).toBeFalsy();
       expect(getTextContent(auditCartRes)).toContain("Grocery Cart Price Audit");
       expect(getTextContent(auditCartRes)).toContain("R105.00");
+
+      const ukAudit = await mcpClient.callTool({
+        name: "audit_grocery_cart",
+        arguments: { rawText: "Your cart (1)\nMilk 2L\n£2.50\nCart total £2.50", country: "GB" },
+      });
+      expect(ukAudit.isError).toBeFalsy();
+      expect(getTextContent(ukAudit)).toContain("£105.00");
     } finally {
       await mcpClient.close();
       await mcpServer.close();
@@ -341,6 +355,10 @@ Cart total R89.98
       });
       expect(parseRes.isError).toBeFalsy();
       expect(getTextContent(parseRes)).toContain("Milk 2L");
+
+      const starterRes = await mcpClient.callTool({ name: "get_grocery_starters", arguments: { country: "UK" } });
+      expect(starterRes.isError).toBeFalsy();
+      expect(JSON.parse(getTextContent(starterRes)).country).toBe("GB");
 
       const res = await mcpClient.callTool({
         name: "list_grocery_stores",
@@ -422,7 +440,7 @@ Cart total R89.98
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(8);
+      expect(tools).toHaveLength(9);
 
       const stores = await client.callTool({ name: "list_grocery_stores", arguments: {} });
       expect(stores.isError).toBeFalsy();

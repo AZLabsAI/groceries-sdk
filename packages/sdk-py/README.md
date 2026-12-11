@@ -2,6 +2,8 @@
 
 Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
+`from azlabs_groceries import get_market_starters` and `get_market_starters("DE")` return offline search (`chips`), compare (`comparisons`) and basket examples with the market currency. These samples do not assert prices or availability. All 22 markets are supported; `UK` aliases `GB`.
+
 - Python 3.10+, depends only on `httpx>=0.27`
 - Both synchronous `GroceryClient` and asynchronous `AsyncGroceryClient` with context manager support
 - Strongly typed frozen dataclasses + `py.typed` PEP 561 marker

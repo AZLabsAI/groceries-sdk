@@ -62,6 +62,7 @@ git check-ignore -q .env && echo ".env is ignored by git"
 ## 3. Commands
 
 ```bash
+azlabs-groceries starters --country DE --json              # offline search, compare and basket examples; no key needed
 azlabs-groceries stores --country NO                      # retailers and plan coverage (no quota cost)
 azlabs-groceries compare "2L Coke" --area gauteng         # one product across retailers (South Africa)
 azlabs-groceries compare "Vollmilch" --country DE         # any of 22 countries (UK alias accepted for GB)
@@ -76,6 +77,7 @@ azlabs-groceries openapi                                  # live spec summary, n
 ```
 
 Options: `--country <code>`, `--area <slug>`, `--retailers a,b`, `--limit <n>`, `--file <path>`, `--delivery`, `--json`, `--base-url <url>`, `--help`, `--version`.
+For a shopper's market, use `starters` to find local sample queries: `chips` for search, `comparisons` for compare, and `basket` for basket optimization. These samples do not guarantee availability or prices. Do not confuse sample starters with the paid Starter plan.
 Exit codes: `0` ok, `1` API or network error, `2` usage error.
 
 Add `--json` when you need to parse results. Errors then arrive on stderr as `{"error":{"code","message","status"}}`.
@@ -108,7 +110,7 @@ AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE node packages/mcp/dist/cli.js
 
 Claude Code: `claude mcp add azlabs-groceries -e AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE -- node /ABSOLUTE/PATH/TO/groceries-sdk/packages/mcp/dist/cli.js`
 
-Tools: `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
+Tools: `get_grocery_starters`, `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
 Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 
 ## 6. SDKs

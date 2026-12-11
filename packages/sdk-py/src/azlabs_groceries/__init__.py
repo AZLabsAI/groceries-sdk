@@ -1,4 +1,5 @@
 from .client import AsyncGroceryClient, GroceryClient, parse_rate_limit_headers
+from .starters import MarketStarters, get_market_starters
 from .constants import (
     ALL_STORES,
     AREA_SLUGS,
@@ -103,6 +104,8 @@ __all__ = [
     "GroceryClient",
     "IncludeOption",
     "MAX_BASKET_ITEMS",
+    "MarketStarters",
+    "get_market_starters",
     "Notice",
     "Offer",
     "OptimalSplitBasketSummary",

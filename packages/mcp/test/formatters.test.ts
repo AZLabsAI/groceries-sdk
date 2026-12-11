@@ -185,5 +185,26 @@ describe("@azlabs/groceries-mcp formatters", () => {
     expect(output).toContain("R117.00");
     expect(output).toContain("R13.50");
     expect(output).toContain("https://azlabs.ai/go/chk-1");
+
+    const international = formatBasketResult(response, "GB");
+    expect(international).toContain("£130.50");
+    expect(international).toContain("£117.00");
+    expect(international).toContain("£24.99");
+    expect(international).toContain("delivery excluded");
+    expect(international.split("```json")[0]).not.toContain("western-cape");
+    expect(international.split("```json")[0]).not.toContain("R130.50");
+  });
+
+  it("uses the requested market for compare savings and member prices", () => {
+    const response = {
+      query: "milk", matches: [{ name: "Milk", size: "1L", cheapestStores: ["gb_tesco"], lowestPriceStores: ["gb_tesco"], saving: 1.2,
+        offers: [{ store: "gb_tesco", storeName: "Tesco", productId: "1", name: "Milk", price: 2.5, memberPrice: 2, inStock: true, promotions: [] }] }],
+      unmatched: {}, errors: {}, rateLimit: sampleRateLimit,
+    } satisfies WithRateLimit<CompareResponse>;
+    const output = formatCompareResult(response, "GB");
+    expect(output).toContain("£1.20");
+    expect(output).toContain("£2.50");
+    expect(output).toContain("£2.00");
+    expect(output).not.toContain("western-cape");
   });
 });

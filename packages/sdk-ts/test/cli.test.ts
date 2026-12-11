@@ -336,6 +336,13 @@ describe("commands (formatted and --json)", () => {
     expect(JSON.parse(h.out()).optimalSplitBasket.totalZar).toBe(55);
   });
 
+  it("formats international basket amounts in the requested currency", async () => {
+    const h = harness();
+    expect(await runCli(["basket", "milk", "--country", "GB"], h.io)).toBe(0);
+    expect(h.out()).toContain("£");
+    expect(h.out()).toContain("delivery excluded");
+  });
+
   it("product", async () => {
     let h = harness();
     expect(await runCli(["product", "pnp", "p1"], h.io)).toBe(0);

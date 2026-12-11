@@ -1,0 +1,463 @@
+{
+  "ZA": {
+    "currency": "ZAR",
+    "chips": [
+      "Koo Baked Beans in Tomato Sauce 400g",
+      "Albany Everyday White Bread 700g",
+      "Tastic Long Grain Parboiled Rice 2kg",
+      "Kellogg's Corn Flakes 500g",
+      "Coca-Cola Original Taste 2L",
+      "Sunlight Dishwashing Liquid 750ml"
+    ],
+    "comparisons": [
+      "Koo Baked Beans in Tomato Sauce 400g",
+      "Albany Everyday White Bread 700g",
+      "Tastic Long Grain Parboiled Rice 2kg"
+    ],
+    "basket": [
+      "Koo Baked Beans in Tomato Sauce 400g",
+      "Albany Everyday White Bread 700g",
+      "Tastic Long Grain Parboiled Rice 2kg"
+    ]
+  },
+  "US": {
+    "currency": "USD",
+    "chips": [
+      "General Mills Cheerios 8.9 oz",
+      "Kerrygold Salted Irish Butter 8 oz",
+      "King Arthur Unbleached All-Purpose Flour 5 lb",
+      "Heinz Simply Tomato Ketchup 31 oz",
+      "Rummo Spaghetti Pasta 16 oz",
+      "Stumptown Coffee Founders Blend Whole Bean 12 oz"
+    ],
+    "comparisons": [
+      "General Mills Cheerios 8.9 oz",
+      "Kerrygold Salted Irish Butter 8 oz",
+      "King Arthur Unbleached All-Purpose Flour 5 lb"
+    ],
+    "basket": [
+      "General Mills Cheerios 8.9 oz",
+      "Kerrygold Salted Irish Butter 8 oz",
+      "King Arthur Unbleached All-Purpose Flour 5 lb"
+    ]
+  },
+  "CA": {
+    "currency": "CAD",
+    "chips": [
+      "Kraft Smooth Peanut Butter 1 kg",
+      "100% Whole Wheat Bread 675 g",
+      "Salted Butter 454 g",
+      "Heinz Beans in Tomato Sauce 398 ml",
+      "Ruffles Regular Potato Chips 200 g",
+      "Robin Hood All Purpose Flour 2.5 kg"
+    ],
+    "comparisons": [
+      "Kraft Smooth Peanut Butter 1 kg",
+      "100% Whole Wheat Bread 675 g",
+      "Salted Butter 454 g"
+    ],
+    "basket": [
+      "Kraft Smooth Peanut Butter 1 kg",
+      "100% Whole Wheat Bread 675 g",
+      "Salted Butter 454 g"
+    ]
+  },
+  "FR": {
+    "currency": "EUR",
+    "chips": [
+      "Président Beurre doux gastronomique 125 g",
+      "Bonne Maman Confiture de fraise Intense 335 g",
+      "Panzani Nouilles fines 500 g",
+      "Nutella 1 kg",
+      "Amora Moutarde Forte 185 g",
+      "Brets Chips saveur Poulet Braisé 125 g"
+    ],
+    "comparisons": [
+      "Président Beurre doux gastronomique 125 g",
+      "Bonne Maman Confiture de fraise Intense 335 g",
+      "Panzani Nouilles fines 500 g"
+    ],
+    "basket": [
+      "Président Beurre doux gastronomique 125 g",
+      "Bonne Maman Confiture de fraise Intense 335 g",
+      "Panzani Nouilles fines 500 g"
+    ]
+  },
+  "GB": {
+    "currency": "GBP",
+    "chips": [
+      "Whole Milk 2 litre",
+      "Free Range Eggs 12",
+      "Chopped Tomatoes 400g",
+      "Basmati Rice 1kg",
+      "Plain White Flour 1.5kg",
+      "Unsalted Butter 250g"
+    ],
+    "comparisons": [
+      "Whole Milk 2 litre",
+      "Free Range Eggs 12",
+      "Chopped Tomatoes 400g"
+    ],
+    "basket": [
+      "Whole Milk 2 litre",
+      "Free Range Eggs 12",
+      "Chopped Tomatoes 400g"
+    ]
+  },
+  "AU": {
+    "currency": "AUD",
+    "chips": [
+      "Full Cream Milk 2L",
+      "Full Cream Milk 1L",
+      "Vegemite 380g",
+      "Sanitarium Weet-Bix 575g",
+      "Arnott's Tim Tam Original 200g",
+      "Helga's Traditional White Bread 750g"
+    ],
+    "comparisons": [
+      "Full Cream Milk 2L",
+      "Full Cream Milk 1L"
+    ],
+    "basket": [
+      "Full Cream Milk 2L",
+      "Vegemite 380g",
+      "Sanitarium Weet-Bix 575g"
+    ]
+  },
+  "DE": {
+    "currency": "EUR",
+    "chips": [
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g",
+      "Barilla Spaghetti Nr. 5 500 g",
+      "Haferdrink 1 l",
+      "Eier 10 Stück",
+      "Nutella 450 g"
+    ],
+    "comparisons": [
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g",
+      "Barilla Spaghetti Nr. 5 500 g"
+    ],
+    "basket": [
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g",
+      "Barilla Spaghetti Nr. 5 500 g"
+    ]
+  },
+  "NL": {
+    "currency": "EUR",
+    "chips": [
+      "Calvé Pindakaas 350 g",
+      "Halfvolle melk 1 l",
+      "Roomboter ongezouten 250 g",
+      "Scharreleieren 10 stuks",
+      "Spaghetti 500 g",
+      "Coca-Cola 1,5 l"
+    ],
+    "comparisons": [
+      "Calvé Pindakaas 350 g",
+      "Halfvolle melk 1 l",
+      "Roomboter ongezouten 250 g"
+    ],
+    "basket": [
+      "Calvé Pindakaas 350 g",
+      "Halfvolle melk 1 l",
+      "Roomboter ongezouten 250 g"
+    ]
+  },
+  "ES": {
+    "currency": "EUR",
+    "chips": [
+      "Aceite de oliva virgen extra 1 l",
+      "Arroz largo 1 kg",
+      "Café molido natural 500 g",
+      "Leche entera 1 l",
+      "Macarrones 1 kg",
+      "Huevos 12 unidades"
+    ],
+    "comparisons": [
+      "Aceite de oliva virgen extra 1 l",
+      "Arroz largo 1 kg",
+      "Café molido natural 500 g"
+    ],
+    "basket": [
+      "Aceite de oliva virgen extra 1 l",
+      "Arroz largo 1 kg",
+      "Café molido natural 500 g"
+    ]
+  },
+  "IE": {
+    "currency": "EUR",
+    "chips": [
+      "Irish Creamery Butter 227g",
+      "Free Range Eggs 12",
+      "Porridge Oats 1kg",
+      "Spaghetti 500g",
+      "Basmati Rice 1kg",
+      "Granulated Sugar 1kg"
+    ],
+    "comparisons": [
+      "Irish Creamery Butter 227g",
+      "Free Range Eggs 12",
+      "Porridge Oats 1kg"
+    ],
+    "basket": [
+      "Irish Creamery Butter 227g",
+      "Free Range Eggs 12",
+      "Porridge Oats 1kg"
+    ]
+  },
+  "NZ": {
+    "currency": "NZD",
+    "chips": [
+      "Oat Milk 1 L",
+      "Chickpeas 400 g",
+      "Coconut Milk 400 ml",
+      "Almond Milk 1 L",
+      "Anchor Butter 500 g",
+      "Free Range Eggs 12"
+    ],
+    "comparisons": [
+      "Oat Milk 1 L",
+      "Chickpeas 400 g",
+      "Coconut Milk 400 ml"
+    ],
+    "basket": [
+      "Oat Milk 1 L",
+      "Chickpeas 400 g",
+      "Coconut Milk 400 ml"
+    ]
+  },
+  "CH": {
+    "currency": "CHF",
+    "chips": [
+      "Die Butter 250 g",
+      "Vollmilch 1 l",
+      "Kaffee 500 g",
+      "Spaghetti 500 g",
+      "Eier 6 Stück",
+      "Langkornreis 1 kg"
+    ],
+    "comparisons": [
+      "Die Butter 250 g",
+      "Vollmilch 1 l",
+      "Kaffee 500 g"
+    ],
+    "basket": [
+      "Die Butter 250 g",
+      "Vollmilch 1 l",
+      "Kaffee 500 g"
+    ]
+  },
+  "SG": {
+    "currency": "SGD",
+    "chips": [
+      "Supreme Gold Basmati Rice 5 kg",
+      "Ayam Brand Coconut Milk 200 ml",
+      "Full Cream UHT Milk 1 L",
+      "President Salted Butter 200 g",
+      "Oat Milk Unsweetened 1 L",
+      "Extra Virgin Olive Oil 500 ml"
+    ],
+    "comparisons": [
+      "Supreme Gold Basmati Rice 5 kg",
+      "Ayam Brand Coconut Milk 200 ml",
+      "Full Cream UHT Milk 1 L"
+    ],
+    "basket": [
+      "Supreme Gold Basmati Rice 5 kg",
+      "Ayam Brand Coconut Milk 200 ml",
+      "Full Cream UHT Milk 1 L"
+    ]
+  },
+  "SE": {
+    "currency": "SEK",
+    "chips": [
+      "Arla Ko Mellanmjölk 1 l",
+      "Smör Normalsaltat 500 g",
+      "Strösocker 2 kg",
+      "Vetemjöl 2 kg",
+      "Gevalia Bryggkaffe 450 g",
+      "Garant Vetemjöl 2 kg"
+    ],
+    "comparisons": [
+      "Arla Ko Mellanmjölk 1 l",
+      "Smör Normalsaltat 500 g",
+      "Strösocker 2 kg"
+    ],
+    "basket": [
+      "Arla Ko Mellanmjölk 1 l",
+      "Smör Normalsaltat 500 g",
+      "Strösocker 2 kg"
+    ]
+  },
+  "IT": {
+    "currency": "EUR",
+    "chips": [
+      "Passata di pomodoro 700 g",
+      "Spaghetti 500 g",
+      "Olio extra vergine di oliva 1 l",
+      "Latte UHT intero 1 l",
+      "Burro 250 g",
+      "Caffè macinato 500 g"
+    ],
+    "comparisons": [
+      "Passata di pomodoro 700 g",
+      "Spaghetti 500 g",
+      "Olio extra vergine di oliva 1 l"
+    ],
+    "basket": [
+      "Passata di pomodoro 700 g",
+      "Spaghetti 500 g",
+      "Olio extra vergine di oliva 1 l"
+    ]
+  },
+  "AE": {
+    "currency": "AED",
+    "chips": [
+      "Tilda Pure Basmati Rice 1 kg",
+      "Al Jazira Organic Eggs 10",
+      "Lurpak Spreadable Butter 250 g",
+      "Al Rawabi Full Cream Milk 2 L",
+      "Thai Choice Coconut Milk 400 ml",
+      "Capilano Organic Raw Honey 340 g"
+    ],
+    "comparisons": [
+      "Tilda Pure Basmati Rice 1 kg",
+      "Al Jazira Organic Eggs 10",
+      "Lurpak Spreadable Butter 250 g"
+    ],
+    "basket": [
+      "Tilda Pure Basmati Rice 1 kg",
+      "Al Jazira Organic Eggs 10",
+      "Lurpak Spreadable Butter 250 g"
+    ]
+  },
+  "BE": {
+    "currency": "EUR",
+    "chips": [
+      "Volle melk 1 l",
+      "Bio-eieren 6 stuks",
+      "Nutella Hazelnootpasta 200 g",
+      "Sinaasappelsap 1 l",
+      "Tomatenketchup 500 ml",
+      "Rijst 1 kg"
+    ],
+    "comparisons": [
+      "Volle melk 1 l",
+      "Bio-eieren 6 stuks",
+      "Nutella Hazelnootpasta 200 g"
+    ],
+    "basket": [
+      "Volle melk 1 l",
+      "Bio-eieren 6 stuks",
+      "Nutella Hazelnootpasta 200 g"
+    ]
+  },
+  "AT": {
+    "currency": "EUR",
+    "chips": [
+      "Wiener Zucker Feinkristallzucker 1 kg",
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g",
+      "Weizenmehl 1 kg",
+      "Barilla Spaghetti Nr. 5 500 g",
+      "Joghurt Natur 3,6 % 500 g"
+    ],
+    "comparisons": [
+      "Wiener Zucker Feinkristallzucker 1 kg",
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g"
+    ],
+    "basket": [
+      "Wiener Zucker Feinkristallzucker 1 kg",
+      "Vollmilch 3,5 % 1 l",
+      "Butter 250 g"
+    ]
+  },
+  "NO": {
+    "currency": "NOK",
+    "chips": [
+      "Tine Helmelk 1 l",
+      "Egg 10 stk",
+      "Tine Smør Setertype 500 g",
+      "Sopps Spaghetti 500 g",
+      "Filtermalt Kaffe 250 g",
+      "Sukker 1 kg"
+    ],
+    "comparisons": [
+      "Tine Helmelk 1 l",
+      "Egg 10 stk",
+      "Tine Smør Setertype 500 g"
+    ],
+    "basket": [
+      "Tine Helmelk 1 l",
+      "Egg 10 stk",
+      "Tine Smør Setertype 500 g"
+    ]
+  },
+  "DK": {
+    "currency": "DKK",
+    "chips": [
+      "Arla Minimælk 0,4 % 1 l",
+      "Lurpak Saltet Smørbar 200 g",
+      "Skrabeæg 15 stk",
+      "Finvalsede Havregryn 1 kg",
+      "Spaghetti 500 g",
+      "Formalet Kaffe 400 g"
+    ],
+    "comparisons": [
+      "Arla Minimælk 0,4 % 1 l",
+      "Lurpak Saltet Smørbar 200 g",
+      "Skrabeæg 15 stk"
+    ],
+    "basket": [
+      "Arla Minimælk 0,4 % 1 l",
+      "Lurpak Saltet Smørbar 200 g",
+      "Skrabeæg 15 stk"
+    ]
+  },
+  "FI": {
+    "currency": "EUR",
+    "chips": [
+      "Paulig Juhla Mokka kahvi 500 g",
+      "Rasvaton maito 1 l",
+      "Valio Luomu voi 200 g",
+      "Spagetti 1 kg",
+      "Dansukker Siro erikoishieno sokeri 1 kg",
+      "Puolikarkea vehnäjauho 2 kg"
+    ],
+    "comparisons": [
+      "Paulig Juhla Mokka kahvi 500 g",
+      "Rasvaton maito 1 l",
+      "Valio Luomu voi 200 g"
+    ],
+    "basket": [
+      "Paulig Juhla Mokka kahvi 500 g",
+      "Rasvaton maito 1 l",
+      "Valio Luomu voi 200 g"
+    ]
+  },
+  "IL": {
+    "currency": "ILS",
+    "chips": [
+      "קוטג׳ 5% 250 גרם",
+      "חלב 1% 1 ליטר",
+      "ביצים 12 יחידות",
+      "קפה טורקי עלית 200 גרם",
+      "שמן זית 750 מ״ל",
+      "אורז בסמטי סוגת 1 ק״ג"
+    ],
+    "comparisons": [
+      "קוטג׳ 5% 250 גרם",
+      "חלב 1% 1 ליטר",
+      "ביצים 12 יחידות"
+    ],
+    "basket": [
+      "קוטג׳ 5% 250 גרם",
+      "חלב 1% 1 ליטר",
+      "ביצים 12 יחידות"
+    ]
+  }
+}

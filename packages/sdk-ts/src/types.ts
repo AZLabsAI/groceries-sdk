@@ -317,7 +317,7 @@ export interface CompareOptions extends RequestOptions {
   store?: string;
   limit?: number;
   include?: IncludeOption;
-  /** Optional four-digit South African postcode (paid plans). */
+  /** Optional postcode: four digits in South Africa, local postcode for other markets. */
   postcode?: string;
   /** Optional retailer store identifier override (paid plans). */
   storeId?: string;

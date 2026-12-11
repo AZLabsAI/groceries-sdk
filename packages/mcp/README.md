@@ -18,6 +18,7 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 | `optimize_grocery_basket` | Optimize 1–15 shopping list or recipe items with single-store totals and optimal multi-store split savings in any of 22 countries. |
 | `get_grocery_product` | Look up one product by its retailer `productId`. |
 | `list_grocery_stores` | Inspect supported retailers, pricing/stock/barcode capabilities, and plan coverage for any country (0 quota cost). |
+| `get_grocery_starters` | Offline sample search, compare and basket queries for any of the 22 markets (no key or quota); examples are not prices or availability. |
 | `parse_grocery_cart` | Deterministically parse raw pasted supermarket cart webpage text with zero API key or quota cost. |
 | `audit_grocery_cart` | Parse pasted cart webpage text and compare all items side-by-side against live store prices. |
 

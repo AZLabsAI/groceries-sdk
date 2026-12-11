@@ -8,6 +8,8 @@
     "packages/mcp"
   ],
   "scripts": {
+    "sync:starters": "node --experimental-strip-types scripts/sync-starters.mjs",
+    "check:starters": "node --experimental-strip-types scripts/sync-starters.mjs --check",
     "sync:openapi": "node scripts/sync-openapi.mjs",
     "check:openapi": "node scripts/sync-openapi.mjs --validate-local",
     "build": "npm run build --workspace=@azlabs/groceries && npm run build --workspace=@azlabs/groceries-mcp",
