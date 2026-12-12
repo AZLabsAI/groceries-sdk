@@ -329,6 +329,13 @@ Cart total R89.98
       });
       expect(ukAudit.isError).toBeFalsy();
       expect(getTextContent(ukAudit)).toContain("£105.00");
+      for (const [, init] of mockFetch.mock.calls) {
+        expect(new Headers(init?.headers).get("X-AZLabs-Client")).toBe("mcp");
+        expect(String(init?.body)).not.toContain("clientSource");
+      }
+      // An injected client may also be used directly by the host application.
+      await groceryClient.listStores();
+      expect(new Headers(mockFetch.mock.lastCall?.[1]?.headers).get("X-AZLabs-Client")).toBe("sdk");
     } finally {
       await mcpClient.close();
       await mcpServer.close();
@@ -379,8 +386,10 @@ Cart total R89.98
     expect(existsSync(CLI_DIST_PATH)).toBe(true);
 
     let receivedAuth = "";
+    let receivedClient: string | string[] | undefined;
     const mockApi = http.createServer((req, res) => {
       receivedAuth = req.headers.authorization ?? "";
+      receivedClient = req.headers["x-azlabs-client"];
       res.writeHead(200, {
         "Content-Type": "application/json",
         "X-AZL-RateLimit-Limit": "100",
@@ -446,6 +455,7 @@ Cart total R89.98
       expect(stores.isError).toBeFalsy();
       expect(getTextContent(stores)).toContain("Pick n Pay");
       expect(receivedAuth).toBe("Bearer sk-azl-live-stdio-alias");
+      expect(receivedClient).toBe("mcp");
     } finally {
       await client.close();
       await new Promise<void>((resolveClose) => mockApi.close(() => resolveClose()));

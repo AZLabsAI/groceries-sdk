@@ -25,6 +25,8 @@ Live supermarket price data, basket optimization and barcode matching across **2
 | **`@azlabs/groceries-mcp`** | [`packages/mcp`](./packages/mcp) | Node 18+ | Optional MCP server (8 tools, 2 resources) |
 | **OpenAPI 3.1.0 spec** | [`openapi/grocery-api-v1.openapi.json`](./openapi/grocery-api-v1.openapi.json) | Any codegen tool | Synced from the live spec URL above |
 
+The CLI, SDKs and MCP server identify their requests with the `X-AZLabs-Client` header. Its only values are `cli`, `sdk` and `mcp`. It contains no user or device identifier. The TypeScript SDK omits it on cross-origin browser requests to preserve existing CORS settings.
+
 ## Current Live Coverage
 
 **251 stores across 22 countries** (pass `--country <code>`, default `ZA`; `UK` accepted as alias for `GB`): `ZA` (9 stores incl. **SPAR SA** `za_spar`), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8).

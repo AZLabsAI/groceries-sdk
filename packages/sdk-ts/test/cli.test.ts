@@ -278,6 +278,28 @@ describe("API key resolution", () => {
 });
 
 describe("commands (formatted and --json)", () => {
+  it("identifies CLI traffic on every endpoint, including parallel searches and cart audits", async () => {
+    for (const args of [
+      ["compare", "milk"], ["search", "milk"], ["search", "milk", "--retailers", "pnp,checkers"],
+      ["barcode", "5449000009067"], ["basket", "Milk 2L"], ["product", "pnp", "p1"],
+      ["stores"], ["openapi"], ["audit-cart"], ["audit-cart", "--retailers", "pnp"],
+    ]) {
+      const h = harness();
+      expect(await runCli([...args, "--json"], {
+        ...h.io,
+        stdin: async () => "Your cart (1)\nMilk 2L\nR20.00\nCart total R20.00",
+      })).toBe(0);
+      expect(h.calls.length).toBeGreaterThan(0);
+      for (const { init, url } of h.calls) {
+        const headers = new Headers(init?.headers);
+        expect(headers.get("X-AZLabs-Client")).toBe("cli");
+        expect(url).not.toContain("clientSource");
+        expect(String(init?.body)).not.toContain("clientSource");
+        if (args[0] === "openapi") expect(headers.has("Authorization")).toBe(false);
+      }
+    }
+  });
+
   it("compare", async () => {
     let h = harness();
     expect(await runCli(["compare", "coke", "--area", "gauteng"], h.io)).toBe(0);

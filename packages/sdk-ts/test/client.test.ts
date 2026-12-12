@@ -39,6 +39,27 @@ describe("@azlabs/groceries GroceryClient", () => {
     expect(() => new GroceryClient({ apiKey: "   " })).toThrow(AzLabsValidationError);
   });
 
+  it("skips the client header only for cross-origin browser requests", async () => {
+    vi.stubGlobal("location", new URL("https://app.example.test/dashboard"));
+    try {
+      const fetch = vi.fn<typeof globalThis.fetch>(async () => jsonResponse({}));
+      await createGroceryClient({ apiKey: "test", fetch }).listStores();
+      await createGroceryClient({ apiKey: "test", fetch, baseUrl: "/api/grocery" }).listStores();
+      expect(fetch.mock.calls.map(([, init]) => new Headers(init?.headers).get("X-AZLabs-Client")))
+        .toEqual([null, "sdk"]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps arbitrary caller data out of the client header", async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => jsonResponse({}));
+    const client = createGroceryClient({ apiKey: "test", fetch });
+    // Untyped JavaScript callers can pass unexpected values.
+    await client.listStores({ clientSource: "unexpected" as "cli" });
+    expect(new Headers(fetch.mock.calls[0]?.[1]?.headers).get("X-AZLabs-Client")).toBe("sdk");
+  });
+
   it("parses rate-limit and refund headers accurately", () => {
     const headers = new Headers({
       "X-AZL-RateLimit-Limit": "500",
@@ -418,6 +439,9 @@ describe("@azlabs/groceries GroceryClient", () => {
     const result = await client.compare("milk");
     expect(result.query).toBe("milk");
     expect(mockFetch).toHaveBeenCalledTimes(3);
+    for (const [, init] of mockFetch.mock.calls) {
+      expect(new Headers(init?.headers).get("X-AZLabs-Client")).toBe("sdk");
+    }
   });
 
   it("throws after exhausting retries on persistent 500 errors", async () => {

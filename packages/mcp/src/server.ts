@@ -257,6 +257,7 @@ export function createGroceriesMcpServer(
     async ({ query, country, store, area, limit, includeBarcodes, postcode }) => {
       try {
         const result = await getClient().compare(query, {
+          clientSource: "mcp",
           country: country ? (normalizeCountryCode(country) ?? country) : undefined,
           store,
           area: area as AreaSlug | undefined,
@@ -311,6 +312,7 @@ export function createGroceriesMcpServer(
     async ({ query, country, store, area, limit, includeBarcodes, postcode }) => {
       try {
         const result = await getClient().search(query, {
+          clientSource: "mcp",
           country: country ? (normalizeCountryCode(country) ?? country) : undefined,
           store,
           area: area as AreaSlug | undefined,
@@ -347,6 +349,7 @@ export function createGroceriesMcpServer(
     async ({ ean, area }) => {
       try {
         const result = await getClient().lookupBarcode(ean, {
+          clientSource: "mcp",
           area: area as AreaSlug | undefined,
         });
         return { content: [{ type: "text", text: formatBarcodeResult(result) }] };
@@ -408,7 +411,7 @@ export function createGroceriesMcpServer(
           area: area as AreaSlug | undefined,
           includeDeliveryFees,
           include: includeBarcodes ? "barcodes" : undefined,
-        });
+        }, { clientSource: "mcp" });
         return { content: [{ type: "text", text: formatBasketResult(result, normalizeCountryCode(country ?? "ZA") ?? "ZA") }] };
       } catch (err) {
         return formatToolError(err);
@@ -442,6 +445,7 @@ export function createGroceriesMcpServer(
     async ({ store, id, includeBarcodes }) => {
       try {
         const result = await getClient().getProduct(store, id, {
+          clientSource: "mcp",
           include: includeBarcodes ? "barcodes" : undefined,
         });
         return { content: [{ type: "text", text: formatProductResult(result) }] };
@@ -470,9 +474,10 @@ export function createGroceriesMcpServer(
     },
     async ({ country }) => {
       try {
-        const result = await getClient().listStores(
-          country ? { country: normalizeCountryCode(country) ?? country } : {},
-        );
+        const result = await getClient().listStores({
+          clientSource: "mcp",
+          country: country ? (normalizeCountryCode(country) ?? country) : undefined,
+        });
         return { content: [{ type: "text", text: formatStoresResult(result) }] };
       } catch (err) {
         return formatToolError(err);
@@ -554,6 +559,7 @@ export function createGroceriesMcpServer(
                 .filter(Boolean)
             : undefined;
         const result = await auditCart(getClient(), rawText, {
+          clientSource: "mcp",
           country: country ? (normalizeCountryCode(country) ?? country) : undefined,
           area: area as AreaSlug | undefined,
           retailers: retailerList,

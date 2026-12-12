@@ -241,6 +241,7 @@ class _BaseGroceryClient:
         return {
             "Authorization": f"Bearer {self._api_key}",
             "Accept": "application/json",
+            "X-AZLabs-Client": "sdk",
         }
 
 

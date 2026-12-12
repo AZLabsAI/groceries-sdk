@@ -205,7 +205,7 @@ export class GroceryClient {
       postcode: options.postcode,
       store_id: options.storeId,
     });
-    return this.request<CompareResponse>("GET", `/compare${qs}`, undefined, options.signal);
+    return this.request<CompareResponse>("GET", `/compare${qs}`, undefined, options);
   }
 
   /**
@@ -231,7 +231,7 @@ export class GroceryClient {
       postcode: options.postcode,
       store_id: options.storeId,
     });
-    return this.request<SearchResponse>("GET", `/search${qs}`, undefined, options.signal);
+    return this.request<SearchResponse>("GET", `/search${qs}`, undefined, options);
   }
 
   /**
@@ -259,7 +259,7 @@ export class GroceryClient {
       id: trimmedId,
       include: options.include,
     });
-    return this.request<ProductResponse>("GET", `/products${qs}`, undefined, options.signal);
+    return this.request<ProductResponse>("GET", `/products${qs}`, undefined, options);
   }
 
   /**
@@ -280,7 +280,7 @@ export class GroceryClient {
       "GET",
       `/barcode/${encodeURIComponent(trimmed)}${qs}`,
       undefined,
-      options.signal,
+      options,
     );
   }
 
@@ -290,7 +290,7 @@ export class GroceryClient {
    */
   async listStores(options: ListStoresOptions = {}): Promise<WithRateLimit<StoresResponse>> {
     const qs = buildQuery({ country: normalizeCountryParam(options.country) });
-    return this.request<StoresResponse>("GET", `/stores${qs}`, undefined, options.signal);
+    return this.request<StoresResponse>("GET", `/stores${qs}`, undefined, options);
   }
 
   /**
@@ -320,7 +320,7 @@ export class GroceryClient {
       "POST",
       "/optimize-basket",
       payload,
-      options.signal,
+      options,
     );
   }
 
@@ -346,21 +346,27 @@ export class GroceryClient {
       "POST",
       "/compare-payload",
       request,
-      options.signal,
+      options,
     );
   }
 
   private async request<T extends object>(
     method: "GET" | "POST",
     path: string,
-    body?: unknown,
-    callerSignal?: AbortSignal,
+    body: unknown,
+    { signal: callerSignal, clientSource }: RequestOptions,
   ): Promise<WithRateLimit<T>> {
     const url = `${this.baseUrl}${path}`;
     const headers: Record<string, string> = {
       Authorization: `Bearer ${this.apiKey}`,
       Accept: "application/json",
     };
+    // Keep cross-origin browser and web worker preflight requirements unchanged.
+    const location = globalThis.location;
+    if (!location || new URL(url, location.href).origin === location.origin) {
+      headers["X-AZLabs-Client"] =
+        clientSource === "cli" || clientSource === "mcp" ? clientSource : "sdk";
+    }
     let serializedBody: string | undefined;
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";

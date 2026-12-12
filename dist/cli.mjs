@@ -1297,7 +1297,7 @@ async function auditCart(client, rawText, options = {}) {
         ...country !== "ZA" ? { country: country.toLowerCase() } : {},
         ...includeDeliveryFees ? { includeDeliveryFees: true } : {}
       },
-      { signal: options.signal }
+      { signal: options.signal, clientSource: options.clientSource }
     );
     const lines2 = parsed.items.map((item, idx) => {
       const resolved = basket.items[idx];
@@ -1350,7 +1350,8 @@ async function auditCart(client, rawText, options = {}) {
           ...country === "ZA" ? { area } : { country },
           ...needsServerFilter && retailers ? { store: retailers.join(",") } : {},
           limit: 5,
-          signal: options.signal
+          signal: options.signal,
+          clientSource: options.clientSource
         })
       )
     );
@@ -1642,7 +1643,7 @@ var GroceryClient = class {
       postcode: options.postcode,
       store_id: options.storeId
     });
-    return this.request("GET", `/compare${qs}`, void 0, options.signal);
+    return this.request("GET", `/compare${qs}`, void 0, options);
   }
   /**
    * Search products at one retailer or all covered retailers across 22 countries (`GET /search`).
@@ -1664,7 +1665,7 @@ var GroceryClient = class {
       postcode: options.postcode,
       store_id: options.storeId
     });
-    return this.request("GET", `/search${qs}`, void 0, options.signal);
+    return this.request("GET", `/search${qs}`, void 0, options);
   }
   /**
    * Look up a single product by its retailer-specific `productId` (`GET /products`).
@@ -1687,7 +1688,7 @@ var GroceryClient = class {
       id: trimmedId,
       include: options.include
     });
-    return this.request("GET", `/products${qs}`, void 0, options.signal);
+    return this.request("GET", `/products${qs}`, void 0, options);
   }
   /**
    * Look up an EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across retailers (`GET /barcode/{ean}`).
@@ -1704,7 +1705,7 @@ var GroceryClient = class {
       "GET",
       `/barcode/${encodeURIComponent(trimmed)}${qs}`,
       void 0,
-      options.signal
+      options
     );
   }
   /**
@@ -1713,7 +1714,7 @@ var GroceryClient = class {
    */
   async listStores(options = {}) {
     const qs = buildQuery({ country: normalizeCountryParam(options.country) });
-    return this.request("GET", `/stores${qs}`, void 0, options.signal);
+    return this.request("GET", `/stores${qs}`, void 0, options);
   }
   /**
    * Optimize a multi-item grocery basket or recipe across retailers (`POST /optimize-basket`).
@@ -1736,7 +1737,7 @@ var GroceryClient = class {
       "POST",
       "/optimize-basket",
       payload,
-      options.signal
+      options
     );
   }
   /**
@@ -1753,15 +1754,19 @@ var GroceryClient = class {
       "POST",
       "/compare-payload",
       request,
-      options.signal
+      options
     );
   }
-  async request(method, path, body, callerSignal) {
+  async request(method, path, body, { signal: callerSignal, clientSource }) {
     const url = `${this.baseUrl}${path}`;
     const headers = {
       Authorization: `Bearer ${this.apiKey}`,
       Accept: "application/json"
     };
+    const location = globalThis.location;
+    if (!location || new URL(url, location.href).origin === location.origin) {
+      headers["X-AZLabs-Client"] = clientSource === "cli" || clientSource === "mcp" ? clientSource : "sdk";
+    }
     let serializedBody;
     if (body !== void 0) {
       headers["Content-Type"] = "application/json";
@@ -2959,7 +2964,7 @@ async function fetchOpenApi(baseUrl, io) {
   const url = `${baseUrl.replace(/\/+$/, "")}/openapi.json`;
   let res;
   try {
-    res = await fetchFn(url, { headers: { Accept: "application/json" } });
+    res = await fetchFn(url, { headers: { Accept: "application/json", "X-AZLabs-Client": "cli" } });
   } catch (err) {
     throw new AzLabsError(`Could not reach ${url}: ${err instanceof Error ? err.message : String(err)}`, {
       status: 0,
@@ -3081,6 +3086,7 @@ Get a free key at ${DASHBOARD_URL}
     switch (command) {
       case "audit-cart": {
         const res = await auditCart(client, rawCartText, {
+          clientSource: "cli",
           ...area ? { area } : {},
           ...country ? { country } : {},
           ...retailers ? { retailers } : {},
@@ -3092,6 +3098,7 @@ Get a free key at ${DASHBOARD_URL}
       case "compare": {
         const needsServerFilter = Boolean(country) || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
         let res = await client.compare(query, {
+          clientSource: "cli",
           area,
           limit,
           ...country ? { country } : {},
@@ -3104,7 +3111,7 @@ Get a free key at ${DASHBOARD_URL}
       case "search": {
         let res;
         if (retailers && retailers.length > 1) {
-          const parts = await Promise.all(retailers.map((store) => client.search(query, { store, area, limit, ...country ? { country } : {} })));
+          const parts = await Promise.all(retailers.map((store) => client.search(query, { clientSource: "cli", store, area, limit, country })));
           const first = parts[0];
           res = {
             ...first,
@@ -3115,13 +3122,13 @@ Get a free key at ${DASHBOARD_URL}
             rateLimit: parts[parts.length - 1].rateLimit
           };
         } else {
-          res = await client.search(query, { store: retailers?.[0] ?? "all", area, limit, ...country ? { country } : {} });
+          res = await client.search(query, { clientSource: "cli", store: retailers?.[0] ?? "all", area, limit, country });
         }
         emit(res, () => formatSearch(res, currency));
         return 0;
       }
       case "barcode": {
-        const res = await client.lookupBarcode(query, { area });
+        const res = await client.lookupBarcode(query, { clientSource: "cli", area });
         emit(res, () => formatBarcode(res));
         return 0;
       }
@@ -3131,17 +3138,17 @@ Get a free key at ${DASHBOARD_URL}
           ...area ? { area } : {},
           ...country ? { country: country.toLowerCase() } : {},
           ...args.delivery ? { includeDeliveryFees: true } : {}
-        });
+        }, { clientSource: "cli" });
         emit(res, () => formatBasket(res, currency));
         return 0;
       }
       case "product": {
-        const res = await client.getProduct(args.positionals[0], args.positionals.slice(1).join(" "));
+        const res = await client.getProduct(args.positionals[0], args.positionals.slice(1).join(" "), { clientSource: "cli" });
         emit(res, () => formatProduct(res));
         return 0;
       }
       case "stores": {
-        const res = await client.listStores(country ? { country } : {});
+        const res = await client.listStores({ clientSource: "cli", country });
         emit(res, () => formatStores(res));
         return 0;
       }

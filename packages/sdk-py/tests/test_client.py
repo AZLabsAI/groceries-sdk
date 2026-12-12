@@ -54,6 +54,7 @@ def test_sync_all_seven_endpoints_and_rate_limits() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.headers["authorization"] == "Bearer sk-azl-live-py-test"
+        assert request.headers["x-azlabs-client"] == "sdk"
         calls.append((request.method, str(request.url)))
 
         if request.url.path.endswith("/compare"):
@@ -354,6 +355,7 @@ async def test_async_client_retries_and_endpoints() -> None:
 
     async def handler(request: httpx.Request) -> httpx.Response:
         nonlocal attempts
+        assert request.headers["x-azlabs-client"] == "sdk"
         attempts += 1
         if request.url.path.endswith("/compare") and attempts == 1:
             return _json_response({"error": {"code": "upstream", "message": "temp"}}, status_code=502)
