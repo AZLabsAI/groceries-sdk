@@ -17,7 +17,7 @@ async function main(): Promise<void> {
     process.stdout.write(
       [
         `${MCP_SERVER_NAME} v${MCP_SERVER_VERSION}`,
-        "Official MCP server for the AZ Labs Groceries API: live supermarket prices, basket optimization and barcode matching.",
+        "Official MCP server for the AZ Labs Groceries API: supermarket prices, basket optimization and barcode matching.",
         "",
         "Usage:",
         "  azlabs-groceries-mcp                     Start the server over stdio",

@@ -36,6 +36,26 @@ class Notice:
 
 
 @dataclass(frozen=True)
+class StoreSelection:
+    postcode: str | None
+    applied: dict[str, str]
+    defaults_used: dict[str, str]
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> StoreSelection:
+        return cls(
+            postcode=data.get("postcode"),
+            applied=dict(data.get("applied") or {}),
+            defaults_used=dict(data.get("defaultsUsed") or {}),
+        )
+
+
+def _selection(data: Mapping[str, Any]) -> StoreSelection | None:
+    raw = data.get("storeSelection")
+    return StoreSelection.from_dict(raw) if isinstance(raw, Mapping) else None
+
+
+@dataclass(frozen=True)
 class RetailerLocation:
     label: str
     exact: bool | None = None
@@ -89,6 +109,11 @@ class Product:
     barcodes: tuple[str, ...] | None = None
     size: str | None = None
     unit_price: UnitPrice | None = None
+    source_kind: str | None = None
+    observed_at: str | None = None
+    cache_status: str | None = None
+    cache_age_seconds: int | None = None
+    price_location: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Product:
@@ -119,6 +144,11 @@ class Product:
             ),
             size=data.get("size"),
             unit_price=UnitPrice.from_dict(raw_unit) if isinstance(raw_unit, Mapping) else None,
+            source_kind=data.get("sourceKind"),
+            observed_at=data.get("observedAt", data.get("priceObservedAt")),
+            cache_status=data.get("cacheStatus"),
+            cache_age_seconds=data.get("cacheAgeSeconds"),
+            price_location=data.get("priceLocation"),
         )
 
 
@@ -193,10 +223,14 @@ class CompareResponse:
     notices: tuple[Notice, ...] = ()
     mode: str | None = None
     rate_limit: RateLimitInfo = field(default_factory=RateLimitInfo)
+    store_selection: StoreSelection | None = None
+    country: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], rate_limit: RateLimitInfo) -> CompareResponse:
         return cls(
+            store_selection=_selection(data),
+            country=data.get("country"),
             query=str(data.get("query", "")),
             matches=tuple(CompareMatch.from_dict(m) for m in (data.get("matches") or [])),
             unmatched=_parse_unmatched(data.get("unmatched")),
@@ -225,10 +259,14 @@ class SearchResponse:
     locations: dict[str, RetailerLocation] = field(default_factory=dict)
     notices: tuple[Notice, ...] = ()
     rate_limit: RateLimitInfo = field(default_factory=RateLimitInfo)
+    store_selection: StoreSelection | None = None
+    country: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], rate_limit: RateLimitInfo) -> SearchResponse:
         return cls(
+            store_selection=_selection(data),
+            country=data.get("country"),
             query=str(data.get("query", "")),
             stores=tuple(str(s) for s in (data.get("stores") or [])),
             products=tuple(Product.from_dict(p) for p in (data.get("products") or [])),
@@ -402,6 +440,7 @@ class RetailerInfo:
     stores: tuple[RetailerStore, ...]
     features: RetailerFeatures
     included_in_plan: bool | None = None
+    source_kind: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RetailerInfo:
@@ -423,6 +462,7 @@ class RetailerInfo:
             if isinstance(raw_features, Mapping)
             else RetailerFeatures(False, False, False, False, "no"),
             included_in_plan=data.get("includedInPlan"),
+            source_kind=data.get("sourceKind"),
         )
 
 
@@ -472,6 +512,12 @@ class BasketLineOffer:
     url: str | None = None
     retailer_url: str | None = None
     barcodes: tuple[str, ...] | None = None
+    source_kind: str | None = None
+    observed_at: str | None = None
+    fetched_at: str | None = None
+    cache_status: str | None = None
+    cache_age_seconds: int | None = None
+    price_location: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> BasketLineOffer:
@@ -483,6 +529,12 @@ class BasketLineOffer:
             name=str(data.get("name", "")),
             unit_price_zar=float(data.get("unitPriceZar", 0.0)),
             line_total_zar=float(data.get("lineTotalZar", 0.0)),
+            source_kind=data.get("sourceKind"),
+            observed_at=data.get("observedAt"),
+            fetched_at=data.get("fetchedAt"),
+            cache_status=data.get("cacheStatus"),
+            cache_age_seconds=data.get("cacheAgeSeconds"),
+            price_location=data.get("priceLocation"),
             in_stock=bool(data.get("inStock", False)),
             promotions=tuple(str(p) for p in (data.get("promotions") or [])),
             stock_state=data.get("stockState"),
@@ -616,6 +668,8 @@ class OptimizeBasketResponse:
     fetched_at: str | None = None
     notices: tuple[Notice, ...] = ()
     rate_limit: RateLimitInfo = field(default_factory=RateLimitInfo)
+    store_selection: StoreSelection | None = None
+    country: str | None = None
 
     @classmethod
     def from_dict(
@@ -625,6 +679,8 @@ class OptimizeBasketResponse:
     ) -> OptimizeBasketResponse:
         raw_split = data.get("optimalSplitBasket")
         return cls(
+            store_selection=_selection(data),
+            country=data.get("country"),
             mode=str(data.get("mode", "live-compute")),
             items=tuple(
                 BasketItemResolution.from_dict(i)

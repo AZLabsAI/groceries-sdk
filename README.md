@@ -1,6 +1,6 @@
 # AZ Labs Groceries API: CLI, Agent Skill, TypeScript & Python SDKs, and optional MCP Server
 
-Live supermarket price data, basket optimization and barcode matching across **251 stores in 22 countries**: `ZA` (9, incl. SPAR SA), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), and `IL` (8), across **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`). Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.
+Catalogue prices, advertised promotions and historical observations, basket optimization and barcode matching across **251 stores in 22 countries**: `ZA` (9, incl. SPAR SA), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), and `IL` (8), across **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`). Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.
 
 [![OpenAPI 3.1.0](https://img.shields.io/badge/OpenAPI-3.1.0-6BA539?logo=openapiinitiative&logoColor=white)](./openapi/grocery-api-v1.openapi.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -27,7 +27,15 @@ Live supermarket price data, basket optimization and barcode matching across **2
 
 The CLI, SDKs and MCP server identify their requests with the `X-AZLabs-Client` header. Its only values are `cli`, `sdk` and `mcp`. It contains no user or device identifier. The TypeScript SDK omits it on cross-origin browser requests to preserve existing CORS settings.
 
-## Current Live Coverage
+## Reading a price
+
+Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
+
+A retailer with `sourceKind: mixed` can return offers from different feeds. A `catalogue` offer may include a discount. Treat `sample` as an example and `unknown` as unverified, including caller-supplied prices. A cache miss gives no guarantee about the age of the original price. Basket totals can combine sources and dates.
+
+For example, run `azlabs-groceries compare "Milk 2L" --postcode 7806 --store-id WC21`. The TypeScript SDK and MCP tools use `postcode` and `storeId`. Python and the HTTP API use `postcode` and `store_id`. Supported calls are search, compare, South African product lookup and basket optimization, plus CLI and MCP cart audits. A branch can supply a reference price even when it cannot deliver to the requested postcode.
+
+## Retailer coverage
 
 **251 stores across 22 countries** (pass `--country <code>`, default `ZA`; `UK` accepted as alias for `GB`): `ZA` (9 stores incl. **SPAR SA** `za_spar`), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8).
 
@@ -40,8 +48,8 @@ Maintainers can regenerate the SDK snapshots from the adjacent website checkout 
 **Plans:** South Africa Free 3 stores (`pnp`, `checkers`, `woolworths`), Starter 6 (adds `shoprite`, `makro`, `za_spar`), Pro all 9 (adds `za_takealot`, `za_dischem`, `za_clicks`) plus all 22 countries. International: Free 3 flagship stores, Starter up to 8, Pro all stores.
 
 **South African core retailers (5):**
-- **Pick n Pay** (`pnp`): live shelf price, promotions, live stock, EAN barcodes
-- **Checkers** (`checkers`): live shelf and Xtra Savings prices, live stock, EAN barcodes
+- **Pick n Pay** (`pnp`): catalogue price, promotions, stock, EAN barcodes
+- **Checkers** (`checkers`): catalogue and Xtra Savings prices, stock, EAN barcodes
 - **Shoprite** (`shoprite`): browse-store prices, promotions, EAN barcodes (no stock published)
 - **Woolworths** (`woolworths`): regional pricing zones, branded EAN barcodes (no stock published)
 - **Makro** (`makro`): delivery-postcode pricing and availability across all 9 areas (no barcodes published)

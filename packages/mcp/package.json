@@ -2,7 +2,7 @@
   "name": "@azlabsai/groceries-mcp",
   "mcpName": "io.github.AZLabsAI/groceries",
   "version": "1.0.0",
-  "description": "Official Model Context Protocol (MCP) server for live grocery prices across 251 stores in 22 countries (ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL).",
+  "description": "Official Model Context Protocol (MCP) server for grocery price comparisons across 251 stores in 22 countries (ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL).",
   "keywords": [
     "mcp",
     "mcp-server",

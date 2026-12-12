@@ -3,8 +3,8 @@
   "info": {
     "title": "AZ Labs Grocery Data API",
     "version": "1.0.0",
-    "summary": "Live grocery prices from 251 stores across 22 countries (South Africa incl. SPAR SA, US, Canada, France, UK, Australia, Germany, Netherlands, Spain, Ireland, New Zealand, Switzerland, Singapore, Sweden, Italy, UAE, Belgium, Austria, Norway, Denmark, Finland, Israel), for price comparison, shopping agents, meal planners and other apps.",
-    "description": "Compare current catalogue prices across 251 stores in 22 countries in one call: 36 US, 33 Canada, 12 Norway, 12 Finland, 11 France, 10 UK, 10 Italy, 10 Denmark, 9 Australia, 9 South Africa (Pick n Pay, Checkers, Shoprite, Woolworths, Makro, SPAR and more), 9 Spain, 9 Ireland, 9 Singapore, 9 Sweden, 9 Belgium, 8 Germany, 8 Netherlands, 8 Switzerland, 8 UAE, 8 Israel, 7 New Zealand and 7 Austria. Pass `country` (ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL; default ZA).\nMarket and retailer access depends on the deployment's availability settings and the account. Non-ZA markets and additional ZA retailers may be restricted to preview accounts.\nUse it when a shopper asks where something is cheapest, what is on promotion, or what a basket costs at each store.\nMarket-specific example queries:\nZA (ZAR): Koo Baked Beans in Tomato Sauce 400g; Albany Everyday White Bread 700g; Tastic Long Grain Parboiled Rice 2kg\nUS (USD): General Mills Cheerios 8.9 oz; Kerrygold Salted Irish Butter 8 oz; King Arthur Unbleached All-Purpose Flour 5 lb\nCA (CAD): Kraft Smooth Peanut Butter 1 kg; 100% Whole Wheat Bread 675 g; Salted Butter 454 g\nFR (EUR): Président Beurre doux gastronomique 125 g; Bonne Maman Confiture de fraise Intense 335 g; Panzani Nouilles fines 500 g\nGB (GBP): Whole Milk 2 litre; Free Range Eggs 12; Chopped Tomatoes 400g\nAU (AUD): Full Cream Milk 2L; Full Cream Milk 1L\nDE (EUR): Vollmilch 3,5 % 1 l; Butter 250 g; Barilla Spaghetti Nr. 5 500 g\nNL (EUR): Calvé Pindakaas 350 g; Halfvolle melk 1 l; Roomboter ongezouten 250 g\nES (EUR): Aceite de oliva virgen extra 1 l; Arroz largo 1 kg; Café molido natural 500 g\nIE (EUR): Irish Creamery Butter 227g; Free Range Eggs 12; Porridge Oats 1kg\nNZ (NZD): Oat Milk 1 L; Chickpeas 400 g; Coconut Milk 400 ml\nCH (CHF): Die Butter 250 g; Vollmilch 1 l; Kaffee 500 g\nSG (SGD): Supreme Gold Basmati Rice 5 kg; Ayam Brand Coconut Milk 200 ml; Full Cream UHT Milk 1 L\nSE (SEK): Arla Ko Mellanmjölk 1 l; Smör Normalsaltat 500 g; Strösocker 2 kg\nIT (EUR): Passata di pomodoro 700 g; Spaghetti 500 g; Olio extra vergine di oliva 1 l\nAE (AED): Tilda Pure Basmati Rice 1 kg; Al Jazira Organic Eggs 10; Lurpak Spreadable Butter 250 g\nBE (EUR): Volle melk 1 l; Bio-eieren 6 stuks; Nutella Hazelnootpasta 200 g\nAT (EUR): Wiener Zucker Feinkristallzucker 1 kg; Vollmilch 3,5 % 1 l; Butter 250 g\nNO (NOK): Tine Helmelk 1 l; Egg 10 stk; Tine Smør Setertype 500 g\nDK (DKK): Arla Minimælk 0,4 % 1 l; Lurpak Saltet Smørbar 200 g; Skrabeæg 15 stk\nFI (EUR): Paulig Juhla Mokka kahvi 500 g; Rasvaton maito 1 l; Valio Luomu voi 200 g\nIL (ILS): קוטג׳ 5% 250 גרם; חלב 1% 1 ליטר; ביצים 12 יחידות\n\nGuidance for agents:\n- Prefer /compare for \"where is X cheapest\" questions: it pairs identical products across retailers and names the cheapest store.\n- Prefer POST /optimize-basket for multi-item shopping lists or recipes: it ranks single-store totals and computes the optimal split basket.\n- GET /barcode/{ean} searches South African retailers only. Read `lookup.retailers` before saying a retailer does not stock it: a retailer can be `not_searched` or `unverifiable` rather than out of range.\n- Use POST /compare-payload when your app or device already fetched store product payloads and needs SKU normalization and GS1 barcode matching.\n- Quote prices in the country's own currency (rand for ZA, USD, CAD, EUR, GBP, AUD, NZD, CHF, SGD, SEK, AED, NOK, DKK, ILS) and say which store or zone they are for (`pricedAt`).\n- `cheapestStores` only counts offers with confirmed stock; `lowestPriceStores` also counts offers whose stock is unknown. Say so when they differ.\n- Products have a `url` that opens the retailer's own product page. Send the shopper there to buy; this API never takes orders. Some retailers publish no product links, so `url` can be null.\n- Prices are fetched live (`fetchedAt`) and can differ from a branch's shelf.\n- A request that no retailer answered, or that your plan does not cover, is not charged: look for the `X-AZL-Credits-Refunded: 1` header. A live basket costs one request per item.\n\nPublic retail prices are passed through at R0.00. Create a free API key at https://azlabs.ai/account. Compute tiers (https://azlabs.ai/products/grocery-api#pricing): Free: 50 a day, 250 a month; Starter: 1,000 a day, 25,000 a month; Pro: 6,000 a day, 150,000 a month; Enterprise: 50,000 a day, 1,000,000 a month.\nThe South African Free tier covers pnp, checkers, woolworths (3 stores). Starter (R399/mo), Pro (R1,499/mo), and Enterprise offer additional coverage where available. Use /stores to inspect your account's retailer access. Barcode fields require Pro or Enterprise.",
+    "summary": "Grocery prices from 251 stores across 22 countries (South Africa incl. SPAR SA, US, Canada, France, UK, Australia, Germany, Netherlands, Spain, Ireland, New Zealand, Switzerland, Singapore, Sweden, Italy, UAE, Belgium, Austria, Norway, Denmark, Finland, Israel), for price comparison, shopping agents, meal planners and other apps.",
+    "description": "Compare catalogue prices, advertised promotions and historical observations across 251 stores in 22 countries in one call: 36 US, 33 Canada, 12 Norway, 12 Finland, 11 France, 10 UK, 10 Italy, 10 Denmark, 9 Australia, 9 South Africa (Pick n Pay, Checkers, Shoprite, Woolworths, Makro, SPAR and more), 9 Spain, 9 Ireland, 9 Singapore, 9 Sweden, 9 Belgium, 8 Germany, 8 Netherlands, 8 Switzerland, 8 UAE, 8 Israel, 7 New Zealand and 7 Austria. Pass `country` (ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL; default ZA).\nMarket and retailer access depends on the deployment's availability settings and the account. Non-ZA markets and additional ZA retailers may be restricted to preview accounts.\nUse it when a shopper asks where something is cheapest, what is on promotion, or what a basket costs at each store.\nMarket-specific example queries:\nZA (ZAR): Koo Baked Beans in Tomato Sauce 400g; Albany Everyday White Bread 700g; Tastic Long Grain Parboiled Rice 2kg\nUS (USD): General Mills Cheerios 8.9 oz; Kerrygold Salted Irish Butter 8 oz; King Arthur Unbleached All-Purpose Flour 5 lb\nCA (CAD): Kraft Smooth Peanut Butter 1 kg; 100% Whole Wheat Bread 675 g; Salted Butter 454 g\nFR (EUR): Président Beurre doux gastronomique 125 g; Bonne Maman Confiture de fraise Intense 335 g; Panzani Nouilles fines 500 g\nGB (GBP): Whole Milk 2 litre; Free Range Eggs 12; Chopped Tomatoes 400g\nAU (AUD): Full Cream Milk 2L; Full Cream Milk 1L\nDE (EUR): Vollmilch 3,5 % 1 l; Butter 250 g; Barilla Spaghetti Nr. 5 500 g\nNL (EUR): Calvé Pindakaas 350 g; Halfvolle melk 1 l; Roomboter ongezouten 250 g\nES (EUR): Aceite de oliva virgen extra 1 l; Arroz largo 1 kg; Café molido natural 500 g\nIE (EUR): Irish Creamery Butter 227g; Free Range Eggs 12; Porridge Oats 1kg\nNZ (NZD): Oat Milk 1 L; Chickpeas 400 g; Coconut Milk 400 ml\nCH (CHF): Die Butter 250 g; Vollmilch 1 l; Kaffee 500 g\nSG (SGD): Supreme Gold Basmati Rice 5 kg; Ayam Brand Coconut Milk 200 ml; Full Cream UHT Milk 1 L\nSE (SEK): Arla Ko Mellanmjölk 1 l; Smör Normalsaltat 500 g; Strösocker 2 kg\nIT (EUR): Passata di pomodoro 700 g; Spaghetti 500 g; Olio extra vergine di oliva 1 l\nAE (AED): Tilda Pure Basmati Rice 1 kg; Al Jazira Organic Eggs 10; Lurpak Spreadable Butter 250 g\nBE (EUR): Volle melk 1 l; Bio-eieren 6 stuks; Nutella Hazelnootpasta 200 g\nAT (EUR): Wiener Zucker Feinkristallzucker 1 kg; Vollmilch 3,5 % 1 l; Butter 250 g\nNO (NOK): Tine Helmelk 1 l; Egg 10 stk; Tine Smør Setertype 500 g\nDK (DKK): Arla Minimælk 0,4 % 1 l; Lurpak Saltet Smørbar 200 g; Skrabeæg 15 stk\nFI (EUR): Paulig Juhla Mokka kahvi 500 g; Rasvaton maito 1 l; Valio Luomu voi 200 g\nIL (ILS): קוטג׳ 5% 250 גרם; חלב 1% 1 ליטר; ביצים 12 יחידות\n\nGuidance for agents:\n- Prefer /compare for \"where is X cheapest\" questions: it pairs identical products across retailers and names the cheapest store.\n- Prefer POST /optimize-basket for multi-item shopping lists or recipes: it ranks single-store totals and computes the optimal split basket.\n- GET /barcode/{ean} searches South African retailers only. Read `lookup.retailers` before saying a retailer does not stock it: a retailer can be `not_searched` or `unverifiable` rather than out of range.\n- Use POST /compare-payload when your app or device already fetched store product payloads and needs SKU normalization and GS1 barcode matching.\n- Quote prices in the country's own currency (rand for ZA, USD, CAD, EUR, GBP, AUD, NZD, CHF, SGD, SEK, AED, NOK, DKK, ILS) and say which store or zone they are for (`pricedAt`).\n- `cheapestStores` only counts offers with confirmed stock; `lowestPriceStores` also counts offers whose stock is unknown. Say so when they differ.\n- Products have a `url` that opens the retailer's own product page. Send the shopper there to buy; this API never takes orders. Some retailers publish no product links, so `url` can be null.\n- Read `sourceKind` for every offer. `observedAt` is the day a price was recorded, `fetchedAt` is retrieval time. A new search can return old observations. Check `cacheStatus`, `cacheAgeSeconds` and `priceLocation` before quoting prices.\n- A request that no retailer answered, or that your plan does not cover, is not charged: look for the `X-AZL-Credits-Refunded: 1` header. A live basket costs one request per item.\n\nPublic retail prices are passed through at R0.00. Create a free API key at https://azlabs.ai/account. Compute tiers (https://azlabs.ai/products/grocery-api#pricing): Free: 50 a day, 250 a month; Starter: 1,000 a day, 25,000 a month; Pro: 6,000 a day, 150,000 a month; Enterprise: 50,000 a day, 1,000,000 a month.\nThe South African Free tier covers pnp, checkers, woolworths (3 stores). Starter (R399/mo), Pro (R1,499/mo), and Enterprise offer additional coverage where available. Use /stores to inspect your account's retailer access. Barcode fields require Pro or Enterprise.",
     "contact": {
       "name": "AZ Labs",
       "url": "https://azlabs.ai/contact"
@@ -136,7 +136,16 @@
             "name": "postcode",
             "in": "query",
             "required": false,
-            "description": "Optional postcode for local pricing where supported. South African postcodes have four digits; international requests also accept zip.",
+            "description": "South African postcodes have four digits. Starter and higher use Makro delivery postcodes, estimated Woolworths zones and verified Pick n Pay branches (7708 Claremont, 7800 or 7806 Constantia). International requests also accept zip. Check pricedAt and priceLocation for reference prices and unsupported locations.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "description": "Starter and higher. Select a Pick n Pay branch in ZA (WC18 or WC21) or a numeric BilkaToGo branch ID in DK (dk_bilkatogo). Check priceLocation on returned offers.",
             "schema": {
               "type": "string"
             }
@@ -365,7 +374,16 @@
             "name": "postcode",
             "in": "query",
             "required": false,
-            "description": "Optional postcode for local pricing where supported. South African postcodes have four digits; international requests also accept zip.",
+            "description": "South African postcodes have four digits. Starter and higher use Makro delivery postcodes, estimated Woolworths zones and verified Pick n Pay branches (7708 Claremont, 7800 or 7806 Constantia). International requests also accept zip. Check pricedAt and priceLocation for reference prices and unsupported locations.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "description": "Starter and higher. Select a Pick n Pay branch in ZA (WC18 or WC21) or a numeric BilkaToGo branch ID in DK (dk_bilkatogo). Check priceLocation on returned offers.",
             "schema": {
               "type": "string"
             }
@@ -512,6 +530,45 @@
             "in": "query",
             "required": true,
             "description": "The `productId` from a search or compare result.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "description": "Province the shopper is in. Each retailer prices for the nearest place it supports and says so in `locations`. Defaults to western-cape.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "western-cape",
+                "gauteng",
+                "kwazulu-natal",
+                "eastern-cape",
+                "free-state",
+                "limpopo",
+                "mpumalanga",
+                "north-west",
+                "northern-cape"
+              ],
+              "default": "western-cape"
+            }
+          },
+          {
+            "name": "postcode",
+            "in": "query",
+            "required": false,
+            "description": "South African postcodes have four digits. Starter and higher use Makro delivery postcodes, estimated Woolworths zones and verified Pick n Pay branches (7708 Claremont, 7800 or 7806 Constantia). International requests also accept zip. Check pricedAt and priceLocation for reference prices and unsupported locations.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "description": "Starter and higher. Select a Pick n Pay branch in ZA (WC18 or WC21) or a numeric BilkaToGo branch ID in DK (dk_bilkatogo). Check priceLocation on returned offers.",
             "schema": {
               "type": "string"
             }
@@ -854,7 +911,21 @@
                     "retailers": {
                       "type": "array",
                       "items": {
-                        "type": "object"
+                        "type": "object",
+                        "properties": {
+                          "sourceKind": {
+                            "type": "string",
+                            "enum": [
+                              "catalogue",
+                              "promotion",
+                              "observation",
+                              "sample",
+                              "unknown",
+                              "mixed"
+                            ],
+                            "description": "For mixed retailers, read the source on each price."
+                          }
+                        }
                       }
                     }
                   }
@@ -879,7 +950,7 @@
       "post": {
         "operationId": "optimizeGroceryBasket",
         "summary": "Optimize a multi-item grocery basket or recipe across retailers",
-        "description": "Resolves up to 15 items, normalizes pack sizes and loyalty prices, ranks single-store totals, and computes a split basket. A live basket costs one request per item. South African caller-supplied byStoreByItem payloads cost one request; international requests use live catalogues. Delivery estimates are available for South Africa only; international totals exclude delivery. A request that no retailer answered is refunded. Basket amount fields retain the historical Zar suffix even for other currencies; values use the selected country's currency.",
+        "description": "Resolves up to 15 items, normalizes pack sizes and loyalty prices, ranks single-store totals, and computes a split basket. A live basket costs one request per item. South African caller-supplied byStoreByItem payloads cost one request; international requests may combine catalogues, promotions and historical observations. Delivery estimates are available for South Africa only; international totals exclude delivery. A request that no retailer answered is refunded. Basket amount fields retain the historical Zar suffix even for other currencies; values use the selected country's currency.",
         "requestBody": {
           "required": true,
           "content": {
@@ -1239,9 +1310,51 @@
             "type": "string",
             "description": "The same retailer page as a direct link, tagged utm_source=azlabs."
           },
+          "sourceKind": {
+            "type": "string",
+            "enum": [
+              "catalogue",
+              "promotion",
+              "observation",
+              "sample",
+              "unknown"
+            ],
+            "description": "A catalogue can include discounts. A promotion comes from an advert or specials feed. An observation is historical. Saved examples are marked sample. Unknown includes unverified caller payloads."
+          },
+          "observedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Original observation day when provided by the source. Null if unknown or inapplicable."
+          },
           "fetchedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "description": "Time AZ Labs retrieved this result from its adapter. This does not establish the age of the underlying price."
+          },
+          "cacheStatus": {
+            "type": "string",
+            "enum": [
+              "miss",
+              "cached",
+              "stale",
+              "unknown"
+            ],
+            "description": "Search cache status. Stale indicates fallback outside the normal cache lifetime. Miss means the search cache did not supply this result. Adapters may have their own caches."
+          },
+          "cacheAgeSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Seconds since retrieval for a cached search result at response time. Null on a miss or when unavailable."
+          },
+          "priceLocation": {
+            "type": "string",
+            "description": "Actual branch or feed coverage when resolved for this offer. Takes precedence over retailer-level pricedAt."
           },
           "barcodes": {
             "type": "array",
@@ -1353,6 +1466,38 @@
           }
         }
       },
+      "StoreSelection": {
+        "type": "object",
+        "required": [
+          "postcode",
+          "applied",
+          "defaultsUsed"
+        ],
+        "description": "South African retailer contexts selected by postcode or store_id. A branch or pricing zone does not guarantee delivery.",
+        "properties": {
+          "postcode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "examples": [
+              "7806"
+            ]
+          },
+          "applied": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "defaultsUsed": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "CompareResponse": {
         "type": "object",
         "required": [
@@ -1443,6 +1588,9 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/Location"
             }
+          },
+          "storeSelection": {
+            "$ref": "#/components/schemas/StoreSelection"
           },
           "notices": {
             "type": "array",
@@ -1699,6 +1847,9 @@
               "$ref": "#/components/schemas/Location"
             }
           },
+          "storeSelection": {
+            "$ref": "#/components/schemas/StoreSelection"
+          },
           "notices": {
             "type": "array",
             "items": {
@@ -1795,7 +1946,11 @@
           },
           "postcode": {
             "type": "string",
-            "description": "Optional international postcode; zip is also accepted."
+            "description": "South African postcodes have four digits. Starter and higher use Makro delivery postcodes, estimated Woolworths zones and verified Pick n Pay branches (7708 Claremont, 7800 or 7806 Constantia). International requests also accept zip. Check pricedAt and priceLocation for reference prices and unsupported locations."
+          },
+          "store_id": {
+            "type": "string",
+            "description": "Starter and higher. Select a Pick n Pay branch in ZA (WC18 or WC21) or a numeric BilkaToGo branch ID in DK (dk_bilkatogo). Check priceLocation on returned offers."
           },
           "area": {
             "type": "string",
@@ -1837,6 +1992,72 @@
           }
         }
       },
+      "BasketLineOffer": {
+        "type": "object",
+        "properties": {
+          "store": {
+            "type": "string"
+          },
+          "productId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unitPriceZar": {
+            "type": "number"
+          },
+          "lineTotalZar": {
+            "type": "number"
+          },
+          "sourceKind": {
+            "type": "string",
+            "enum": [
+              "catalogue",
+              "promotion",
+              "observation",
+              "sample",
+              "unknown"
+            ],
+            "description": "A catalogue can include discounts. A promotion comes from an advert or specials feed. An observation is historical. Saved examples are marked sample. Unknown includes unverified caller payloads."
+          },
+          "observedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "Original observation day when provided by the source. Null if unknown or inapplicable."
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Time AZ Labs retrieved this result from its adapter. This does not establish the age of the underlying price."
+          },
+          "cacheStatus": {
+            "type": "string",
+            "enum": [
+              "miss",
+              "cached",
+              "stale",
+              "unknown"
+            ],
+            "description": "Search cache status. Stale indicates fallback outside the normal cache lifetime. Miss means the search cache did not supply this result. Adapters may have their own caches."
+          },
+          "cacheAgeSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "Seconds since retrieval for a cached search result at response time. Null on a miss or when unavailable."
+          },
+          "priceLocation": {
+            "type": "string",
+            "description": "Actual branch or feed coverage when resolved for this offer. Takes precedence over retailer-level pricedAt."
+          }
+        }
+      },
       "OptimizeBasketResponse": {
         "type": "object",
         "required": [
@@ -1857,7 +2078,25 @@
           "items": {
             "type": "array",
             "items": {
-              "type": "object"
+              "type": "object",
+              "properties": {
+                "bestOffer": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/BasketLineOffer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "offersByStore": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/BasketLineOffer"
+                  }
+                }
+              }
             }
           },
           "singleStoreOptions": {
@@ -1921,6 +2160,9 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/Location"
             }
+          },
+          "storeSelection": {
+            "$ref": "#/components/schemas/StoreSelection"
           },
           "errors": {
             "type": "object",

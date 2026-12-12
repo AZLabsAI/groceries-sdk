@@ -13,6 +13,7 @@ import { auditCart } from "./cartAudit";
 import { parseCartText } from "./cartParser";
 import { createGroceryClient } from "./client";
 import { getMarketStarters } from "./starters";
+import { formatPriceEvidence, formatPriceLocations, priceSourceLabel } from "./priceEvidence";
 import {
   ALL_STORES,
   AREA_SLUGS,
@@ -42,6 +43,7 @@ import type {
   ProductResponse,
   RateLimitInfo,
   SearchResponse,
+  StoreSelection,
   StoresResponse,
 } from "./index";
 
@@ -76,6 +78,8 @@ export interface ParsedArgs {
   command: string | null;
   positionals: string[];
   area?: string;
+  postcode?: string;
+  storeId?: string;
   country?: string;
   retailers?: string;
   limit?: string;
@@ -97,9 +101,11 @@ export class UsageError extends Error {
 
 const VALUE_FLAGS: Record<
   string,
-  "area" | "country" | "retailers" | "limit" | "file" | "apiKey" | "baseUrl"
+  "area" | "postcode" | "storeId" | "country" | "retailers" | "limit" | "file" | "apiKey" | "baseUrl"
 > = {
   "--area": "area",
+  "--postcode": "postcode",
+  "--store-id": "storeId",
   "--country": "country",
   "--retailers": "retailers",
   "--limit": "limit",
@@ -181,7 +187,7 @@ export function parseArgs(argv: readonly string[]): ParsedArgs {
 
 export function helpText(): string {
   return `${CLI_NAME} ${CLI_VERSION}
-AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRIES.join(", ")}; UK alias accepted for GB).
+AZ Labs Groceries CLI: supermarket prices, basket optimization and barcode matching across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRIES.join(", ")}; UK alias accepted for GB).
 
 Usage:
   ${CLI_NAME} <command> [arguments] [options]
@@ -193,7 +199,7 @@ Commands:
   barcode <ean>                    Look up an EAN-8, UPC-A, EAN-13 or GTIN-14 barcode
   basket <item1> [item2 ...]       Optimize a basket (max ${MAX_BASKET_ITEMS} items, "2x Milk 2L" sets quantity)
   parse-cart [--file <path>]       Parse pasted supermarket cart text from --file or stdin (no API key needed)
-  audit-cart [--file <path>]       Parse pasted cart text and compare all items against live store prices
+  audit-cart [--file <path>]       Parse pasted cart text and compare all items against available offers
   product <retailer> <id>          Fetch one product by its retailer product id
   stores                           List retailers and plan coverage (no quota cost)
   openapi                          Show the live OpenAPI 3.1 spec summary (no API key needed)
@@ -203,6 +209,8 @@ Options:
                                    ${COUNTRIES.join(", ")}
   --area <slug>                    South Africa only. Province (default: western-cape). One of:
                                    ${AREA_SLUGS.join(", ")}
+  --postcode <code>                Pricing postcode where supported (four digits in ZA)
+  --store-id <id>                  Pick n Pay branch in ZA or BilkaToGo branch in DK
   --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
                                    (compare, search, audit-cart)
   --limit <n>                      Max results per retailer (compare, search)
@@ -215,7 +223,8 @@ Options:
   -v, --version                    Show version
 
 Notes:
-  --area is accepted by "product" and "stores" for consistency but the API does not use it there.
+  Location flags apply to compare, search, basket, audit-cart and ZA product lookup.
+  Check each price's source, date and location. A cached price or historical observation may be out of date.
   "search" with several --retailers makes one request per retailer.
 
 Examples:
@@ -320,6 +329,7 @@ function productLine(p: Product, indent = "  ", currency = "ZAR"): string {
   if (typeof p.memberPrice === "number") bits.push(`member ${fmtMoney(p.memberPrice, currency)}`);
   if (p.unitPrice?.label) bits.push(p.unitPrice.label);
   if (p.promotions?.length) bits.push(`promo: ${p.promotions.join("; ")}`);
+  bits.push(formatPriceEvidence(p));
   return bits.join("  ");
 }
 
@@ -336,6 +346,8 @@ function rateLimitLine(rl: RateLimitInfo | undefined): string | null {
 
 function footer(res: {
   area?: string;
+  pricedAt?: Record<string, string>;
+  storeSelection?: StoreSelection;
   errors?: Record<string, string>;
   notices?: Array<{ code: string; message: string }>;
   rateLimit?: RateLimitInfo;
@@ -351,6 +363,8 @@ function footer(res: {
     for (const n of res.notices) lines.push(`  ${n.code}: ${n.message}`);
   }
   const quota = rateLimitLine(res.rateLimit);
+  const locations = formatPriceLocations(res.pricedAt, res.storeSelection);
+  if (locations.length) lines.push("", "Retailer pricing locations:", ...locations.map((line) => `  ${line}`));
   if ((includeArea && res.area) || quota) lines.push("");
   if (includeArea && res.area) lines.push(`Area: ${res.area}`);
   if (quota) lines.push(quota);
@@ -413,7 +427,7 @@ export function formatBarcode(res: BarcodeResponse & { rateLimit?: RateLimitInfo
 }
 
 function basketOfferLine(o: BasketLineOffer, currency: string): string {
-  return `${pad(o.storeName || o.store, 12)} ${pad(fmtMoney(o.lineTotalZar, currency), 9)} (${fmtMoney(o.unitPriceZar, currency)} each)  ${o.name}`;
+  return `${pad(o.storeName || o.store, 12)} ${pad(fmtMoney(o.lineTotalZar, currency), 9)} (${fmtMoney(o.unitPriceZar, currency)} each)  ${o.name}  ${formatPriceEvidence(o)}`;
 }
 
 export function formatBasket(res: OptimizeBasketResponse & { rateLimit?: RateLimitInfo }, currency = "ZAR"): string {
@@ -452,6 +466,7 @@ export function formatProduct(res: ProductResponse & { rateLimit?: RateLimitInfo
     `  Product id: ${p.productId}`,
     `  Price:     ${p.priceFormatted ?? fmtMoney(p.price, currency)}${typeof p.memberPrice === "number" ? ` (member ${fmtMoney(p.memberPrice, currency)})` : ""}`,
     `  Stock:     ${stockLabel(p)}`,
+    `  Source:    ${formatPriceEvidence(p)}`,
   ];
   if (p.size) lines.push(`  Size:      ${p.size}`);
   if (p.unitPrice?.label) lines.push(`  Unit price: ${p.unitPrice.label}`);
@@ -468,6 +483,7 @@ export function formatStores(res: StoresResponse & { rateLimit?: RateLimitInfo }
   for (const r of res.retailers) {
     const f = r.features;
     const flags = [
+      priceSourceLabel(r.sourceKind),
       f.liveStock ? "live stock" : "no stock data",
       f.promotions ? "promos" : null,
       `barcodes: ${f.barcodes}`,
@@ -568,7 +584,7 @@ export function formatCartAudit(audit: CartAuditResult): string {
     const qtyTag = `${line.qty}x${line.qtyInferred ? "*" : ""}`;
     const pastedStr = line.pastedLineTotal !== null ? fmtMoney(line.pastedLineTotal, cur) : "n/a";
     if (!line.bestOffer) {
-      lines.push(`  ${pad(qtyTag, 4)} ${line.rawName}  [pasted: ${pastedStr}] -> no live match`);
+      lines.push(`  ${pad(qtyTag, 4)} ${line.rawName}  [pasted: ${pastedStr}] -> no match`);
       continue;
     }
     const delta = line.potentialSavingVsPasted;
@@ -576,7 +592,7 @@ export function formatCartAudit(audit: CartAuditResult): string {
       delta === null ? "" : delta > 0 ? `  (save ${fmtMoney(delta, cur)})` : delta < 0 ? `  (+${fmtMoney(Math.abs(delta), cur)})` : "  (same)";
     lines.push(
       `  ${pad(qtyTag, 4)} ${pad(line.rawName.slice(0, 38), 39)} pasted ${pad(pastedStr, 8)} -> ` +
-        `${pad(line.bestOffer.storeName || line.bestOffer.store, 12)} ${fmtMoney(line.bestOffer.lineTotalZar, cur)}${deltaStr}`,
+        `${pad(line.bestOffer.storeName || line.bestOffer.store, 12)} ${fmtMoney(line.bestOffer.lineTotalZar, cur)}${deltaStr}  ${formatPriceEvidence(line.bestOffer)}`,
     );
   }
 
@@ -600,7 +616,7 @@ export function formatCartAudit(audit: CartAuditResult): string {
     `Optimal split: ${fmtMoney(split.totalZar, cur)} across ${split.storesUsed.join(", ") || "no stores"} (${split.itemsFound}/${split.itemsRequested} items, ${splitLabel})`,
   );
 
-  lines.push(...footer({ area: audit.area, errors: audit.errors, notices: audit.notices, rateLimit: audit.rateLimit }));
+  lines.push(...footer(audit, audit.country === "ZA"));
   return `${lines.join("\n")}\n`;
 }
 
@@ -803,6 +819,10 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
   try {
     const baseUrl = (args.baseUrl ?? io.env.GROCERY_API_BASE_URL ?? DEFAULT_BASE_URL).trim();
     const area = parseArea(args.area);
+    const location = { postcode: args.postcode, storeId: args.storeId };
+    if ((args.postcode || args.storeId) && !["compare", "search", "product", "basket", "audit-cart"].includes(command)) {
+      throw new UsageError("--postcode and --store-id apply to compare, search, product, basket and audit-cart.");
+    }
     const country = parseCountry(args.country);
     const currency = COUNTRY_CURRENCIES[country ?? "ZA"];
     const emit = (value: unknown, formatted: () => string) => io.stdout(args.json ? json(value) : formatted());
@@ -874,6 +894,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
       case "audit-cart": {
         const res = await auditCart(client, rawCartText, {
           clientSource: "cli",
+          ...location,
           ...(area ? { area } : {}),
           ...(country ? { country } : {}),
           ...(retailers ? { retailers } : {}),
@@ -886,6 +907,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
         const needsServerFilter = Boolean(country) || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
         let res = await client.compare(query, {
           clientSource: "cli",
+          ...location,
           area,
           limit,
           ...(country ? { country } : {}),
@@ -898,18 +920,21 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
       case "search": {
         let res: SearchResponse & { rateLimit: RateLimitInfo };
         if (retailers && retailers.length > 1) {
-          const parts = await Promise.all(retailers.map((store) => client.search(query, { clientSource: "cli", store, area, limit, country })));
+          const parts = await Promise.all(retailers.map((store) => client.search(query, { clientSource: "cli", store, area, limit, country, ...location })));
           const first = parts[0] as (typeof parts)[number];
           res = {
             ...first,
             stores: parts.flatMap((p) => p.stores),
             products: parts.flatMap((p) => p.products),
+            pricedAt: Object.assign({}, ...parts.map((p) => p.pricedAt)),
+            locations: Object.assign({}, ...parts.map((p) => p.locations)),
+            storeSelection: parts.find((p) => p.storeSelection)?.storeSelection,
             errors: Object.assign({}, ...parts.map((p) => p.errors)),
             notices: parts.flatMap((p) => p.notices ?? []),
             rateLimit: (parts[parts.length - 1] as (typeof parts)[number]).rateLimit,
           };
         } else {
-          res = await client.search(query, { clientSource: "cli", store: retailers?.[0] ?? "all", area, limit, country });
+          res = await client.search(query, { clientSource: "cli", store: retailers?.[0] ?? "all", area, limit, country, ...location });
         }
         emit(res, () => formatSearch(res, currency));
         return 0;
@@ -922,6 +947,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
       case "basket": {
         const res = await client.optimizeBasket({
           items: args.positionals.map(parseBasketItem),
+          ...location,
           ...(area ? { area } : {}),
           ...(country ? { country: country.toLowerCase() } : {}),
           ...(args.delivery ? { includeDeliveryFees: true } : {}),
@@ -930,7 +956,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
         return 0;
       }
       case "product": {
-        const res = await client.getProduct(args.positionals[0] as string, args.positionals.slice(1).join(" "), { clientSource: "cli" });
+        const res = await client.getProduct(args.positionals[0] as string, args.positionals.slice(1).join(" "), { clientSource: "cli", area, ...location });
         emit(res, () => formatProduct(res));
         return 0;
       }

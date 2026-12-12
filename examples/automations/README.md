@@ -33,7 +33,8 @@ Run `zapier-platform validate` in the project. Connect the app with your key in 
 [This synthetic example](./compare.synthetic.json) shows why stock matters. The cheaper offer has unknown stock and another retailer timed out. A workflow should flag the comparison as partial, retain both offers and avoid claiming the cheaper one is in stock.
 
 - `cheapestStores` covers confirmed stock. `lowestPriceStores` also considers offers with unknown stock. Treat missing prices as missing and label `memberPrice` separately.
-- Use `fetchedAt` for time, `pricedAt` and `locations` for the pricing location. Separate matches by pack size. Record the requested country and its local currency with every observation.
+- Keep each offer's `sourceKind`, `observedAt`, `fetchedAt`, `cacheStatus`, `cacheAgeSeconds` and `priceLocation`. The source can record a price well before the API retrieves it. Flag stale results and distinguish advertised promotions from historical observations and catalogue prices.
+- Fall back to `pricedAt` and `locations` for retailer coverage. Check `storeSelection` and notices for reference stores. Separate matches by pack size and keep the requested country and currency.
 - Check `errors` even after HTTP 200. On 401 check your saved credential. On 429 follow `Retry-After` before trying again.
 
 Run `node --test scripts/automations.test.mjs` from the SDK repository root to check the templates against synthetic responses without a key. See [market-specific queries](https://azlabs.ai/groceries/starters) and the [data source comparison](https://azlabs.ai/guides/grocery-data-sources).

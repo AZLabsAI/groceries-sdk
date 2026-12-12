@@ -1,5 +1,8 @@
 import {
   CURRENCY_SYMBOLS,
+  formatPriceEvidence,
+  formatPriceLocations,
+  priceSourceLabel,
   COUNTRY_CURRENCIES,
   normalizeCountryCode,
   type BarcodeResponse,
@@ -13,6 +16,7 @@ import {
   type RateLimitInfo,
   type SearchResponse,
   type StoresResponse,
+  type StoreSelection,
   type WithRateLimit,
 } from "@azlabsai/groceries";
 
@@ -28,13 +32,9 @@ function formatAmount(amount: number | null | undefined, currency = "ZAR", fallb
   return fallback || "Price unavailable";
 }
 
-function formatPricedAt(pricedAt?: Record<string, string>): string[] {
-  if (!pricedAt || Object.keys(pricedAt).length === 0) return [];
-  const lines = ["**Priced At (`pricedAt`):**"];
-  for (const [store, label] of Object.entries(pricedAt)) {
-    lines.push(`- \`${store}\`: ${label}`);
-  }
-  return lines;
+function formatPricedAt(pricedAt?: Record<string, string>, selection?: StoreSelection): string[] {
+  const lines = formatPriceLocations(pricedAt, selection);
+  return lines.length ? ["**Retailer pricing locations**", ...lines.map((line) => `- ${line}`)] : [];
 }
 
 function formatNoticesAndErrors(
@@ -80,6 +80,7 @@ function formatProductOfferLine(offer: Product, currency = "ZAR"): string {
   const parts: string[] = [
     `**${offer.storeName}** (\`${offer.store}\`, id: \`${offer.productId}\`)`,
     offer.priceFormatted || formatAmount(offer.price, currency),
+    formatPriceEvidence(offer),
   ];
   if (typeof offer.memberPrice === "number") {
     parts.push(`member: ${formatAmount(offer.memberPrice, currency)}`);
@@ -109,7 +110,7 @@ export function formatCompareResult(result: WithRateLimit<CompareResponse>, coun
     `${country === "ZA" ? `Area: \`${result.area ?? "western-cape"}\`` : `Country: \`${country}\``}${result.fetchedAt ? ` | Fetched: ${result.fetchedAt}` : ""}`,
   ];
 
-  lines.push(...formatPricedAt(result.pricedAt));
+  lines.push(...formatPricedAt(result.pricedAt, result.storeSelection));
 
   if (result.matches.length === 0) {
     lines.push("No cross-retailer matched products were found.");
@@ -163,7 +164,7 @@ export function formatSearchResult(result: WithRateLimit<SearchResponse>, countr
     `Stores: ${result.stores.map((s) => `\`${s}\``).join(", ")} | ${country === "ZA" ? `Area: \`${result.area ?? "western-cape"}\`` : `Country: \`${country}\``}${result.fetchedAt ? ` | Fetched: ${result.fetchedAt}` : ""}`,
   ];
 
-  lines.push(...formatPricedAt(result.pricedAt));
+  lines.push(...formatPricedAt(result.pricedAt, result.storeSelection));
 
   if (result.products.length === 0) {
     lines.push("No products returned.");
@@ -187,7 +188,7 @@ export function formatBarcodeResult(result: WithRateLimit<BarcodeResponse>): str
     `Found: **${result.found ? "Yes" : "No"}** | Area: \`${result.area ?? "western-cape"}\`${result.fetchedAt ? ` | Fetched: ${result.fetchedAt}` : ""}`,
   ];
 
-  lines.push(...formatPricedAt(result.pricedAt));
+  lines.push(...formatPricedAt(result.pricedAt, result.storeSelection));
 
   if (result.lookup.seed) {
     const storeSuffix = result.lookup.seed.store ? ` via \`${result.lookup.seed.store}\`` : "";
@@ -233,7 +234,7 @@ export function formatBarcodeResult(result: WithRateLimit<BarcodeResponse>): str
     lines.push("### Unverified / Additional Candidates (`unmatched`)");
     for (const [store, items] of unmatchedEntries) {
       for (const item of items) {
-        lines.push(`- \`${store}\` (unverified candidate): ${item.name}: ${formatAmount(item.price, "ZAR", item.priceFormatted)}${item.url ? ` | [Buy link](${item.url})` : ""}`);
+        lines.push(`- \`${store}\` (unverified candidate): ${item.name}: ${formatAmount(item.price, "ZAR", item.priceFormatted)} | ${formatPriceEvidence(item)}${item.url ? ` | [Buy link](${item.url})` : ""}`);
       }
     }
   }
@@ -253,7 +254,7 @@ export function formatBasketResult(result: WithRateLimit<OptimizeBasketResponse>
     `${country === "ZA" ? `Area: \`${result.area ?? "western-cape"}\`` : `Country: \`${country}\``}${result.fetchedAt ? ` | Fetched: ${result.fetchedAt}` : ""}`,
   ];
 
-  lines.push(...formatPricedAt(result.pricedAt));
+  lines.push(...formatPricedAt(result.pricedAt, result.storeSelection));
 
   lines.push("### Single-Store Rankings");
   if (result.singleStoreOptions.length === 0) {
@@ -287,7 +288,7 @@ export function formatBasketResult(result: WithRateLimit<OptimizeBasketResponse>
     const link = offer.url ? ` | [Buy link](${offer.url})` : "";
     const promo = offer.promotions.length ? ` | promos: ${offer.promotions.join("; ")}` : "";
     lines.push(
-      `- **${item.query}** (x${item.quantity}) -> **${offer.storeName}**: ${offer.name} @ ${formatAmount(offer.unitPriceZar, currency)} each = **${formatAmount(offer.lineTotalZar, currency)}**${promo}${link}`,
+      `- **${item.query}** (x${item.quantity}) -> **${offer.storeName}**: ${offer.name} @ ${formatAmount(offer.unitPriceZar, currency)} each = **${formatAmount(offer.lineTotalZar, currency)}**${promo} | ${formatPriceEvidence(offer)}${link}`,
     );
   }
 
@@ -305,7 +306,7 @@ export function formatProductResult(result: WithRateLimit<ProductResponse>): str
   const lines: string[] = [
     `## Product Detail: ${p.name}`,
     `- **Retailer:** ${p.storeName} (\`${result.store}\`) | **Product ID:** \`${p.productId}\``,
-    `- **Shelf Price:** ${p.priceFormatted || formatAmount(p.price, currency)}${typeof p.memberPrice === "number" ? ` | **Member Price:** ${formatAmount(p.memberPrice, currency)}` : ""}${typeof p.oldPrice === "number" ? ` | **Was:** ${formatAmount(p.oldPrice, currency)}` : ""}`,
+    `- **Price:** ${p.priceFormatted || formatAmount(p.price, currency)}${typeof p.memberPrice === "number" ? ` | **Member Price:** ${formatAmount(p.memberPrice, currency)}` : ""}${typeof p.oldPrice === "number" ? ` | **Was:** ${formatAmount(p.oldPrice, currency)}` : ""}`,
     `- **Stock:** ${p.stockState ?? (p.inStock ? "in_stock" : "out_of_stock")}${p.unitPrice?.label ? ` | **Unit Price:** ${p.unitPrice.label}` : ""}${p.size ? ` | **Size:** ${p.size}` : ""}`,
   ];
   if (p.promotions?.length) {
@@ -317,9 +318,7 @@ export function formatProductResult(result: WithRateLimit<ProductResponse>): str
   if (p.url) {
     lines.push(`- **Buy Link:** ${p.url}`);
   }
-  if (p.fetchedAt) {
-    lines.push(`- **Fetched At:** ${p.fetchedAt}`);
-  }
+  lines.push(`- **Price source:** ${formatPriceEvidence(p)}`);
 
   lines.push(...formatNoticesAndErrors(result.notices));
   const quotaLine = formatRateLimitLine(result.rateLimit);
@@ -342,7 +341,7 @@ export function formatStoresResult(result: WithRateLimit<StoresResponse>): strin
           ? " [included in plan]"
           : " [upgrade required]";
     lines.push(
-      `- **${retailer.name}** (\`${retailer.id}\`)${planFlag}: pricing: \`${retailer.pricing}\`, liveStock: \`${retailer.features.liveStock}\`, barcodes: \`${retailer.features.barcodes}\`. ${retailer.pricingNote}`,
+      `- **${retailer.name}** (\`${retailer.id}\`)${planFlag}: ${priceSourceLabel(retailer.sourceKind)} | pricing: \`${retailer.pricing}\`, liveStock: \`${retailer.features.liveStock}\`, barcodes: \`${retailer.features.barcodes}\`. ${retailer.pricingNote}`,
     );
   }
 
@@ -398,7 +397,7 @@ export function formatCartAuditResult(audit: CartAuditResult): string {
     `- **Pasted Subtotal:** **${formatMoney(audit.pastedCartTotal, cur)}** (${audit.parsed.items.length} lines, ${audit.parsed.computedItemCount} units)${audit.pastedCartSavings !== null ? ` | **Reported Savings:** ${formatMoney(audit.pastedCartSavings, cur)}` : ""}${audit.parsed.loyaltyPoints !== null ? ` | **Loyalty Points:** ${formatMoney(audit.parsed.loyaltyPoints, cur)}` : ""}`,
   ];
 
-  lines.push(...formatPricedAt(audit.pricedAt));
+  lines.push(...formatPricedAt(audit.pricedAt, audit.storeSelection));
 
   if (audit.warnings.length > 0) {
     lines.push("### Warnings & Reconciled Quantities");
@@ -444,7 +443,7 @@ export function formatCartAuditResult(audit: CartAuditResult): string {
     const qtyTag = `${line.qty}x${line.qtyInferred ? "*" : ""}`;
     const pastedStr = formatMoney(line.pastedLineTotal, cur);
     if (!line.bestOffer) {
-      lines.push(`- **${qtyTag} ${line.rawName}** (pasted ${pastedStr}) -> No live match found`);
+      lines.push(`- **${qtyTag} ${line.rawName}** (pasted ${pastedStr}) -> No match found`);
       continue;
     }
     const delta = line.potentialSavingVsPasted;
@@ -458,7 +457,7 @@ export function formatCartAuditResult(audit: CartAuditResult): string {
             : " | same price";
     const link = line.bestOffer.url ? ` | [Buy link](${line.bestOffer.url})` : "";
     lines.push(
-      `- **${qtyTag} ${line.rawName}** (pasted ${pastedStr}) -> **${line.bestOffer.storeName}**: ${line.bestOffer.name} @ ${formatMoney(line.bestOffer.lineTotalZar, cur)}${deltaText}${link}`,
+      `- **${qtyTag} ${line.rawName}** (pasted ${pastedStr}) -> **${line.bestOffer.storeName}**: ${line.bestOffer.name} @ ${formatMoney(line.bestOffer.lineTotalZar, cur)}${deltaText} | ${formatPriceEvidence(line.bestOffer)}${link}`,
     );
   }
 

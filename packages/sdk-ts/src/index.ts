@@ -25,6 +25,7 @@ export {
 export type { AreaInfo, AreaSlug, StoreSlug } from "./constants";
 
 export { getMarketStarters } from "./starters";
+export { formatPriceEvidence, priceSourceLabel, formatPriceLocations } from "./priceEvidence";
 export type { MarketStarters } from "./starters";
 
 export { GroceryClient, createGroceryClient, parseRateLimitHeaders } from "./client";
@@ -53,6 +54,7 @@ export type {
   BasketItemInput,
   BasketItemResolution,
   BasketLineOffer,
+  CacheStatus,
   CompareMatch,
   CompareOptions,
   ComparePayloadRequest,
@@ -68,6 +70,8 @@ export type {
   OptimalSplitLineItem,
   OptimizeBasketRequest,
   OptimizeBasketResponse,
+  PriceEvidence,
+  PriceSourceKind,
   PricingBasis,
   Product,
   ProductResponse,
@@ -79,6 +83,7 @@ export type {
   RetailerFeatures,
   RetailerInfo,
   RetailerLocation,
+  RetailerSourceKind,
   RetailerStore,
   SearchOptions,
   SearchResponse,
@@ -86,6 +91,7 @@ export type {
   SingleStoreBasketSummary,
   StockBasis,
   StockState,
+  StoreSelection,
   StoresResponse,
   UnitPrice,
   WithRateLimit,
