@@ -21,6 +21,8 @@ The **AZ Labs Groceries API** provides catalogue prices, promotions and historic
 
 The CLI plus Agent Skill is the lowest token overhead way for an agent to use this API (no tool schemas in context).
 
+For the CLI alone, run `npm install -g @azlabsai/groceries`. For `history`, location and age filters, recovery and returned credit counts, use the standalone installer or source build below. The npm 1.0.0 CLI sends a separate search request for each retailer.
+
 - Install the skill: `npx skills add AZLabsAI/groceries-sdk` (Claude Code, Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf, Pi). Manual fallback: copy `skills/azlabs-groceries/SKILL.md` to `~/.agents/skills/azlabs-groceries/SKILL.md` or `~/.claude/skills/azlabs-groceries/SKILL.md`.
 - Install the CLI + Skill (Node 18+): macOS/Linux `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell `irm https://azlabs.ai/install/groceries.ps1 | iex`. Source build alternative: `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm ci && npm run build && npm link --workspace=@azlabsai/groceries`.
 - Commands: `azlabs-groceries starters | stores | compare <query> | history <query> | search <query> | barcode <ean> | basket <items...> | parse-cart | audit-cart | product <retailer> <id> | openapi`. Options: `--country`, `--area`, `--retailers`, `--limit`, `--file`, `--delivery`, `--json`, `--api-key`, `--base-url`. Exit codes: 0 ok, 1 API/network error, 2 usage error. `starters --country XX --json` returns offline sample search (`chips`), compare (`comparisons`), and basket queries, not prices or availability. SDK functions `getMarketStarters` and `get_market_starters` and MCP tool `get_grocery_starters` expose the same 22-market samples.
@@ -32,15 +34,15 @@ The CLI plus Agent Skill is the lowest token overhead way for an agent to use th
 ## Official Packages
 
 1. **TypeScript / JavaScript SDK and CLI (`@azlabsai/groceries`)**
-   - Build from the repo with Node 22+ and `npm ci && npm run build`. The CLI is installed by the scripts above.
+   - Run `npm install @azlabsai/groceries@1.0.0`. For history, watchlists, price filters, typed recovery and returned credit counts, build from the repo with Node 22+ and `npm ci && npm run build`.
    - Zero runtime dependencies; works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers.
    - Exports `GroceryClient`, `createGroceryClient`, typed errors (`AzLabsError`, `AzLabsAuthError`, `AzLabsRateLimitError`, `AzLabsValidationError`, `AzLabsNotFoundError`), and all OpenAPI types.
 2. **Optional MCP Server (`@azlabsai/groceries-mcp`)**
-   - Run `node packages/mcp/dist/cli.js` after building the repo. Set `AZLABS_API_KEY` privately for live requests.
+   - Print the published server configuration with `npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx`. Set `AZLABS_API_KEY` privately for live requests. For `get_grocery_price_history`, price filters, recovery and partial refund details, use the source build.
    - Tools: `get_grocery_starters`, `get_grocery_price_history`, `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
    - Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 3. **Python SDK (`azlabs-groceries`)**
-   - Install the SDK with `python -m pip install azlabs-groceries==1.0.1`.
+   - Install the SDK with `python -m pip install azlabs-groceries==1.0.2`. PyPI 1.0.2 includes history, watchlists, price filters, recovery and partial refund details.
    - Python 3.10+, depends only on `httpx>=0.27`.
    - Provides sync `GroceryClient` and async `AsyncGroceryClient` with typed frozen dataclasses and `py.typed`.
 
@@ -63,7 +65,7 @@ Default: `western-cape`. Valid enum values:
 
 ## Price sources and locations
 
-Use source builds for recovery fields. The npm 1.0.0 packages and PyPI 1.0.1 predate them. Check `recovery.reason` and `recovery.message`. Keep `recovery.alternatives.products` under their own retailer names, label previews, and treat `lastKnownPrices` as historical only. Preserve `sourceAttribution` and never rank these groups as requested prices. Omit them with `recovery=false` or CLI `--no-recovery` on search and compare.
+These options describe Python 1.0.2, the standalone CLI and Node source builds. Check `recovery.reason` and `recovery.message`. Keep `recovery.alternatives.products` under their own retailer names, label previews, and treat `lastKnownPrices` as historical only. Preserve `sourceAttribution` and never rank these groups as requested prices. Omit them with `recovery=false` or CLI `--no-recovery` on search and compare.
 
 Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
 
@@ -124,6 +126,8 @@ Use `expectedUpdatedAt` on edits and deletions. Omit `items` to preserve product
 
 ## Rate-Limit Headers & Error Contract
 
+In the npm 1.0.0 SDK, `rateLimit.creditsRefunded` can indicate a partial refund. Check `creditsCharged` for the charge. For the returned count use Python's `rate_limit.credits_returned`, the TypeScript source build's `rateLimit.creditsReturned` or the HTTP headers below.
+
 Response headers:
 - `X-AZL-RateLimit-Limit`, daily request allowance
 - `X-AZL-RateLimit-Remaining`, requests remaining today
@@ -157,9 +161,9 @@ from azlabs_groceries import GroceryClient
 
 with GroceryClient(api_key=os.environ["AZLABS_API_KEY"]) as client:
     res = client.compare("Jungle Oats 1kg", area="western-cape")
-    print(res.matches[0].cheapest_stores, res.rate_limit)
+    print([match.cheapest_stores for match in res.matches], res.rate_limit)
 ```
 
 ### MCP clients and automation
 
-After `npm ci && npm run build`, use `node packages/mcp/dist/cli.js install cursor` to generate the local configuration. Replace `cursor` with `vscode`, `claude-code`, `claude-desktop`, `codex` or `windsurf`. Test offline with `get_grocery_starters` for DE. See [client setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) or [automation templates](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations).
+Use `npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx` for npm or `node packages/mcp/dist/cli.js install cursor` after building from source. Replace `cursor` with `vscode`, `claude-code`, `claude-desktop`, `codex` or `windsurf`. Test offline with `get_grocery_starters` for DE. See [client setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) or [automation templates](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations).

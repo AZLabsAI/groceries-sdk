@@ -13,14 +13,21 @@ Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ L
 
 ## Install
 
-Build this checkout for recovery metadata, the history command and watchlist methods. The npm 1.0.0 release predates them. The registry commands below install the published version.
+Install the [npm package](https://www.npmjs.com/package/@azlabsai/groceries) locally for your project or globally for the CLI.
 
 ```bash
-npm install @azlabsai/groceries            # SDK
+npm install @azlabsai/groceries@1.0.0      # SDK
 npm install -g @azlabsai/groceries         # also puts the `azlabs-groceries` CLI on your PATH
 ```
 
-From a clone (works before or without a registry install): `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm ci && npm run build`.
+The Quickstart works with npm 1.0.0. For history, watchlists, price filters, typed recovery and returned credit counts, build the SDK with Node 22+ and install the resulting archive in your project.
+
+```bash
+git clone https://github.com/AZLabsAI/groceries-sdk.git
+cd groceries-sdk
+npm ci && npm run build
+npm pack ./packages/sdk-ts
+```
 
 Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
 
@@ -33,8 +40,6 @@ azlabs-groceries stores --country NO
 azlabs-groceries compare "2L Coke" --area gauteng
 azlabs-groceries compare "Vollmilch" --country DE
 azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
-azlabs-groceries history "milk" --retailers pnp --limit 10
-azlabs-groceries compare "Milk 2L" --postcode 7806 --require-exact --max-cache-age-seconds 300
 azlabs-groceries audit-cart --file cart.txt --json
 azlabs-groceries barcode 5449000009067
 azlabs-groceries basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
@@ -45,6 +50,13 @@ azlabs-groceries openapi
 Add `--json` for raw JSON. Exit codes: `0` ok, `1` API or network error, `2` usage error. The CLI lives in a separate bundle (`dist/cli.js`); the library entry (`dist/index.*`) never includes it, so it stays safe for browsers, Edge and Workers.
 
 Install the matching Agent Skill with `npx skills add AZLabsAI/groceries-sdk`.
+
+These additional commands use the source build from the repository root. They also work with the standalone CLI from the [installers](https://github.com/AZLabsAI/groceries-sdk#1-cli--agent-skill-start-here).
+
+```bash
+node packages/sdk-ts/dist/cli.js history "milk" --retailers pnp --limit 10
+node packages/sdk-ts/dist/cli.js compare "Milk 2L" --postcode 7806 --require-exact --max-cache-age-seconds 300
+```
 
 ## Quickstart
 
@@ -94,6 +106,8 @@ console.log("Found:", barcode.found, "Per retailer:", barcode.lookup.retailers);
 
 ## API Methods
 
+The first seven methods ship in npm 1.0.0. History and watchlist methods require the source build.
+
 | Method | Endpoint | Description |
 | --- | --- | --- |
 | `compare(query, options?)` | `GET /compare` | Pair identical products across retailers and identify `cheapestStores` and `lowestPriceStores`. |
@@ -129,7 +143,7 @@ Currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`
 
 `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`.
 
-## Where a price came from
+## Where a price came from (source build)
 
 Keep search and compare `recovery.alternatives.products` under their own retailer names. The optional `preview` flag limits the result to a sample and gives no additional store access. Treat `lastKnownPrices` as historical only. Keep each listing's `sourceAttribution`, original date and location. Use `{ recovery: false }` or CLI `--no-recovery` to omit these extra results. The reason and charge stay the same.
 
@@ -145,7 +159,7 @@ Pass `{ postcode: "7806", storeId: "WC21" }` to search, compare, product lookup 
 
 ## Rate Limits & Errors
 
-Every response includes `rateLimit`:
+Every response includes `rateLimit`. In npm 1.0.0, `creditsRefunded` can indicate a partial refund. Check `creditsCharged` for the amount charged. For returned counts and settlement status, use the source build, which adds the optional fields below.
 
 ```ts
 {

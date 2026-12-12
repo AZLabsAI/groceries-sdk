@@ -31,7 +31,7 @@ Check it works: `azlabs-groceries --version`
 
 If the command is not found on macOS/Linux, run `export PATH="$HOME/.local/bin:$PATH"`.
 
-Other agent harnesses can also run `npx skills add AZLabsAI/groceries-sdk`. Build `@azlabsai/groceries`, `@azlabsai/groceries-mcp` and Python `azlabs-groceries` directly from https://github.com/AZLabsAI/groceries-sdk when you need a source installation.
+To install the skill alone, run `npx skills add AZLabsAI/groceries-sdk`. For the basic CLI, run `npm install -g @azlabsai/groceries`. The commands below use the standalone CLI from the installers above. npm 1.0.0 lacks `history`, location and age filters, `--no-recovery` and returned credit counts. Its multi-retailer search makes one request per retailer.
 
 ## 2. Handle the API key safely
 
@@ -110,7 +110,7 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 
 ## 5. Optional: MCP server
 
-Use the source build with Node 22+ for history and recovery details. The npm 1.0.0 server predates these features.
+For the nine published tools, print a client configuration with `npx -y @azlabsai/groceries-mcp@1.0.0 install claude-code --npx`. For the tenth tool (`get_grocery_price_history`), price filters, recovery and partial refund details, build the server with Node 22+.
 
 ```bash
 git clone https://github.com/AZLabsAI/groceries-sdk.git
@@ -125,7 +125,7 @@ Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 
 ## 6. SDKs
 
-TypeScript works with Node 18+, Edge, Workers and browsers. Use the source build above for recovery fields. The npm 1.0.0 SDK predates these features.
+Install the TypeScript SDK with `npm install @azlabsai/groceries@1.0.0`. Keep the key on the server. For history, watchlists, price filters, typed recovery and returned credit counts, use the Node 22+ source build above. Run `npm pack ./packages/sdk-ts` and install the resulting archive in your project.
 
 ```ts
 import { createGroceryClient } from "@azlabsai/groceries";
@@ -135,10 +135,10 @@ const res = await groceries.compare("2L Coke", { area: "western-cape" });
 console.log(res.matches[0]?.cheapestStores, res.rateLimit.remaining);
 ```
 
-With Python 3.10+ use the 1.0.2 source client for recovery metadata. The PyPI 1.0.1 parser ignores these fields.
+Python 3.10+ supports history, watchlists, price filters, recovery and partial refund details with the PyPI release.
 
 ```bash
-python -m pip install ./packages/sdk-py
+python -m pip install azlabs-groceries==1.0.2
 ```
 
 ```python
