@@ -17,16 +17,16 @@ import type {
   OptimalSplitBasketSummary,
   OptimalSplitLineItem,
   RateLimitInfo,
+  RequestOptions,
   SingleStoreBasketSummary,
   WithRateLimit,
 } from "./types";
 
-export interface AuditCartOptions {
+export interface AuditCartOptions extends RequestOptions {
   area?: AreaSlug;
   country?: string;
   retailers?: readonly string[];
   includeDeliveryFees?: boolean;
-  signal?: AbortSignal;
 }
 
 export interface CartAuditLine {
@@ -129,7 +129,7 @@ export async function auditCart(
         ...(country !== "ZA" ? { country: country.toLowerCase() } : {}),
         ...(includeDeliveryFees ? { includeDeliveryFees: true } : {}),
       },
-      { signal: options.signal },
+      { signal: options.signal, clientSource: options.clientSource },
     );
 
     const lines: CartAuditLine[] = parsed.items.map((item, idx) => {
@@ -190,6 +190,7 @@ export async function auditCart(
           ...(needsServerFilter && retailers ? { store: retailers.join(",") } : {}),
           limit: 5,
           signal: options.signal,
+          clientSource: options.clientSource,
         }),
       ),
     );

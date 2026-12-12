@@ -747,7 +747,7 @@ async function fetchOpenApi(baseUrl: string, io: CliIO): Promise<{ url: string; 
   const url = `${baseUrl.replace(/\/+$/, "")}/openapi.json`;
   let res: Response;
   try {
-    res = await fetchFn(url, { headers: { Accept: "application/json" } });
+    res = await fetchFn(url, { headers: { Accept: "application/json", "X-AZLabs-Client": "cli" } });
   } catch (err) {
     throw new AzLabsError(`Could not reach ${url}: ${err instanceof Error ? err.message : String(err)}`, {
       status: 0,
@@ -873,6 +873,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
     switch (command) {
       case "audit-cart": {
         const res = await auditCart(client, rawCartText, {
+          clientSource: "cli",
           ...(area ? { area } : {}),
           ...(country ? { country } : {}),
           ...(retailers ? { retailers } : {}),
@@ -884,6 +885,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
       case "compare": {
         const needsServerFilter = Boolean(country) || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
         let res = await client.compare(query, {
+          clientSource: "cli",
           area,
           limit,
           ...(country ? { country } : {}),
@@ -896,7 +898,7 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
       case "search": {
         let res: SearchResponse & { rateLimit: RateLimitInfo };
         if (retailers && retailers.length > 1) {
-          const parts = await Promise.all(retailers.map((store) => client.search(query, { store, area, limit, ...(country ? { country } : {}) })));
+          const parts = await Promise.all(retailers.map((store) => client.search(query, { clientSource: "cli", store, area, limit, country })));
           const first = parts[0] as (typeof parts)[number];
           res = {
             ...first,
@@ -907,13 +909,13 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
             rateLimit: (parts[parts.length - 1] as (typeof parts)[number]).rateLimit,
           };
         } else {
-          res = await client.search(query, { store: retailers?.[0] ?? "all", area, limit, ...(country ? { country } : {}) });
+          res = await client.search(query, { clientSource: "cli", store: retailers?.[0] ?? "all", area, limit, country });
         }
         emit(res, () => formatSearch(res, currency));
         return 0;
       }
       case "barcode": {
-        const res = await client.lookupBarcode(query, { area });
+        const res = await client.lookupBarcode(query, { clientSource: "cli", area });
         emit(res, () => formatBarcode(res));
         return 0;
       }
@@ -923,17 +925,17 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
           ...(area ? { area } : {}),
           ...(country ? { country: country.toLowerCase() } : {}),
           ...(args.delivery ? { includeDeliveryFees: true } : {}),
-        });
+        }, { clientSource: "cli" });
         emit(res, () => formatBasket(res, currency));
         return 0;
       }
       case "product": {
-        const res = await client.getProduct(args.positionals[0] as string, args.positionals.slice(1).join(" "));
+        const res = await client.getProduct(args.positionals[0] as string, args.positionals.slice(1).join(" "), { clientSource: "cli" });
         emit(res, () => formatProduct(res));
         return 0;
       }
       case "stores": {
-        const res = await client.listStores(country ? { country } : {});
+        const res = await client.listStores({ clientSource: "cli", country });
         emit(res, () => formatStores(res));
         return 0;
       }

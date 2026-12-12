@@ -302,6 +302,8 @@ export interface ComparePayloadResponse extends CompareResponse {
 
 export interface RequestOptions {
   signal?: AbortSignal;
+  /** First-party wrappers set this per request so a shared client keeps its SDK identity. */
+  clientSource?: "cli" | "mcp";
 }
 
 export interface ListStoresOptions extends RequestOptions {
