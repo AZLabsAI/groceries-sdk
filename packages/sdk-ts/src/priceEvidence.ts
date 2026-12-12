@@ -1,4 +1,4 @@
-import type { PriceEvidence, PriceHistoryResponse, RetailerSourceKind, StoreSelection } from "./types";
+import type { GroceryRecovery, PriceEvidence, PriceHistoryResponse, Product, RateLimitInfo, RetailerSourceKind, StoreSelection } from "./types";
 
 const sourceLabels: Record<RetailerSourceKind, string> = {
   catalogue: "Retailer catalogue",
@@ -33,7 +33,54 @@ export function formatPriceEvidence(price: PriceEvidence & { priceObservedAt?: s
   if (terms?.validFrom) parts.push(`from ${terms.validFrom}`);
   if (terms?.validTo) parts.push(`until ${terms.validTo}`);
   if (terms?.conditions?.length) parts.push(...terms.conditions);
+  if (price.sourceAttribution) parts.push(price.sourceAttribution);
   return parts.join(" · ");
+}
+
+/** Additional results have their own retailer and currency. Never rank them. */
+export function formatRecovery(result: {
+  recovery?: GroceryRecovery;
+  lastKnownPrices?: Product[];
+  notices?: { code: string }[];
+}, currency: string): string[] {
+  const { recovery, lastKnownPrices } = result;
+  const lines: string[] = [];
+  if (recovery && !result.notices?.some((notice) => notice.code === recovery.reason)) {
+    lines.push(`${recovery.reason}: ${recovery.message}`);
+  }
+  const row = (p: Product, unit: string, historical: boolean) => {
+    const price = p.price == null ? "price unavailable" : `${unit} ${p.price.toFixed(2)}`;
+    const stock = historical ? "current stock unknown" : p.stockState ?? (p.inStock ? "in_stock" : "unknown");
+    return `- ${p.storeName} (${p.store}) · ${p.name} · ${price} · ${stock} · ${formatPriceEvidence(p)}`;
+  };
+  const other = recovery?.alternatives;
+  if (other?.products?.length) {
+    lines.push("", `Alternative retailers (${other.country}, separate from requested results)${other.preview ? " · preview only" : ""}`);
+    for (const product of other.products) {
+      lines.push(row({
+        ...product,
+        priceLocation: product.priceLocation ?? other.pricedAt?.[product.store],
+        locationStatus: product.locationStatus ?? other.locationStatus?.[product.store],
+      }, other.currency, false));
+    }
+  }
+  if (lastKnownPrices?.length) {
+    lines.push("", "Last-known prices (historical only, excluded from current comparisons)");
+    for (const product of lastKnownPrices) lines.push(row(product, currency, true));
+  }
+  return lines;
+}
+
+export function formatCreditStatus(rate?: RateLimitInfo): string[] {
+  if (!rate) return [];
+  const parts: string[] = [];
+  const pending = rate.refundPending || rate.creditStatus === "refund_pending" || rate.creditStatus === "charge_pending";
+  const count = (value: number) => `${value} ${value === 1 ? "credit" : "credits"}`;
+  if (rate.creditsCharged != null) parts.push(`${count(rate.creditsCharged)} ${pending ? "reserved" : "charged"}`);
+  if (rate.creditsReturned != null) parts.push(`${count(rate.creditsReturned)} returned`);
+  else if (rate.creditsRefunded) parts.push("refund confirmed");
+  if (pending) parts.push(rate.creditStatus === "charge_pending" ? "charge pending" : "refund pending");
+  return parts;
 }
 
 export function formatPriceLocations(pricedAt?: Record<string, string>, selection?: StoreSelection): string[] {

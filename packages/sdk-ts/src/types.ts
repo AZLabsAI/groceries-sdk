@@ -27,8 +27,10 @@ export interface RateLimitInfo {
   monthlyLimit: number | null;
   /** ISO timestamp when the monthly window resets (`X-AZL-Monthly-Reset`). */
   monthlyReset: string | null;
-  /** True when the request was refunded (`X-AZL-Credits-Refunded: 1`). */
+  /** Indicates a confirmed full OR partial refund. Read creditsCharged separately. */
   creditsRefunded: boolean;
+  creditsReturned?: number;
+  retryAfterSeconds?: number;
   /** Credits charged for this call, when reported (`X-AZL-Credits-Charged`). */
   creditsCharged: number | null;
   creditStatus?: string;
@@ -40,6 +42,7 @@ export type WithRateLimit<T> = T & {
 };
 
 export interface ApiErrorBody {
+  recovery?: GroceryRecovery;
   error?: {
     code?: string;
     message?: string;
@@ -92,6 +95,8 @@ export interface OfferTerms {
 }
 
 export interface PriceEvidence {
+  /** Preserve this credit and licence information with reused prices. */
+  sourceAttribution?: string;
   locationStatus?: LocationStatus;
   offerTerms?: OfferTerms;
   sourceKind?: PriceSourceKind;
@@ -150,7 +155,28 @@ export interface CompareMatch {
   barcodes?: string[];
 }
 
+export interface RecoveryAlternatives {
+  country: CountryCode;
+  currency: string;
+  stores: string[];
+  products: Product[];
+  pricedAt: Record<string, string>;
+  locationStatus: Record<string, LocationStatus>;
+  /** A limited preview does not change the caller's retailer access. */
+  preview?: true;
+}
+
+export interface GroceryRecovery {
+  reason: "insufficient_catalogue_coverage" | "no_results" | "search_incomplete" | "search_unavailable"
+    | "freshness_filtered" | "exact_location_unavailable" | "no_usable_price" | "partial_basket" | (string & {});
+  message: string;
+  /** Other providers only. Never add these to requested matches, totals or rankings. */
+  alternatives?: RecoveryAlternatives;
+}
+
 export interface CompareResponse {
+  recovery?: GroceryRecovery;
+  lastKnownPrices?: Product[];
   currency?: string;
   stores?: string[];
   locationStatus?: Record<string, LocationStatus>;
@@ -169,6 +195,8 @@ export interface CompareResponse {
 }
 
 export interface SearchResponse {
+  recovery?: GroceryRecovery;
+  lastKnownPrices?: Product[];
   currency?: string;
   locationStatus?: Record<string, LocationStatus>;
   country?: CountryCode | (string & {});
@@ -186,6 +214,7 @@ export interface SearchResponse {
 }
 
 export interface ProductResponse {
+  recovery?: GroceryRecovery;
   store: StoreSlug | (string & {});
   product: Product;
   notices?: Notice[];
@@ -230,7 +259,29 @@ export interface RetailerFeatures {
   barcodes: "yes" | "branded-only" | "no";
 }
 
+export interface CoverageSample {
+  distinctProducts: number;
+  oldestObservedAt: string | null;
+  newestObservedAt: string | null;
+  newestObservationAgeDays: number | null;
+}
+
+export interface RetailerCoverage {
+  readiness: "unchecked" | "stale" | "unavailable" | "limited" | "sampled";
+  checkedAt: string | null;
+  probe: "milk" | "pantry" | null;
+  passedProbes: ("milk" | "pantry")[];
+  completeCatalogue: false;
+  searchSample: CoverageSample | null;
+  feedSamples: Array<CoverageSample & {
+    provider: "open-prices" | "yappman";
+    fetchedAt: string;
+    observationWindowDays: number;
+  }>;
+}
+
 export interface RetailerInfo {
+  coverage?: RetailerCoverage;
   sourceKind?: RetailerSourceKind;
   id: StoreSlug | (string & {});
   pricing: "region" | "default-store";
@@ -340,6 +391,7 @@ export interface OptimizeBasketRequest extends FreshnessOptions {
 }
 
 export interface OptimizeBasketResponse {
+  recovery?: GroceryRecovery;
   /** Amounts including those with the legacy Zar suffix use this ISO currency. */
   currency?: string;
   locationStatus?: Record<string, LocationStatus>;
@@ -491,6 +543,8 @@ export interface ListStoresOptions extends RequestOptions {
 }
 
 export interface CompareOptions extends RequestOptions, FreshnessOptions {
+  /** Set false to omit alternatives and historical prices without changing billing. */
+  recovery?: boolean;
   requireExact?: boolean;
   area?: AreaSlug;
   /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
@@ -506,6 +560,7 @@ export interface CompareOptions extends RequestOptions, FreshnessOptions {
 }
 
 export interface SearchOptions extends RequestOptions, FreshnessOptions {
+  recovery?: boolean;
   requireExact?: boolean;
   store?: SearchStoreFilter;
   area?: AreaSlug;
@@ -526,6 +581,7 @@ export interface GetProductOptions extends RequestOptions, FreshnessOptions {
 }
 
 export interface LookupBarcodeOptions extends RequestOptions, FreshnessOptions {
+  store?: string;
   area?: AreaSlug;
 }
 

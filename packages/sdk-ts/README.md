@@ -13,6 +13,8 @@ Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ L
 
 ## Install
 
+Build this checkout for recovery metadata, the history command and watchlist methods. The npm 1.0.0 release predates them. The registry commands below install the published version.
+
 ```bash
 npm install @azlabsai/groceries            # SDK
 npm install -g @azlabsai/groceries         # also puts the `azlabs-groceries` CLI on your PATH
@@ -129,6 +131,10 @@ Currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`
 
 ## Where a price came from
 
+Keep search and compare `recovery.alternatives.products` under their own retailer names. The optional `preview` flag limits the result to a sample and gives no additional store access. Treat `lastKnownPrices` as historical only. Keep each listing's `sourceAttribution`, original date and location. Use `{ recovery: false }` or CLI `--no-recovery` to omit these extra results. The reason and charge stay the same.
+
+Empty live price lookups cost zero credits after settlement. Live baskets reserve one credit per line and charge only priced lines. A refund can be partial. Check both counts and the settlement status. HTTP 429 with `attempt_limit_reached` means wait for `retryAfterSeconds` even if the plan has credits left.
+
 Use one comma-separated `store` for a group of retailers. Compare accepts 1–10 results per retailer and search accepts 1–20. Search, compare, product lookup, basket optimization and cart audits accept `requireExact`, `maxObservationAgeDays` (0–365) and `maxCacheAgeSeconds` (0–86400). Barcode lookup accepts both age limits. Check `locationStatus` and `errors` for stores excluded by your filters.
 
 Use the response `currency` even for basket amounts ending in `Zar`. Inspect `offerTerms` for minimum quantities, validity dates and membership conditions. Cart audits use confirmed shelf prices for the same product and pack. Comparisons exclude delivery and require complete, reconciled baskets with explicit quantities. A null `verifiedSavingsVsBestSingleStoreZar` means there was no complete confirmed comparison. The legacy numeric field returns zero in this case.
@@ -150,6 +156,8 @@ Every response includes `rateLimit`:
   monthlyReset: string | null;
   creditsRefunded: boolean;
   creditsCharged: number | null;
+  creditsReturned?: number;
+  retryAfterSeconds?: number;
   creditStatus?: string;
   refundPending?: boolean;
 }

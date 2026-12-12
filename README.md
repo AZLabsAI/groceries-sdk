@@ -27,6 +27,14 @@ Catalogue prices, advertised promotions and historical observations, basket opti
 
 The CLI, SDKs and MCP server identify their requests with the `X-AZLabs-Client` header. Its only values are `cli`, `sdk` and `mcp`. It contains no user or device identifier. The TypeScript SDK omits it on cross-origin browser requests to preserve existing CORS settings.
 
+## Missing prices and returned credits
+
+Use the source builds below for recovery details. The npm 1.0.0 packages and PyPI 1.0.1 predate these client features. Python 1.0.1 can read the original response fields and ignores the new recovery fields.
+
+Search and compare can return `recovery.reason`, `recovery.message` and `recovery.alternatives` from other retailers in the same country. A preview does not grant access to that retailer. Keep `lastKnownPrices` separate as historical evidence with unknown current stock. Preserve the original retailer, date, location and `sourceAttribution`. Neither group enters the requested results, rankings or charges. To omit both groups, use `--no-recovery`, `recovery: false` in TypeScript or MCP, `recovery=False` in Python, or `recovery=false` in HTTP.
+
+A live search, comparison, product or barcode lookup with no usable requested price costs zero credits after settlement. A usable unpaired price can count. Live baskets reserve one credit per line and charge only priced lines. A partial refund can have both `creditsCharged` and `creditsReturned`. On HTTP 429 wait for `Retry-After`. The separate `attempt_limit_reached` limit can apply even with credits remaining.
+
 ## Reading a price
 
 Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
@@ -49,7 +57,7 @@ Search, compare, product lookup, basket optimization and cart audits accept all 
 
 ## Price history and watchlists
 
-Use SDK and MCP version 1.1.0 for these features. Python examples use the 1.0.1 source tree. The PyPI 1.0.0 release predates this API.
+Use source builds of the TypeScript SDK and MCP server for these features. PyPI 1.0.1 includes history and watchlists. Use Python source 1.0.2 for recovery metadata.
 
 Run `azlabs-groceries history "milk" --country ZA --retailers pnp --limit 10` to read stored records. Use `--product-id` in place of the query for one retailer ID. The SDK equivalents are `getPriceHistory({ q: "milk", store: "pnp" })` and `get_price_history(q="milk", store="pnp")`. MCP exposes `get_grocery_price_history` with `query` or `productId`. Each successful history request costs one credit.
 
@@ -146,7 +154,7 @@ For live requests, read AZLABS_API_KEY from my environment. If missing, point me
 
 ## 2. TypeScript SDK (`@azlabsai/groceries`)
 
-Use `npm install @azlabsai/groceries@1.1.0` for the registry release or build directly from source.
+Build from source for the latest CLI commands, recovery fields and price filters.
 
 ```bash
 # From source with Node 22+

@@ -35,6 +35,8 @@ const REQUIRED_PATHS = [
 ];
 
 const REQUIRED_SCHEMAS = [
+  "RecoveryAlternatives",
+  "RetailerCoverage",
   "Error",
   "Notice",
   "Location",
@@ -96,6 +98,10 @@ function validateOpenApiSpec(spec) {
   const compareParams = paths["/compare"]?.get?.parameters ?? [];
   for (const [path, max] of [["/compare", 10], ["/search", 20]]) {
     const params = paths[path].get.parameters;
+    const recovery = params.find((param) => param.name === "recovery")?.schema;
+    if (recovery?.default !== "true" || !["false", "0"].every((off) => recovery.enum?.includes(off))) {
+      throw new Error(`Missing recovery opt-out at ${path}`);
+    }
     if (params.find((param) => param.name === "limit")?.schema?.maximum !== max) {
       throw new Error(`Incorrect per-store limit at ${path}`);
     }
@@ -112,11 +118,21 @@ function validateOpenApiSpec(spec) {
     }
   }
   const split = schemas.OptimizeBasketResponse.properties.optimalSplitBasket.properties;
+  for (const name of ["CompareResponse", "SearchResponse"]) {
+    const fields = schemas[name].properties;
+    if (!fields.recovery || !fields.lastKnownPrices) throw new Error(`Missing recovery fields on ${name}`);
+  }
+  for (const name of ["/compare", "/search", "/products", "/barcode/{ean}", "/optimize-basket"]) {
+    const responses = (paths[name].get ?? paths[name].post).responses;
+    if (!responses[200].headers?.["X-AZL-Credits-Returned"] || !responses[429].headers?.["Retry-After"]) {
+      throw new Error(`Missing settlement or retry headers on ${name}`);
+    }
+  }
   if (split?.savingsVsBestSingleStoreZar?.type !== "number" || !split?.verifiedSavingsVsBestSingleStoreZar?.type?.includes("null")) {
     throw new Error("Expected numeric legacy savings and nullable verified savings");
   }
   for (const schema of ["Product", "BasketLineOffer"]) {
-    for (const field of ["sourceKind", "observedAt", "fetchedAt", "cacheStatus", "cacheAgeSeconds", "priceLocation", "locationStatus", "offerTerms"]) {
+    for (const field of ["sourceKind", "sourceAttribution", "observedAt", "fetchedAt", "cacheStatus", "cacheAgeSeconds", "priceLocation", "locationStatus", "offerTerms"]) {
       if (!schemas[schema].properties?.[field]) throw new Error(`Missing price evidence: ${schema}.${field}`);
     }
   }

@@ -77,6 +77,8 @@ export function parseRateLimitHeaders(headers: Headers): RateLimitInfo {
     monthlyReset: monthlyReset && monthlyReset.trim() ? monthlyReset.trim() : null,
     creditsRefunded,
     creditsCharged,
+    creditsReturned: parseHeaderInt(headers, "x-azl-credits-returned") ?? undefined,
+    retryAfterSeconds: parseRetryAfterSeconds(headers) ?? undefined,
     creditStatus: headers.get("x-azl-credit-status") ?? undefined,
     refundPending: headers.has("x-azl-refund-pending") ? headers.get("x-azl-refund-pending") === "1" : undefined,
   };
@@ -234,6 +236,7 @@ export class GroceryClient {
       country: targetCountry(options),
       store: options.store,
       limit: checkedInt("limit", options.limit, 1, MAX_COMPARE_LIMIT),
+      recovery: options.recovery,
       ...priceFilters(options),
       include: options.include,
       postcode: options.postcode,
@@ -261,6 +264,7 @@ export class GroceryClient {
       area: options.area,
       country: targetCountry(options),
       limit: checkedInt("limit", options.limit, 1, MAX_SEARCH_LIMIT),
+      recovery: options.recovery,
       ...priceFilters(options),
       include: options.include,
       postcode: options.postcode,
@@ -314,7 +318,7 @@ export class GroceryClient {
         code: "invalid_barcode",
       });
     }
-    const qs = buildQuery({ area: options.area, ...priceFilters(options) });
+    const qs = buildQuery({ area: options.area, store: options.store, ...priceFilters(options) });
     return this.request<BarcodeResponse>(
       "GET",
       `/barcode/${encodeURIComponent(trimmed)}${qs}`,
@@ -612,7 +616,7 @@ export class GroceryClient {
         code,
         rateLimit,
         details,
-        retryAfterSeconds: parseRetryAfterSeconds(response.headers),
+        retryAfterSeconds: rateLimit.retryAfterSeconds ?? null,
         resetsAt: body.error?.resets_at ?? body.resets_at,
         upgradeUrl: body.error?.upgrade_url ?? body.upgrade_url,
         planUrl: body.error?.plan_url ?? body.plan_url,

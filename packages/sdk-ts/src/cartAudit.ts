@@ -87,6 +87,7 @@ function toBasketLineOffer(
     storeName: offer.storeName || STORE_NAMES[offer.store as StoreSlug] || offer.store,
     productId: offer.productId,
     sourceKind: offer.sourceKind,
+    sourceAttribution: offer.sourceAttribution,
     observedAt: offer.observedAt === undefined ? offer.priceObservedAt : offer.observedAt,
     fetchedAt: offer.fetchedAt,
     cacheStatus: offer.cacheStatus,
@@ -207,7 +208,7 @@ export async function auditCart(
     for (let i = 0; i < unique.length; i += 5) {
       await Promise.all(unique.slice(i, i + 5).map(async (query) => {
         comparisons.set(query, await client.compare(query, {
-          ...location, ...request, store: retailers?.join(","), limit: 5,
+          ...location, ...request, store: retailers?.join(","), limit: 5, recovery: false,
         }));
       }));
     }
@@ -358,7 +359,10 @@ export async function auditCart(
   if (responses.length > 1) {
     rateLimit.creditsCharged = responses.every((res) => res.rateLimit.creditsCharged != null)
       ? responses.reduce((total, res) => total + res.rateLimit.creditsCharged!, 0) : null;
-    rateLimit.creditsRefunded = responses.every((res) => res.rateLimit.creditsRefunded);
+    rateLimit.creditsRefunded = responses.some((res) => res.rateLimit.creditsRefunded);
+    rateLimit.creditsReturned = responses.some((res) => res.rateLimit.creditsReturned != null)
+      && responses.every((res) => !res.rateLimit.creditsRefunded || res.rateLimit.creditsReturned != null)
+      ? responses.reduce((total, res) => total + (res.rateLimit.creditsReturned ?? 0), 0) : undefined;
     rateLimit.refundPending = responses.some((res) => res.rateLimit.refundPending);
     if (!responses.every((res) => res.rateLimit.creditStatus === rateLimit.creditStatus)) delete rateLimit.creditStatus;
   }

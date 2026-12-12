@@ -21,10 +21,10 @@ Change `cursor` to the name in the first column. The command prints configuratio
 | `codex` | `~/.codex/config.toml` | Start Codex with `AZLABS_API_KEY` set. The table forwards it by name. |
 | `windsurf` | `~/.codeium/windsurf/mcp_config.json` | Launch with the key in the server's environment. |
 
-For a registry installation, use the same argument with the pinned npm launcher. On Windows, if your client cannot launch `npx` directly, use the local build above.
+For recovery details and price history, use this source build. The npm 1.0.0 server predates these features.
 
 ```sh
-npx -y @azlabsai/groceries-mcp@1.1.0 install codex --npx
+node packages/mcp/dist/cli.js install codex
 ```
 
 ## Check the connection

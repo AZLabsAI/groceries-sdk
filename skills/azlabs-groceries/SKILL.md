@@ -103,13 +103,14 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 - `cheapestStores` means lowest price among confirmed in-stock offers. `lowestPriceStores` also includes stores with unknown stock (Woolworths and Shoprite do not publish stock). Say which one you mean.
 - For barcodes, read `lookup.retailers` before saying a store does not carry an item. `unverifiable`, `not_searched` and `not_in_plan` do not mean out of range.
 - Link to the retailer product page from `url`. The API never takes orders.
-- Baskets take at most 15 items. Only `X-AZL-Credits-Refunded: 1` confirms a refund. A pending refund may still reserve credits.
+- No usable requested price on a live lookup costs zero after settlement. A usable unpaired listing can still be charged. Live baskets take up to 15 lines and charge only priced lines. Check both `creditsCharged` and `creditsReturned` because a refund can be partial. A pending refund may still reserve credits. On HTTP 429 wait for `Retry-After`, including `attempt_limit_reached`.
+- Check `recovery.reason` and `message`. Display `recovery.alternatives.products` under their own retailers and identify previews. Keep `lastKnownPrices` separate with the original date and unknown current stock. Preserve `sourceAttribution` and never rank either group as requested prices. Use `--no-recovery` on search or compare to omit both. Missing prices do not prove a retailer lacks the item.
 - Use one `--retailers pnp,checkers` request. Compare accepts 1–10 and search 1–20 results per retailer. Use `--require-exact` with a postcode or store ID for strict location matching. Cap age with `--max-cache-age-seconds` (0–86400) and `--max-observation-age-days` (0–365).
 - Inspect `offerTerms` and `priceStatus`. Never quote complete-basket savings from partial results, reference prices, unknown stock, substitutes or conditional member prices. Compare product subtotals before delivery. Use `currency` even for amounts ending in `Zar`.
 
 ## 5. Optional: MCP server
 
-Use `npx -y @azlabsai/groceries-mcp@1.1.0 install claude-code --npx` for the registry release. To build from source with Node 22+ and print a local client configuration, run the following commands.
+Use the source build with Node 22+ for history and recovery details. The npm 1.0.0 server predates these features.
 
 ```bash
 git clone https://github.com/AZLabsAI/groceries-sdk.git
@@ -124,7 +125,7 @@ Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 
 ## 6. SDKs
 
-TypeScript works with Node 18+, Edge, Workers and browsers. Install with `npm install @azlabsai/groceries@1.1.0`.
+TypeScript works with Node 18+, Edge, Workers and browsers. Use the source build above for recovery fields. The npm 1.0.0 SDK predates these features.
 
 ```ts
 import { createGroceryClient } from "@azlabsai/groceries";
@@ -134,10 +135,10 @@ const res = await groceries.compare("2L Coke", { area: "western-cape" });
 console.log(res.matches[0]?.cheapestStores, res.rateLimit.remaining);
 ```
 
-For Python 3.10+ install the matching SDK.
+With Python 3.10+ use the 1.0.2 source client for recovery metadata. The PyPI 1.0.1 parser ignores these fields.
 
 ```bash
-python -m pip install azlabs-groceries==1.0.1
+python -m pip install ./packages/sdk-py
 ```
 
 ```python

@@ -1,4 +1,4 @@
-import type { RateLimitInfo } from "./types";
+import type { ApiErrorBody, GroceryRecovery, RateLimitInfo } from "./types";
 
 export interface AzLabsErrorOptions {
   status: number;
@@ -13,6 +13,7 @@ export class AzLabsError extends Error {
   public readonly code: string;
   public readonly rateLimit?: RateLimitInfo;
   public readonly details?: Record<string, unknown>;
+  public readonly recovery?: GroceryRecovery;
 
   constructor(message: string, options: AzLabsErrorOptions) {
     super(message, options.cause !== undefined ? { cause: options.cause } : undefined);
@@ -21,6 +22,7 @@ export class AzLabsError extends Error {
     this.code = options.code;
     this.rateLimit = options.rateLimit;
     this.details = options.details;
+    this.recovery = (options.details as ApiErrorBody | undefined)?.recovery;
     Object.setPrototypeOf(this, new.target.prototype);
   }
 }

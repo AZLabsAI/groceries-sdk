@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
+from .models import GroceryRecovery
 
 if TYPE_CHECKING:
     from .models import RateLimitInfo
@@ -24,6 +25,7 @@ class AzLabsError(Exception):
         self.code = code
         self.rate_limit = rate_limit
         self.details = details or {}
+        self.recovery = GroceryRecovery.from_dict(self.details.get("recovery"))
 
 
 class AzLabsAuthError(AzLabsError):
@@ -50,7 +52,7 @@ class AzLabsAuthError(AzLabsError):
 
 
 class AzLabsRateLimitError(AzLabsError):
-    """Raised on HTTP 429 when daily or monthly request allowance is exhausted."""
+    """Raised on HTTP 429, including the independent short-term attempt limit."""
 
     def __init__(
         self,

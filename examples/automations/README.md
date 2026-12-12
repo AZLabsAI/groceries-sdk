@@ -30,6 +30,8 @@ Run `zapier-platform validate` in the project. Connect the app with your key in 
 
 ## Check your results
 
+When a retailer has no usable price, inspect `recovery.reason` and `recovery.message`. Treat `recovery.alternatives.products` as offers from other retailers. Keep `lastKnownPrices` in a historical column with each record's store and date. Preserve `sourceAttribution` with the price. Neither list belongs in price alerts based on current matches.
+
 [This synthetic example](./compare.synthetic.json) shows why stock matters. The cheaper offer has unknown stock and another retailer timed out. A workflow should flag the comparison as partial, retain both offers and avoid claiming the cheaper one is in stock.
 
 - `cheapestStores` covers confirmed stock. `lowestPriceStores` also considers offers with unknown stock. Treat missing prices as missing and label `memberPrice` separately.

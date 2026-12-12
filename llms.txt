@@ -21,6 +21,8 @@ The CLI `history` command and MCP `get_grocery_price_history` tool read stored p
 
 ## Reading prices
 
+Use source builds for recovery metadata. npm 1.0.0 and PyPI 1.0.1 predate these client features. Keep `recovery.alternatives` and `lastKnownPrices` out of requested matches, preserve `sourceAttribution`, and label the actual store, sample previews and historical dates. Opt out with `recovery=false` or `--no-recovery` for compare and search. Empty live lookups settle at zero. Check both charged and returned credits on partial baskets. Respect Retry-After on HTTP 429.
+
 Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
 
 ## Official Packages

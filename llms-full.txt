@@ -63,6 +63,8 @@ Default: `western-cape`. Valid enum values:
 
 ## Price sources and locations
 
+Use source builds for recovery fields. The npm 1.0.0 packages and PyPI 1.0.1 predate them. Check `recovery.reason` and `recovery.message`. Keep `recovery.alternatives.products` under their own retailer names, label previews, and treat `lastKnownPrices` as historical only. Preserve `sourceAttribution` and never rank these groups as requested prices. Omit them with `recovery=false` or CLI `--no-recovery` on search and compare.
+
 Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
 
 Treat `sample` as an example and `unknown` as unverified. For a retailer with `sourceKind: mixed`, check each individual offer. Basket line items include the same evidence. Use `--postcode` and `--store-id` in the CLI, `postcode` and `storeId` in TypeScript and MCP, or `postcode` and `store_id` in Python.
@@ -100,7 +102,7 @@ Returns supported retailers, capabilities, and `includedInPlan` flags. Consumes 
 ### 6. `POST /optimize-basket`
 Optimize 1 to 15 items (strings or `{ query, quantity }`) across retailers.
 - JSON body: `{ items, country?, area?, postcode?, store_id?, include?, includeDeliveryFees?, byStoreByItem? }`.
-- Costs 1 request per item for live baskets; 1 request total when `byStoreByItem` is supplied.
+- Live baskets reserve one credit per line and charge only priced lines. Caller-supplied `byStoreByItem` uses one credit total.
 - Returns: `OptimizeBasketResponse` (`mode`, `items`, `singleStoreOptions`, `optimalSplitBasket`, `area`, `pricedAt`, `locations`, `errors`, `fetchedAt`, `notices`).
 
 ### 7. `POST /compare-payload`
@@ -128,10 +130,10 @@ Response headers:
 - `X-AZL-Monthly-Remaining`, requests remaining this month
 - `X-AZL-Monthly-Limit`, monthly request allowance
 - `X-AZL-Monthly-Reset`, ISO timestamp for monthly reset
-- `X-AZL-Credits-Refunded`, `"1"` when a failed or plan-uncovered request was refunded
+- `X-AZL-Credits-Refunded` is `1` for a confirmed full or partial refund. Read the count from `X-AZL-Credits-Returned`. Empty live lookups settle at zero credits.
 - `X-AZL-Credit-Status` distinguishes confirmed charges and refunds from pending operations. `X-AZL-Refund-Pending: 1` means the refund is unconfirmed.
 - `X-AZL-Credits-Charged`, credits deducted (e.g. for multi-item live baskets)
-- `Retry-After`, seconds until quota reset on `429`
+- `Retry-After` gives seconds to wait on HTTP 429. The separate `attempt_limit_reached` limit can apply with plan credits remaining.
 
 Error JSON shape: `{ "error": { "code": "...", "message": "..." } }`.
 

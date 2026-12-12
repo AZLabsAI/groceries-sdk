@@ -259,7 +259,7 @@ describe("@azlabsai/groceries-mcp server", () => {
       // Call all 6 tools
       const compareRes = await mcpClient.callTool({
         name: "compare_grocery_prices",
-        arguments: { query: "2L Coke", area: "western-cape", postcode: "7708", storeId: "WC18" },
+        arguments: { query: "2L Coke", area: "western-cape", postcode: "7708", storeId: "WC18", recovery: false },
       });
       expect(compareRes.isError).toBeFalsy();
       expect(getTextContent(compareRes)).toContain("R25.99");
@@ -268,12 +268,14 @@ describe("@azlabsai/groceries-mcp server", () => {
       expect(summary).toContain("Advertised promotion · STALE cache (500s old) · Western Cape feed");
       expect(summary).toContain("checkers (reference): Rondebosch");
       expect(String(mockFetch.mock.lastCall?.[0])).toContain("store_id=WC18");
+      expect(String(mockFetch.mock.lastCall?.[0])).toContain("recovery=false");
 
       const searchRes = await mcpClient.callTool({
         name: "search_grocery_products",
-        arguments: { query: "Jungle Oats", store: "checkers" },
+        arguments: { query: "Jungle Oats", store: "checkers", recovery: false },
       });
       expect(getTextContent(searchRes)).toContain("chk-101");
+      expect(String(mockFetch.mock.lastCall?.[0])).toContain("recovery=false");
       expect(getTextContent(searchRes).split("```json")[0]).toContain("Historical observation · observed 2026-02-12 · retrieved 2026-12-12T00:00:00Z");
 
       const barcodeRes = await mcpClient.callTool({

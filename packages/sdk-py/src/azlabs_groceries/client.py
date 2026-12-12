@@ -84,6 +84,8 @@ def parse_rate_limit_headers(headers: httpx.Headers) -> RateLimitInfo:
         monthly_reset=monthly_reset,
         credits_refunded=credits_refunded,
         credits_charged=credits_charged,
+        credits_returned=_parse_int_header(headers, "x-azl-credits-returned"),
+        retry_after_seconds=_parse_retry_after(headers),
         credit_status=headers.get("x-azl-credit-status"),
         refund_pending=headers.get("x-azl-refund-pending") == "1",
     )
@@ -166,7 +168,7 @@ def _build_http_error(
             code=code,
             rate_limit=rate_limit,
             details=payload,
-            retry_after_seconds=_parse_retry_after(response.headers),
+            retry_after_seconds=rate_limit.retry_after_seconds,
             resets_at=err_obj.get("resets_at") or payload.get("resets_at"),
             upgrade_url=err_obj.get("upgrade_url") or payload.get("upgrade_url"),
             plan_url=err_obj.get("plan_url") or payload.get("plan_url"),
@@ -432,6 +434,7 @@ class GroceryClient(_BaseGroceryClient):
         self,
         query: str,
         *,
+        recovery: bool | None = None,
         country: CountryCode | str | None = None,
         store: str | None = None,
         area: AreaSlug | str | None = None,
@@ -456,6 +459,7 @@ class GroceryClient(_BaseGroceryClient):
                 "store": store,
                 "area": area,
                 "limit": _bounded("limit", limit, 1, 10),
+                "recovery": recovery,
                 "include": include,
                 "postcode": postcode,
                 "store_id": store_id,
@@ -467,6 +471,7 @@ class GroceryClient(_BaseGroceryClient):
         self,
         query: str,
         *,
+        recovery: bool | None = None,
         store: SearchStoreFilter | str | None = None,
         country: CountryCode | str | None = None,
         area: AreaSlug | str | None = None,
@@ -491,6 +496,7 @@ class GroceryClient(_BaseGroceryClient):
                 "country": _target_country(country, store),
                 "area": area,
                 "limit": _bounded("limit", limit, 1, 20),
+                "recovery": recovery,
                 "include": include,
                 "postcode": postcode,
                 "store_id": store_id,
@@ -534,6 +540,7 @@ class GroceryClient(_BaseGroceryClient):
         self,
         ean: str,
         *,
+        store: str | None = None,
         area: AreaSlug | str | None = None,
         max_observation_age_days: int | None = None,
         max_cache_age_seconds: int | None = None,
@@ -547,7 +554,7 @@ class GroceryClient(_BaseGroceryClient):
         data, rate_limit = self._request(
             "GET",
             f"/barcode/{quote(trimmed, safe='')}",
-            params={"area": area, **_price_filters(max_observation_age_days, max_cache_age_seconds)},
+            params={"area": area, "store": store, **_price_filters(max_observation_age_days, max_cache_age_seconds)},
         )
         return BarcodeResponse.from_dict(data, rate_limit)
 
@@ -772,6 +779,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
         self,
         query: str,
         *,
+        recovery: bool | None = None,
         country: CountryCode | str | None = None,
         store: str | None = None,
         area: AreaSlug | str | None = None,
@@ -796,6 +804,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
                 "store": store,
                 "area": area,
                 "limit": _bounded("limit", limit, 1, 10),
+                "recovery": recovery,
                 "include": include,
                 "postcode": postcode,
                 "store_id": store_id,
@@ -807,6 +816,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
         self,
         query: str,
         *,
+        recovery: bool | None = None,
         store: SearchStoreFilter | str | None = None,
         country: CountryCode | str | None = None,
         area: AreaSlug | str | None = None,
@@ -831,6 +841,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
                 "country": _target_country(country, store),
                 "area": area,
                 "limit": _bounded("limit", limit, 1, 20),
+                "recovery": recovery,
                 "include": include,
                 "postcode": postcode,
                 "store_id": store_id,
@@ -874,6 +885,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
         self,
         ean: str,
         *,
+        store: str | None = None,
         area: AreaSlug | str | None = None,
         max_observation_age_days: int | None = None,
         max_cache_age_seconds: int | None = None,
@@ -887,7 +899,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
         data, rate_limit = await self._request(
             "GET",
             f"/barcode/{quote(trimmed, safe='')}",
-            params={"area": area, **_price_filters(max_observation_age_days, max_cache_age_seconds)},
+            params={"area": area, "store": store, **_price_filters(max_observation_age_days, max_cache_age_seconds)},
         )
         return BarcodeResponse.from_dict(data, rate_limit)
 

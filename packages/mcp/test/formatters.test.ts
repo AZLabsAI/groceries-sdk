@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import type {
   BarcodeResponse,
   CompareResponse,
@@ -10,6 +11,7 @@ import {
   formatBarcodeResult,
   formatBasketResult,
   formatCompareResult,
+  formatSearchResult,
 } from "../src/formatters";
 
 const sampleRateLimit: RateLimitInfo = {
@@ -23,6 +25,33 @@ const sampleRateLimit: RateLimitInfo = {
 };
 
 describe("@azlabsai/groceries-mcp formatters", () => {
+  it("keeps previews and last-known prices outside the requested offer rankings", () => {
+    const fixture = JSON.parse(readFileSync(new URL("../../sdk-py/tests/recovery.json", import.meta.url), "utf8"));
+    const result = { ...fixture, rateLimit: { ...sampleRateLimit, creditsRefunded: true, creditsReturned: 1, creditsCharged: 0 } };
+    for (const formatter of [formatCompareResult, formatSearchResult]) {
+      const text = formatter(result, "FR").split("```json")[0]!;
+      expect(text).toContain("Alternative (fr_other)");
+      expect(text).toContain("Example source credit");
+      expect(text).toContain("preview only");
+      expect(text).toContain("Last-known prices");
+      expect(text).toContain("current stock unknown");
+      expect(text).toContain("0 credits charged | 1 credit returned");
+      expect(text).not.toMatch(/Cheapest|Lowest price|Saving:/);
+    }
+  });
+
+  it.each([0, 1])("labels a basket with %i of two lines and separate credit counts", (found) => {
+    const result: WithRateLimit<OptimizeBasketResponse> = {
+      mode: "live-compute", items: [], errors: {}, singleStoreOptions: [],
+      optimalSplitBasket: { itemsFound: found, itemsRequested: 2, storesUsed: [], lineItems: [],
+        totalZar: found * 7, deliveryFeesZar: 0, subtotalZar: found * 7, savingsVsBestSingleStoreZar: 0 },
+      rateLimit: { ...sampleRateLimit, creditsCharged: found, creditsRefunded: true, creditsReturned: 2 - found },
+    };
+    const text = formatBasketResult(result).split("```json")[0]!;
+    expect(text).toContain(found ? "Partial basket" : "Basket total unavailable");
+    expect(text).toContain(found ? "1 credit charged | 1 credit returned" : "0 credits charged | 2 credits returned");
+    expect(text).not.toContain("Optimal Split Basket");
+  });
   it("preserves ZAR prices, pricedAt, buy links, and calls out cheapestStores vs lowestPriceStores differences", () => {
     const response: WithRateLimit<CompareResponse> = {
       query: "2L Coke",
