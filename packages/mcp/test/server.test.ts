@@ -30,9 +30,12 @@ function getTextContent(result: Record<string, unknown>): string {
 }
 
 describe("@azlabsai/groceries-mcp server", () => {
-  it("registers all 9 tools and 2 resources and executes mocked tool calls cleanly", async () => {
+  it("registers all 10 tools and 2 resources and executes mocked tool calls cleanly", async () => {
     const mockFetch = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input));
+      if (url.pathname.endsWith("/price-history")) {
+        return mockResponse({ country: "ZA", currency: "ZAR", stores: ["pnp"], from: "2026-01-01", to: "2026-01-31", points: [], truncated: false });
+      }
       if (url.pathname.endsWith("/compare")) {
         return mockResponse({
           query: url.searchParams.get("q") ?? "",
@@ -199,6 +202,7 @@ describe("@azlabsai/groceries-mcp server", () => {
       expect(tools.map((t) => t.name).sort()).toEqual([
         "audit_grocery_cart",
         "compare_grocery_prices",
+        "get_grocery_price_history",
         "get_grocery_product",
         "get_grocery_starters",
         "list_grocery_stores",
@@ -220,6 +224,21 @@ describe("@azlabsai/groceries-mcp server", () => {
       const openapiJson = JSON.parse(openapiText) as { openapi: string; paths: Record<string, unknown> };
       expect(openapiJson.openapi).toBe("3.1.0");
       expect(Object.keys(openapiJson.paths)).toContain("/compare");
+      expect(Object.keys(openapiJson.paths)).toContain("/price-history");
+      expect(Object.keys(openapiJson.paths)).toContain("/watchlists");
+      const historyName = "get_grocery_price_history";
+      expect(tools.find((t) => t.name === historyName)?.annotations?.readOnlyHint).toBe(true);
+      const ambiguous = await mcpClient.callTool({ name: historyName, arguments: { query: "milk", productId: "fixture" } });
+      expect(ambiguous.isError).toBe(true);
+      expect(mockFetch).not.toHaveBeenCalled();
+      const historyResult = await mcpClient.callTool({
+        name: historyName, arguments: { query: "milk", store: "pnp", from: "2026-01-01", to: "2026-01-31" },
+      });
+      expect(historyResult.isError).toBeFalsy();
+      expect(historyResult.structuredContent).toMatchObject({ points: [], truncated: false });
+      expect(getTextContent(historyResult)).toContain("No stored prices");
+      expect(String(mockFetch.mock.lastCall?.[0])).toContain("/price-history?q=milk&store=pnp&from=2026-01-01&to=2026-01-31");
+      expect(mockFetch.mock.lastCall?.[1]?.method).toBe("GET");
 
       const guideRes = await mcpClient.readResource({ uri: "azlabs://grocery/guide" });
       const guideText = (guideRes.contents[0] as { text: string }).text;
@@ -462,7 +481,7 @@ Cart total R89.98
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(9);
+      expect(tools).toHaveLength(10);
 
       const stores = await client.callTool({ name: "list_grocery_stores", arguments: {} });
       expect(stores.isError).toBeFalsy();

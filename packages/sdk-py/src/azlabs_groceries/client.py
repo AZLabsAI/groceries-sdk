@@ -4,7 +4,7 @@ import asyncio
 import random
 import time
 from email.utils import parsedate_to_datetime
-from typing import Any, Mapping, Sequence
+from typing import Any, Literal, Mapping, Sequence
 from urllib.parse import quote
 
 import httpx
@@ -29,6 +29,16 @@ from .errors import (
     AzLabsNotFoundError,
     AzLabsRateLimitError,
     AzLabsValidationError,
+)
+from .insights import (
+    DeleteWatchlistResponse,
+    GroceryWatchlist,
+    PriceHistoryResponse,
+    WatchSelection,
+    WatchlistResponse,
+    WatchlistsResponse,
+    history_params,
+    watchlist_payload,
 )
 from .models import (
     BarcodeResponse,
@@ -295,7 +305,9 @@ class GroceryClient(_BaseGroceryClient):
         cleaned_params = _clean_params(params or {})
         last_error: Exception | None = None
 
-        for attempt in range(self._max_retries + 1):
+        # A write may have committed even when its response is lost.
+        retries = 0 if path == "/watchlists" and method != "GET" else self._max_retries
+        for attempt in range(retries + 1):
             try:
                 response = self._client.request(
                     method,
@@ -310,7 +322,7 @@ class GroceryClient(_BaseGroceryClient):
                     status=0,
                     code="timeout" if isinstance(exc, httpx.TimeoutException) else "network_error",
                 )
-                if attempt < self._max_retries:
+                if attempt < retries:
                     delay = _compute_backoff(self._retry_delay, attempt)
                     if delay > 0:
                         time.sleep(delay)
@@ -325,7 +337,7 @@ class GroceryClient(_BaseGroceryClient):
                 return payload, rate_limit
 
             err = _build_http_error(response, payload, rate_limit)
-            if response.status_code >= 500 and attempt < self._max_retries:
+            if response.status_code >= 500 and attempt < retries:
                 last_error = err
                 delay = _compute_backoff(self._retry_delay, attempt)
                 if delay > 0:
@@ -334,6 +346,63 @@ class GroceryClient(_BaseGroceryClient):
             raise err
 
         raise last_error or AzLabsError("Request failed after retries.")
+
+    def get_price_history(
+        self, *, q: str | None = None, product_id: str | None = None,
+        country: CountryCode | str | None = None, store: str | None = None,
+        area: AreaSlug | str | None = None, size: str | None = None,
+        price_location: str | None = None, from_date: str | None = None,
+        to_date: str | None = None, limit: int | None = None,
+    ) -> PriceHistoryResponse:
+        """Read stored prices using either a name fragment or an exact product ID."""
+        params = history_params(q, product_id, country, store, area, size, price_location, from_date, to_date, limit)
+        data, rate_limit = self._request("GET", "/price-history", params=params)
+        return PriceHistoryResponse.from_dict(data, rate_limit)
+
+    def list_watchlists(self) -> WatchlistsResponse:
+        data, rate_limit = self._request("GET", "/watchlists")
+        return WatchlistsResponse.from_dict(data, rate_limit)
+
+    def create_watchlist(
+        self, name: str, *,
+        items: Sequence[WatchSelection] | None = None, enabled: bool | None = None,
+        interval_hours: Literal[6, 12, 24] | None = None, price_drop: bool | None = None,
+        drop_percent: int | None = None, promotion: bool | None = None, restock: bool | None = None,
+        webhook_enabled: bool | None = None, webhook_revision: str | None = None,
+    ) -> WatchlistResponse:
+        """New lists are paused unless explicitly enabled."""
+        body = watchlist_payload(
+            name=name, items=items, enabled=enabled, interval_hours=interval_hours,
+            price_drop=price_drop, drop_percent=drop_percent, promotion=promotion, restock=restock,
+            webhook_enabled=webhook_enabled, webhook_revision=webhook_revision,
+        )
+        data, rate_limit = self._request("POST", "/watchlists", json_body=body)
+        return WatchlistResponse(GroceryWatchlist.from_dict(data["watchlist"]), rate_limit)
+
+    def update_watchlist(
+        self, watchlist_id: str, *, name: str | None = None, expected_updated_at: str | None = None,
+        items: Sequence[WatchSelection] | None = None, enabled: bool | None = None,
+        interval_hours: Literal[6, 12, 24] | None = None, price_drop: bool | None = None,
+        drop_percent: int | None = None, promotion: bool | None = None, restock: bool | None = None,
+        webhook_enabled: bool | None = None, webhook_revision: str | None = None,
+    ) -> WatchlistResponse:
+        """Omit items to preserve products. Sending items replaces all products."""
+        body = watchlist_payload(
+            watchlist_id=watchlist_id, expected_updated_at=expected_updated_at,
+            name=name, items=items, enabled=enabled, interval_hours=interval_hours,
+            price_drop=price_drop, drop_percent=drop_percent, promotion=promotion, restock=restock,
+            webhook_enabled=webhook_enabled, webhook_revision=webhook_revision,
+        )
+        data, rate_limit = self._request("PATCH", "/watchlists", json_body=body)
+        return WatchlistResponse(GroceryWatchlist.from_dict(data["watchlist"]), rate_limit)
+
+    def delete_watchlist(
+        self, watchlist_id: str, *, expected_updated_at: str | None = None,
+    ) -> DeleteWatchlistResponse:
+        """Delete the selected list, its products and associated alerts."""
+        body = watchlist_payload(watchlist_id=watchlist_id, expected_updated_at=expected_updated_at)
+        data, rate_limit = self._request("DELETE", "/watchlists", json_body=body)
+        return DeleteWatchlistResponse(data["deleted"], rate_limit)
 
     def compare(
         self,
@@ -558,7 +627,9 @@ class AsyncGroceryClient(_BaseGroceryClient):
         cleaned_params = _clean_params(params or {})
         last_error: Exception | None = None
 
-        for attempt in range(self._max_retries + 1):
+        # A write may have committed even when its response is lost.
+        retries = 0 if path == "/watchlists" and method != "GET" else self._max_retries
+        for attempt in range(retries + 1):
             try:
                 response = await self._client.request(
                     method,
@@ -573,7 +644,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
                     status=0,
                     code="timeout" if isinstance(exc, httpx.TimeoutException) else "network_error",
                 )
-                if attempt < self._max_retries:
+                if attempt < retries:
                     delay = _compute_backoff(self._retry_delay, attempt)
                     if delay > 0:
                         await asyncio.sleep(delay)
@@ -588,7 +659,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
                 return payload, rate_limit
 
             err = _build_http_error(response, payload, rate_limit)
-            if response.status_code >= 500 and attempt < self._max_retries:
+            if response.status_code >= 500 and attempt < retries:
                 last_error = err
                 delay = _compute_backoff(self._retry_delay, attempt)
                 if delay > 0:
@@ -597,6 +668,63 @@ class AsyncGroceryClient(_BaseGroceryClient):
             raise err
 
         raise last_error or AzLabsError("Request failed after retries.")
+
+    async def get_price_history(
+        self, *, q: str | None = None, product_id: str | None = None,
+        country: CountryCode | str | None = None, store: str | None = None,
+        area: AreaSlug | str | None = None, size: str | None = None,
+        price_location: str | None = None, from_date: str | None = None,
+        to_date: str | None = None, limit: int | None = None,
+    ) -> PriceHistoryResponse:
+        """Read stored prices using either a name fragment or an exact product ID."""
+        params = history_params(q, product_id, country, store, area, size, price_location, from_date, to_date, limit)
+        data, rate_limit = await self._request("GET", "/price-history", params=params)
+        return PriceHistoryResponse.from_dict(data, rate_limit)
+
+    async def list_watchlists(self) -> WatchlistsResponse:
+        data, rate_limit = await self._request("GET", "/watchlists")
+        return WatchlistsResponse.from_dict(data, rate_limit)
+
+    async def create_watchlist(
+        self, name: str, *,
+        items: Sequence[WatchSelection] | None = None, enabled: bool | None = None,
+        interval_hours: Literal[6, 12, 24] | None = None, price_drop: bool | None = None,
+        drop_percent: int | None = None, promotion: bool | None = None, restock: bool | None = None,
+        webhook_enabled: bool | None = None, webhook_revision: str | None = None,
+    ) -> WatchlistResponse:
+        """New lists are paused unless explicitly enabled."""
+        body = watchlist_payload(
+            name=name, items=items, enabled=enabled, interval_hours=interval_hours,
+            price_drop=price_drop, drop_percent=drop_percent, promotion=promotion, restock=restock,
+            webhook_enabled=webhook_enabled, webhook_revision=webhook_revision,
+        )
+        data, rate_limit = await self._request("POST", "/watchlists", json_body=body)
+        return WatchlistResponse(GroceryWatchlist.from_dict(data["watchlist"]), rate_limit)
+
+    async def update_watchlist(
+        self, watchlist_id: str, *, name: str | None = None, expected_updated_at: str | None = None,
+        items: Sequence[WatchSelection] | None = None, enabled: bool | None = None,
+        interval_hours: Literal[6, 12, 24] | None = None, price_drop: bool | None = None,
+        drop_percent: int | None = None, promotion: bool | None = None, restock: bool | None = None,
+        webhook_enabled: bool | None = None, webhook_revision: str | None = None,
+    ) -> WatchlistResponse:
+        """Omit items to preserve products. Sending items replaces all products."""
+        body = watchlist_payload(
+            watchlist_id=watchlist_id, expected_updated_at=expected_updated_at,
+            name=name, items=items, enabled=enabled, interval_hours=interval_hours,
+            price_drop=price_drop, drop_percent=drop_percent, promotion=promotion, restock=restock,
+            webhook_enabled=webhook_enabled, webhook_revision=webhook_revision,
+        )
+        data, rate_limit = await self._request("PATCH", "/watchlists", json_body=body)
+        return WatchlistResponse(GroceryWatchlist.from_dict(data["watchlist"]), rate_limit)
+
+    async def delete_watchlist(
+        self, watchlist_id: str, *, expected_updated_at: str | None = None,
+    ) -> DeleteWatchlistResponse:
+        """Delete the selected list, its products and associated alerts."""
+        body = watchlist_payload(watchlist_id=watchlist_id, expected_updated_at=expected_updated_at)
+        data, rate_limit = await self._request("DELETE", "/watchlists", json_body=body)
+        return DeleteWatchlistResponse(data["deleted"], rate_limit)
 
     async def compare(
         self,

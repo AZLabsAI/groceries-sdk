@@ -30,6 +30,8 @@ const REQUIRED_PATHS = [
   "/stores",
   "/optimize-basket",
   "/compare-payload",
+  "/price-history",
+  "/watchlists",
 ];
 
 const REQUIRED_SCHEMAS = [
@@ -79,6 +81,13 @@ function validateOpenApiSpec(spec) {
     }
   }
   const schemas = spec.components?.schemas ?? {};
+  for (const operation of ["get", "post", "patch", "delete"]) {
+    if (!paths["/watchlists"][operation]) throw new Error(`Missing /watchlists ${operation}`);
+  }
+  const point = paths["/price-history"].get?.responses?.["200"]?.content?.["application/json"]?.schema?.properties?.points?.items;
+  for (const field of ["origin", "date", "priceLocation", "sourceKind", "fetchedAt", "observedAt"]) {
+    if (!point?.properties?.[field]) throw new Error(`Missing price history field: ${field}`);
+  }
   for (const schema of REQUIRED_SCHEMAS) {
     if (!schemas[schema]) {
       throw new Error(`OpenAPI spec is missing required schema: ${schema}`);

@@ -1139,6 +1139,1386 @@
           }
         }
       }
+    },
+    "/price-history": {
+      "get": {
+        "operationId": "getGroceryPriceHistory",
+        "summary": "Read dated product prices",
+        "description": "Supply exactly one of productId or q. Results contain this account's captured prices and verified public basket editions. Filter by store, size and priceLocation to isolate a series. The date range is inclusive and defaults to the last 90 days, with up to 366 days allowed. Each successful request costs one credit. Missing days have no observation.",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "country",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "US",
+                "GB",
+                "CA",
+                "AU",
+                "FR",
+                "DE",
+                "NL",
+                "ES",
+                "IE",
+                "NZ",
+                "CH",
+                "SG",
+                "SE",
+                "IT",
+                "AE",
+                "BE",
+                "AT",
+                "NO",
+                "DK",
+                "FI",
+                "IL",
+                "ZA"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "store",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Comma-separated retailer IDs, or all retailers included in your plan."
+            }
+          },
+          {
+            "in": "query",
+            "name": "productId",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 100,
+              "description": "Literal product name fragment."
+            }
+          },
+          {
+            "in": "query",
+            "name": "area",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "western-cape",
+                "gauteng",
+                "kwazulu-natal",
+                "eastern-cape",
+                "free-state",
+                "limpopo",
+                "mpumalanga",
+                "north-west",
+                "northern-cape"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "priceLocation",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 256
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 100
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Newest dates first. Narrow your filters when truncated is true.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "country",
+                    "currency",
+                    "stores",
+                    "from",
+                    "to",
+                    "truncated",
+                    "points"
+                  ],
+                  "properties": {
+                    "country": {
+                      "type": "string",
+                      "enum": [
+                        "US",
+                        "GB",
+                        "CA",
+                        "AU",
+                        "FR",
+                        "DE",
+                        "NL",
+                        "ES",
+                        "IE",
+                        "NZ",
+                        "CH",
+                        "SG",
+                        "SE",
+                        "IT",
+                        "AE",
+                        "BE",
+                        "AT",
+                        "NO",
+                        "DK",
+                        "FI",
+                        "IL",
+                        "ZA"
+                      ]
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "stores": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "from": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "to": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "country",
+                          "currency",
+                          "area",
+                          "priceLocation",
+                          "store",
+                          "productId",
+                          "name",
+                          "size",
+                          "price",
+                          "memberPrice",
+                          "oldPrice",
+                          "promotions",
+                          "stockState",
+                          "sourceKind",
+                          "observedAt",
+                          "fetchedAt",
+                          "date",
+                          "origin",
+                          "basketItemId"
+                        ],
+                        "properties": {
+                          "country": {
+                            "type": "string",
+                            "enum": [
+                              "US",
+                              "GB",
+                              "CA",
+                              "AU",
+                              "FR",
+                              "DE",
+                              "NL",
+                              "ES",
+                              "IE",
+                              "NZ",
+                              "CH",
+                              "SG",
+                              "SE",
+                              "IT",
+                              "AE",
+                              "BE",
+                              "AT",
+                              "NO",
+                              "DK",
+                              "FI",
+                              "IL",
+                              "ZA"
+                            ]
+                          },
+                          "currency": {
+                            "type": "string"
+                          },
+                          "area": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "priceLocation": {
+                            "type": "string"
+                          },
+                          "store": {
+                            "type": "string"
+                          },
+                          "productId": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "size": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "price": {
+                            "type": "number",
+                            "description": "Listed price before any separate member price."
+                          },
+                          "memberPrice": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "oldPrice": {
+                            "type": [
+                              "number",
+                              "null"
+                            ]
+                          },
+                          "promotions": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "stockState": {
+                            "type": "string",
+                            "enum": [
+                              "in_stock",
+                              "out_of_stock",
+                              "unknown"
+                            ]
+                          },
+                          "sourceKind": {
+                            "type": "string",
+                            "enum": [
+                              "catalogue",
+                              "promotion",
+                              "observation"
+                            ]
+                          },
+                          "observedAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          },
+                          "fetchedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "date": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "Source observation day when supplied, otherwise the UTC date of retrieval."
+                          },
+                          "origin": {
+                            "type": "string",
+                            "enum": [
+                              "adapter",
+                              "basket"
+                            ]
+                          },
+                          "basketItemId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid filters or range."
+          },
+          "401": {
+            "description": "Missing or invalid API key."
+          },
+          "403": {
+            "description": "The account cannot access this market or retailer."
+          },
+          "409": {
+            "description": "The plan changed during this request. Retry the request."
+          },
+          "429": {
+            "description": "The daily or monthly allowance is exhausted."
+          },
+          "503": {
+            "description": "Stored prices are temporarily unavailable."
+          }
+        }
+      }
+    },
+    "/watchlists": {
+      "get": {
+        "operationId": "listGroceryWatchlists",
+        "summary": "List your products, alert rules and monitoring limits",
+        "description": "Up to 5 lists of 15 products each. Each active item uses 24 divided by intervalHours checks per day. The separate daily allowance is 5 on Free and 100 on paid plans. Watchlist management and scheduled checks use no API credits. Monitoring requires monitoringEnabled and an enabled list.",
+        "responses": {
+          "200": {
+            "description": "Account watchlists and scheduler configuration.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watchlists": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "enabled": {
+                            "type": "boolean",
+                            "default": false
+                          },
+                          "intervalHours": {
+                            "type": "integer",
+                            "enum": [
+                              6,
+                              12,
+                              24
+                            ],
+                            "default": 24
+                          },
+                          "priceDrop": {
+                            "type": "boolean",
+                            "default": true
+                          },
+                          "dropPercent": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 99,
+                            "default": 1
+                          },
+                          "promotion": {
+                            "type": "boolean",
+                            "default": true
+                          },
+                          "restock": {
+                            "type": "boolean",
+                            "default": true
+                          },
+                          "webhookEnabled": {
+                            "type": "boolean",
+                            "default": false,
+                            "description": "Requires a verified webhook enabled on this account."
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "updatedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "items": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid"
+                                },
+                                "country": {
+                                  "type": "string",
+                                  "enum": [
+                                    "US",
+                                    "GB",
+                                    "CA",
+                                    "AU",
+                                    "FR",
+                                    "DE",
+                                    "NL",
+                                    "ES",
+                                    "IE",
+                                    "NZ",
+                                    "CH",
+                                    "SG",
+                                    "SE",
+                                    "IT",
+                                    "AE",
+                                    "BE",
+                                    "AT",
+                                    "NO",
+                                    "DK",
+                                    "FI",
+                                    "IL",
+                                    "ZA"
+                                  ],
+                                  "default": "ZA"
+                                },
+                                "store": {
+                                  "type": "string"
+                                },
+                                "productId": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+                                },
+                                "area": {
+                                  "type": "string",
+                                  "description": "South African province slug with exact pricing. Defaults to western-cape in ZA."
+                                },
+                                "size": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "priceLocation": {
+                                  "type": "string",
+                                  "maxLength": 240
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "createdAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "nextCheckAt": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "lastCheckedAt": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ],
+                                  "format": "date-time"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "country",
+                                "store",
+                                "productId",
+                                "area",
+                                "size",
+                                "priceLocation",
+                                "name",
+                                "createdAt",
+                                "nextCheckAt",
+                                "lastCheckedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "enabled",
+                          "intervalHours",
+                          "priceDrop",
+                          "dropPercent",
+                          "promotion",
+                          "restock",
+                          "webhookEnabled",
+                          "createdAt",
+                          "updatedAt",
+                          "items"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "monitoringEnabled": {
+                      "type": "boolean"
+                    },
+                    "webhookOrigin": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "Verified destination origin, null when disabled."
+                    },
+                    "webhookRevision": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "limits": {
+                      "type": "object",
+                      "properties": {
+                        "lists": {
+                          "type": "integer"
+                        },
+                        "itemsPerList": {
+                          "type": "integer"
+                        },
+                        "intervals": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer"
+                          }
+                        },
+                        "checksPerDay": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "lists",
+                        "itemsPerList",
+                        "intervals",
+                        "checksPerDay"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "watchlists",
+                    "monitoringEnabled",
+                    "webhookOrigin",
+                    "webhookRevision",
+                    "limits"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid grocery API key."
+          },
+          "403": {
+            "description": "Verify your account or choose a market and catalogue retailer covered by your plan."
+          },
+          "503": {
+            "description": "Watchlists are temporarily unavailable."
+          }
+        }
+      },
+      "post": {
+        "operationId": "createGroceryWatchlist",
+        "summary": "Create a paused or active watchlist",
+        "description": "Choose exact catalogue products from your authenticated searches in the past 30 days. Use a default location or a supported South African area. Monitoring starts only with enabled=true. Alerts appear in your account inbox. Restock requires a reliable transition from out of stock to in stock.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "intervalHours": {
+                    "type": "integer",
+                    "enum": [
+                      6,
+                      12,
+                      24
+                    ],
+                    "default": 24
+                  },
+                  "priceDrop": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "dropPercent": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99,
+                    "default": 1
+                  },
+                  "promotion": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "restock": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "webhookEnabled": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Requires a verified webhook enabled on this account."
+                  },
+                  "webhookRevision": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Required only for webhookEnabled=true. Confirm the current webhookOrigin and pass the corresponding webhookRevision from GET /watchlists. On PATCH also send expectedUpdatedAt."
+                  },
+                  "items": {
+                    "type": "array",
+                    "maxItems": 15,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "country": {
+                          "type": "string",
+                          "enum": [
+                            "US",
+                            "GB",
+                            "CA",
+                            "AU",
+                            "FR",
+                            "DE",
+                            "NL",
+                            "ES",
+                            "IE",
+                            "NZ",
+                            "CH",
+                            "SG",
+                            "SE",
+                            "IT",
+                            "AE",
+                            "BE",
+                            "AT",
+                            "NO",
+                            "DK",
+                            "FI",
+                            "IL",
+                            "ZA"
+                          ],
+                          "default": "ZA"
+                        },
+                        "store": {
+                          "type": "string"
+                        },
+                        "productId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+                        },
+                        "area": {
+                          "type": "string",
+                          "description": "South African province slug with exact pricing. Defaults to western-cape in ZA."
+                        },
+                        "size": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "priceLocation": {
+                          "type": "string",
+                          "maxLength": 240
+                        }
+                      },
+                      "required": [
+                        "store",
+                        "productId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Saved watchlist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watchlist": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "enabled": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "intervalHours": {
+                          "type": "integer",
+                          "enum": [
+                            6,
+                            12,
+                            24
+                          ],
+                          "default": 24
+                        },
+                        "priceDrop": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "dropPercent": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99,
+                          "default": 1
+                        },
+                        "promotion": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "restock": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "webhookEnabled": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "Requires a verified webhook enabled on this account."
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "country": {
+                                "type": "string",
+                                "enum": [
+                                  "US",
+                                  "GB",
+                                  "CA",
+                                  "AU",
+                                  "FR",
+                                  "DE",
+                                  "NL",
+                                  "ES",
+                                  "IE",
+                                  "NZ",
+                                  "CH",
+                                  "SG",
+                                  "SE",
+                                  "IT",
+                                  "AE",
+                                  "BE",
+                                  "AT",
+                                  "NO",
+                                  "DK",
+                                  "FI",
+                                  "IL",
+                                  "ZA"
+                                ],
+                                "default": "ZA"
+                              },
+                              "store": {
+                                "type": "string"
+                              },
+                              "productId": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+                              },
+                              "area": {
+                                "type": "string",
+                                "description": "South African province slug with exact pricing. Defaults to western-cape in ZA."
+                              },
+                              "size": {
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              "priceLocation": {
+                                "type": "string",
+                                "maxLength": 240
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "nextCheckAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "lastCheckedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "country",
+                              "store",
+                              "productId",
+                              "area",
+                              "size",
+                              "priceLocation",
+                              "name",
+                              "createdAt",
+                              "nextCheckAt",
+                              "lastCheckedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "enabled",
+                        "intervalHours",
+                        "priceDrop",
+                        "dropPercent",
+                        "promotion",
+                        "restock",
+                        "webhookEnabled",
+                        "createdAt",
+                        "updatedAt",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "watchlist"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid selection or rule."
+          },
+          "401": {
+            "description": "Missing or invalid grocery API key."
+          },
+          "403": {
+            "description": "Verify your account or choose a market and catalogue retailer covered by your plan."
+          },
+          "409": {
+            "description": "Stale edit, watchlist limit exceeded, or webhook not configured."
+          },
+          "413": {
+            "description": "The JSON request exceeds 32 KiB."
+          },
+          "415": {
+            "description": "Send application/json."
+          },
+          "422": {
+            "description": "Choose a product recorded from your own catalogue searches in the last 30 days."
+          },
+          "503": {
+            "description": "Watchlists are temporarily unavailable."
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateGroceryWatchlist",
+        "summary": "Edit settings, pause monitoring or replace products",
+        "description": "Send the id and at least one changed field. Omitted fields are preserved. Sending items replaces the complete list and removes alerts for removed items.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedUpdatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Pass the last updatedAt to reject stale edits."
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "enabled": {
+                    "type": "boolean",
+                    "default": false
+                  },
+                  "intervalHours": {
+                    "type": "integer",
+                    "enum": [
+                      6,
+                      12,
+                      24
+                    ],
+                    "default": 24
+                  },
+                  "priceDrop": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "dropPercent": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 99,
+                    "default": 1
+                  },
+                  "promotion": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "restock": {
+                    "type": "boolean",
+                    "default": true
+                  },
+                  "webhookEnabled": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Requires a verified webhook enabled on this account."
+                  },
+                  "webhookRevision": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "Required only for webhookEnabled=true. Confirm the current webhookOrigin and pass the corresponding webhookRevision from GET /watchlists. On PATCH also send expectedUpdatedAt."
+                  },
+                  "items": {
+                    "type": "array",
+                    "maxItems": 15,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "country": {
+                          "type": "string",
+                          "enum": [
+                            "US",
+                            "GB",
+                            "CA",
+                            "AU",
+                            "FR",
+                            "DE",
+                            "NL",
+                            "ES",
+                            "IE",
+                            "NZ",
+                            "CH",
+                            "SG",
+                            "SE",
+                            "IT",
+                            "AE",
+                            "BE",
+                            "AT",
+                            "NO",
+                            "DK",
+                            "FI",
+                            "IL",
+                            "ZA"
+                          ],
+                          "default": "ZA"
+                        },
+                        "store": {
+                          "type": "string"
+                        },
+                        "productId": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+                        },
+                        "area": {
+                          "type": "string",
+                          "description": "South African province slug with exact pricing. Defaults to western-cape in ZA."
+                        },
+                        "size": {
+                          "type": "string",
+                          "maxLength": 100
+                        },
+                        "priceLocation": {
+                          "type": "string",
+                          "maxLength": 240
+                        }
+                      },
+                      "required": [
+                        "store",
+                        "productId"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved watchlist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "watchlist": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 80
+                        },
+                        "enabled": {
+                          "type": "boolean",
+                          "default": false
+                        },
+                        "intervalHours": {
+                          "type": "integer",
+                          "enum": [
+                            6,
+                            12,
+                            24
+                          ],
+                          "default": 24
+                        },
+                        "priceDrop": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "dropPercent": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 99,
+                          "default": 1
+                        },
+                        "promotion": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "restock": {
+                          "type": "boolean",
+                          "default": true
+                        },
+                        "webhookEnabled": {
+                          "type": "boolean",
+                          "default": false,
+                          "description": "Requires a verified webhook enabled on this account."
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "updatedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid"
+                              },
+                              "country": {
+                                "type": "string",
+                                "enum": [
+                                  "US",
+                                  "GB",
+                                  "CA",
+                                  "AU",
+                                  "FR",
+                                  "DE",
+                                  "NL",
+                                  "ES",
+                                  "IE",
+                                  "NZ",
+                                  "CH",
+                                  "SG",
+                                  "SE",
+                                  "IT",
+                                  "AE",
+                                  "BE",
+                                  "AT",
+                                  "NO",
+                                  "DK",
+                                  "FI",
+                                  "IL",
+                                  "ZA"
+                                ],
+                                "default": "ZA"
+                              },
+                              "store": {
+                                "type": "string"
+                              },
+                              "productId": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]{0,159}$"
+                              },
+                              "area": {
+                                "type": "string",
+                                "description": "South African province slug with exact pricing. Defaults to western-cape in ZA."
+                              },
+                              "size": {
+                                "type": "string",
+                                "maxLength": 100
+                              },
+                              "priceLocation": {
+                                "type": "string",
+                                "maxLength": 240
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "createdAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "nextCheckAt": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "lastCheckedAt": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "format": "date-time"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "country",
+                              "store",
+                              "productId",
+                              "area",
+                              "size",
+                              "priceLocation",
+                              "name",
+                              "createdAt",
+                              "nextCheckAt",
+                              "lastCheckedAt"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "name",
+                        "enabled",
+                        "intervalHours",
+                        "priceDrop",
+                        "dropPercent",
+                        "promotion",
+                        "restock",
+                        "webhookEnabled",
+                        "createdAt",
+                        "updatedAt",
+                        "items"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "watchlist"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid selection or rule."
+          },
+          "401": {
+            "description": "Missing or invalid grocery API key."
+          },
+          "403": {
+            "description": "Verify your account or choose a market and catalogue retailer covered by your plan."
+          },
+          "404": {
+            "description": "Watchlist not found."
+          },
+          "409": {
+            "description": "Stale edit, watchlist limit exceeded, or webhook not configured."
+          },
+          "413": {
+            "description": "The JSON request exceeds 32 KiB."
+          },
+          "415": {
+            "description": "Send application/json."
+          },
+          "422": {
+            "description": "Choose a product recorded from your own catalogue searches in the last 30 days."
+          },
+          "503": {
+            "description": "Watchlists are temporarily unavailable."
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteGroceryWatchlist",
+        "summary": "Remove a watchlist, its products and associated alerts",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "expectedUpdatedAt": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Pass the last updatedAt to reject stale edits."
+                  }
+                },
+                "required": [
+                  "id"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Watchlist deleted.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid selection or rule."
+          },
+          "401": {
+            "description": "Missing or invalid grocery API key."
+          },
+          "403": {
+            "description": "Verify your account or choose a market and catalogue retailer covered by your plan."
+          },
+          "404": {
+            "description": "Watchlist not found."
+          },
+          "409": {
+            "description": "Stale edit, watchlist limit exceeded, or webhook not configured."
+          },
+          "413": {
+            "description": "The JSON request exceeds 32 KiB."
+          },
+          "415": {
+            "description": "Send application/json."
+          },
+          "422": {
+            "description": "Choose a product recorded from your own catalogue searches in the last 30 days."
+          },
+          "503": {
+            "description": "Watchlists are temporarily unavailable."
+          }
+        }
+      }
     }
   },
   "components": {

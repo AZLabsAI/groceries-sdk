@@ -13,7 +13,7 @@ import { auditCart } from "./cartAudit";
 import { parseCartText } from "./cartParser";
 import { createGroceryClient } from "./client";
 import { getMarketStarters } from "./starters";
-import { formatPriceEvidence, formatPriceLocations, priceSourceLabel } from "./priceEvidence";
+import { formatPriceEvidence, formatPriceHistory, formatPriceLocations, priceSourceLabel } from "./priceEvidence";
 import {
   ALL_STORES,
   AREA_SLUGS,
@@ -63,6 +63,7 @@ export interface CliIO {
 const COMMANDS = [
   "starters",
   "compare",
+  "history",
   "search",
   "barcode",
   "basket",
@@ -80,6 +81,11 @@ export interface ParsedArgs {
   area?: string;
   postcode?: string;
   storeId?: string;
+  productId?: string;
+  priceLocation?: string;
+  size?: string;
+  from?: string;
+  to?: string;
   country?: string;
   retailers?: string;
   limit?: string;
@@ -102,10 +108,16 @@ export class UsageError extends Error {
 const VALUE_FLAGS: Record<
   string,
   "area" | "postcode" | "storeId" | "country" | "retailers" | "limit" | "file" | "apiKey" | "baseUrl"
+  | "productId" | "priceLocation" | "size" | "from" | "to"
 > = {
   "--area": "area",
   "--postcode": "postcode",
   "--store-id": "storeId",
+  "--product-id": "productId",
+  "--price-location": "priceLocation",
+  "--size": "size",
+  "--from": "from",
+  "--to": "to",
   "--country": "country",
   "--retailers": "retailers",
   "--limit": "limit",
@@ -195,6 +207,7 @@ Usage:
 Commands:
   starters                         Show offline sample queries for a country (no API key needed)
   compare <query>                  Compare one product across retailers
+  history <query>                  Read dated prices by name or use --product-id <id> instead
   search <query>                   Search products at one or all retailers
   barcode <ean>                    Look up an EAN-8, UPC-A, EAN-13 or GTIN-14 barcode
   basket <item1> [item2 ...]       Optimize a basket (max ${MAX_BASKET_ITEMS} items, "2x Milk 2L" sets quantity)
@@ -212,8 +225,11 @@ Options:
   --postcode <code>                Pricing postcode where supported (four digits in ZA)
   --store-id <id>                  Pick n Pay branch in ZA or BilkaToGo branch in DK
   --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
-                                   (compare, search, audit-cart)
-  --limit <n>                      Max results per retailer (compare, search)
+                                   (compare, search, history, audit-cart)
+  --limit <n>                      Per retailer for compare/search, total for history (1–500)
+  --from <date> --to <date>        Inclusive YYYY-MM-DD history window (default 90 days, max 366)
+  --price-location <label>         Exact history location returned with an offer
+  --size <size>                    Filter history by pack size
   --file <path>                    Read pasted cart text from file instead of stdin (parse-cart, audit-cart)
   --delivery                       Include delivery fees (basket, audit-cart)
   --json                           Print raw JSON instead of formatted text
@@ -223,7 +239,8 @@ Options:
   -v, --version                    Show version
 
 Notes:
-  Location flags apply to compare, search, basket, audit-cart and ZA product lookup.
+  --postcode and --store-id apply to compare, search, basket, audit-cart and ZA product lookup.
+  History costs one API credit and can include public basket records. Missing days have no record.
   Check each price's source, date and location. A cached price or historical observation may be out of date.
   "search" with several --retailers makes one request per retailer.
 
@@ -824,6 +841,9 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
       throw new UsageError("--postcode and --store-id apply to compare, search, product, basket and audit-cart.");
     }
     const country = parseCountry(args.country);
+    if (command !== "history" && [args.productId, args.priceLocation, args.size, args.from, args.to].some((v) => v !== undefined)) {
+      throw new UsageError("--product-id, --price-location, --size, --from and --to are history filters.");
+    }
     const currency = COUNTRY_CURRENCIES[country ?? "ZA"];
     const emit = (value: unknown, formatted: () => string) => io.stdout(args.json ? json(value) : formatted());
 
@@ -863,6 +883,15 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
     const retailers = parseRetailers(args.retailers, country ?? parsedCartCountry);
     const limit = parseLimit(args.limit);
     let query = "";
+    if (command === "history") {
+      query = args.positionals.join(" ").trim();
+      if (Boolean(query) === Boolean(args.productId?.trim()) || (query && (query.length < 2 || query.length > 100)) ||
+          (args.productId && args.productId.trim().length > 256)) {
+        throw new UsageError("history requires either a name (2–100 characters) or --product-id <id>.");
+      }
+      if (limit && limit > 500) throw new UsageError("history --limit must be between 1 and 500.");
+      if (area && country && country !== "ZA") throw new UsageError("history --area applies to South Africa only.");
+    }
     if (command === "compare" || command === "search") query = requireText("<query>", args.positionals);
     if (command === "barcode") {
       const ean = args.positionals[0]?.trim() ?? "";
@@ -891,6 +920,15 @@ export async function runCli(argv: readonly string[], ioOverrides: Partial<CliIO
     const client = createGroceryClient({ apiKey, baseUrl, ...(io.fetch ? { fetch: io.fetch } : {}) });
 
     switch (command) {
+      case "history": {
+        const res = await client.getPriceHistory({
+          ...(query ? { q: query } : { productId: args.productId! }),
+          clientSource: "cli", country, area, store: retailers?.join(","), limit,
+          size: args.size, priceLocation: args.priceLocation, from: args.from, to: args.to,
+        });
+        emit(res, () => [formatPriceHistory(res), ...footer(res)].join("\n") + "\n");
+        return 0;
+      }
       case "audit-cart": {
         const res = await auditCart(client, rawCartText, {
           clientSource: "cli",

@@ -13,9 +13,11 @@ Product Docs & Pricing: https://azlabs.ai/products/grocery-api
 - Install CLI + Skill, macOS/Linux: `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell: `irm https://azlabs.ai/install/groceries.ps1 | iex` (Node 18+). Raw files: https://azlabs.ai/install/azlabs-groceries.mjs and https://azlabs.ai/install/SKILL.md
 - Install the Agent Skill (Claude Code, Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf, Pi): `npx skills add AZLabsAI/groceries-sdk`
 - Skill file: https://github.com/AZLabsAI/groceries-sdk/blob/main/skills/azlabs-groceries/SKILL.md
-- CLI (`azlabs-groceries`, installed by the scripts above, also available in the `@azlabsai/groceries` workspace): `starters`, `compare`, `search`, `barcode`, `basket`, `parse-cart`, `audit-cart`, `product`, `stores`, `openapi`; add `--json` for machine output.
+- CLI (`azlabs-groceries`, installed by the scripts above, also available in the `@azlabsai/groceries` workspace): `starters`, `compare`, `history`, `search`, `barcode`, `basket`, `parse-cart`, `audit-cart`, `product`, `stores`, `openapi`; add `--json` for machine output.
 - API key env var: `AZLABS_API_KEY` (aliases `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`). Never echo or commit it; keep it in a `chmod 600` `.env` that `.gitignore` covers.
 - Repositories: https://github.com/AZLabsAI/groceries-sdk and https://gitlab.com/azlabs-ai/groceries-sdk
+
+The CLI `history` command and MCP `get_grocery_price_history` tool read stored prices for one credit per successful call. Distinguish public basket records from account captures. Both SDKs also manage account watchlists. No CLI or MCP tool writes watchlists.
 
 ## Reading prices
 
@@ -30,7 +32,7 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 - [Automation examples](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations) for n8n, Make and Zapier.
 
 ## Specification & Documentation
-- [OpenAPI 3.1.0 Spec](https://gitlab.com/azlabs-ai/groceries-sdk/-/raw/main/openapi/grocery-api-v1.openapi.json): Complete machine-readable API contract for all 7 endpoints.
+- [OpenAPI 3.1.0 Spec](https://gitlab.com/azlabs-ai/groceries-sdk/-/raw/main/openapi/grocery-api-v1.openapi.json): Complete machine-readable API contract for all 9 paths.
 - [Full LLM Reference](https://gitlab.com/azlabs-ai/groceries-sdk/-/raw/main/llms-full.txt): End-to-end guide, schemas, error/rate-limit rules, and copy-paste snippets for TypeScript, Python, and MCP.
 - [Repository README](https://gitlab.com/azlabs-ai/groceries-sdk#readme): CLI and Agent Skill install, SDKs, and MCP setup for Claude Code, Claude Desktop, Cursor, Antigravity, Windsurf, VS Code, Lovable, and Bolt.
 

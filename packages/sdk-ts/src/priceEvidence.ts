@@ -1,4 +1,4 @@
-import type { PriceEvidence, RetailerSourceKind, StoreSelection } from "./types";
+import type { PriceEvidence, PriceHistoryResponse, RetailerSourceKind, StoreSelection } from "./types";
 
 const sourceLabels: Record<RetailerSourceKind, string> = {
   catalogue: "Retailer catalogue",
@@ -37,4 +37,26 @@ export function formatPriceLocations(pricedAt?: Record<string, string>, selectio
     const context = Object.hasOwn(defaults, store) ? " (reference)" : Object.hasOwn(applied, store) ? " (applied)" : "";
     return `${store}${context}: ${label}`;
   });
+}
+
+/** Keep individual records distinct, including the exact product, location and origin. */
+export function formatPriceHistory(history: PriceHistoryResponse): string {
+  const lines = [
+    `Price history · ${history.country} · ${history.from} to ${history.to}`,
+    "Stored prices only. Missing dates have no record. Stock refers to the recorded listing.",
+  ];
+  if (history.truncated) lines.push("Results truncated. Narrow the date range or product filters.");
+  if (!history.points.length) lines.push("No stored prices match these filters.");
+  for (const point of history.points) {
+    const tags = [
+      point.date, point.store, point.productId, point.name, point.size, point.area,
+      `${point.currency} ${point.price}`,
+      point.memberPrice === null ? undefined : `member ${point.currency} ${point.memberPrice}`,
+      point.promotions.join(", "), point.stockState,
+      point.origin === "basket" ? "Public basket edition" : "Account capture",
+      formatPriceEvidence(point),
+    ];
+    lines.push(tags.filter(Boolean).join(" · "));
+  }
+  return lines.join("\n");
 }

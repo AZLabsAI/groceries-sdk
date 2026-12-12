@@ -22,11 +22,15 @@ import type {
   ComparePayloadRequest,
   ComparePayloadResponse,
   CompareResponse,
+  CreateWatchlistRequest,
+  DeleteWatchlistResponse,
   GetProductOptions,
   GroceryClientConfig,
   LookupBarcodeOptions,
   OptimizeBasketRequest,
   OptimizeBasketResponse,
+  PriceHistoryOptions,
+  PriceHistoryResponse,
   ProductResponse,
   RateLimitInfo,
   ListStoresOptions,
@@ -34,6 +38,10 @@ import type {
   SearchOptions,
   SearchResponse,
   StoresResponse,
+  UpdateWatchlistRequest,
+  WatchlistResponse,
+  WatchlistsResponse,
+  WatchlistTarget,
   WithRateLimit,
 } from "./types";
 
@@ -355,8 +363,44 @@ export class GroceryClient {
     );
   }
 
+  /** Dated records from authenticated searches and public basket editions. */
+  async getPriceHistory(options: PriceHistoryOptions): Promise<WithRateLimit<PriceHistoryResponse>> {
+    const q = options.q?.trim();
+    const productId = options.productId?.trim();
+    if (Boolean(q) === Boolean(productId) || (q && (q.length < 2 || q.length > 100)) ||
+        (productId && productId.length > 256)) {
+      throw new AzLabsValidationError("Specify either q (2–100 characters) or an exact productId (up to 256 characters).", {
+        code: "invalid_history_filter",
+      });
+    }
+    const qs = buildQuery({
+      q, productId, country: normalizeCountryCode(options.country) ?? options.country,
+      store: options.store, area: options.area, priceLocation: options.priceLocation,
+      size: options.size, from: options.from, to: options.to, limit: options.limit,
+    });
+    return this.request<PriceHistoryResponse>("GET", `/price-history${qs}`, undefined, options);
+  }
+
+  async listWatchlists(options: RequestOptions = {}): Promise<WithRateLimit<WatchlistsResponse>> {
+    return this.request<WatchlistsResponse>("GET", "/watchlists", undefined, options);
+  }
+
+  async createWatchlist(input: CreateWatchlistRequest, options: RequestOptions = {}): Promise<WithRateLimit<WatchlistResponse>> {
+    return this.request<WatchlistResponse>("POST", "/watchlists", input, options);
+  }
+
+  /** Omitted fields are preserved. Replacing items removes alerts for dropped products. */
+  async updateWatchlist(input: UpdateWatchlistRequest, options: RequestOptions = {}): Promise<WithRateLimit<WatchlistResponse>> {
+    return this.request<WatchlistResponse>("PATCH", "/watchlists", input, options);
+  }
+
+  /** Delete the selected list, its products and associated alerts. */
+  async deleteWatchlist(input: WatchlistTarget, options: RequestOptions = {}): Promise<WithRateLimit<DeleteWatchlistResponse>> {
+    return this.request<DeleteWatchlistResponse>("DELETE", "/watchlists", input, options);
+  }
+
   private async request<T extends object>(
-    method: "GET" | "POST",
+    method: "GET" | "POST" | "PATCH" | "DELETE",
     path: string,
     body: unknown,
     { signal: callerSignal, clientSource }: RequestOptions,
@@ -380,7 +424,9 @@ export class GroceryClient {
 
     let lastError: unknown;
 
-    for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+    // A failed response can follow a committed write. Never replay a watchlist mutation.
+    const retries = path === "/watchlists" && method !== "GET" ? 0 : this.maxRetries;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
       if (callerSignal?.aborted) {
         throw new AzLabsError("Request was aborted by caller.", {
           status: 0,
@@ -430,7 +476,7 @@ export class GroceryClient {
         const errorObj = this.buildHttpError(response, payload, rateLimit);
 
         // Retry only transient 5xx responses; never retry 4xx (400/401/403/404/429).
-        if (response.status >= 500 && attempt < this.maxRetries) {
+        if (response.status >= 500 && attempt < retries) {
           lastError = errorObj;
           await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
           continue;
@@ -467,7 +513,7 @@ export class GroceryClient {
         );
 
         lastError = wrapped;
-        if (attempt < this.maxRetries) {
+        if (attempt < retries) {
           await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
           continue;
         }

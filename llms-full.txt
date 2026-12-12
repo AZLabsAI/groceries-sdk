@@ -23,7 +23,7 @@ The CLI plus Agent Skill is the lowest token overhead way for an agent to use th
 
 - Install the skill: `npx skills add AZLabsAI/groceries-sdk` (Claude Code, Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf, Pi). Manual fallback: copy `skills/azlabs-groceries/SKILL.md` to `~/.agents/skills/azlabs-groceries/SKILL.md` or `~/.claude/skills/azlabs-groceries/SKILL.md`.
 - Install the CLI + Skill (Node 18+): macOS/Linux `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell `irm https://azlabs.ai/install/groceries.ps1 | iex`. Source build alternative: `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm ci && npm run build && npm link --workspace=@azlabsai/groceries`.
-- Commands: `azlabs-groceries starters | stores | compare <query> | search <query> | barcode <ean> | basket <items...> | parse-cart | audit-cart | product <retailer> <id> | openapi`. Options: `--country`, `--area`, `--retailers`, `--limit`, `--file`, `--delivery`, `--json`, `--api-key`, `--base-url`. Exit codes: 0 ok, 1 API/network error, 2 usage error. `starters --country XX --json` returns offline sample search (`chips`), compare (`comparisons`), and basket queries, not prices or availability. SDK functions `getMarketStarters` and `get_market_starters` and MCP tool `get_grocery_starters` expose the same 22-market samples.
+- Commands: `azlabs-groceries starters | stores | compare <query> | history <query> | search <query> | barcode <ean> | basket <items...> | parse-cart | audit-cart | product <retailer> <id> | openapi`. Options: `--country`, `--area`, `--retailers`, `--limit`, `--file`, `--delivery`, `--json`, `--api-key`, `--base-url`. Exit codes: 0 ok, 1 API/network error, 2 usage error. `starters --country XX --json` returns offline sample search (`chips`), compare (`comparisons`), and basket queries, not prices or availability. SDK functions `getMarketStarters` and `get_market_starters` and MCP tool `get_grocery_starters` expose the same 22-market samples.
 - API key: `AZLABS_API_KEY` (lookup order: `--api-key`, `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`, `AZLABS_API_KEY`). Never echo, log or commit it. Save to `.env`, run `chmod 600 .env`, and confirm `git check-ignore .env` succeeds.
 - Repositories: https://github.com/AZLabsAI/groceries-sdk and https://gitlab.com/azlabs-ai/groceries-sdk. Product page: https://azlabs.ai/products/grocery-api
 
@@ -37,7 +37,7 @@ The CLI plus Agent Skill is the lowest token overhead way for an agent to use th
    - Exports `GroceryClient`, `createGroceryClient`, typed errors (`AzLabsError`, `AzLabsAuthError`, `AzLabsRateLimitError`, `AzLabsValidationError`, `AzLabsNotFoundError`), and all OpenAPI types.
 2. **Optional MCP Server (`@azlabsai/groceries-mcp`)**
    - Run `node packages/mcp/dist/cli.js` after building the repo. Set `AZLABS_API_KEY` privately for live requests.
-   - Tools: `get_grocery_starters`, `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
+   - Tools: `get_grocery_starters`, `get_grocery_price_history`, `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
    - Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 3. **Python SDK (`azlabs-groceries`)**
    - Source install: `pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`
@@ -107,6 +107,16 @@ BYO-payload normalization and cross-retailer matching.
 - Returns: `CompareResponse` with `mode: "byo-payload"`.
 
 ---
+
+### 8. `GET /price-history`
+
+Supply either `q` (2–100 characters) or `productId`. Filter by `country`, `store`, `area`, `size`, `priceLocation`, `from`, `to` and `limit` (1–500). Dates are inclusive, with 90 days by default and a 366-day maximum. Each successful request costs one credit. Narrow the filters if `truncated` is true. In `points`, `date` falls back to the UTC retrieval day if `observedAt` is null. Missing dates have no record. Distinguish `origin: basket` from `origin: adapter`.
+
+### 9. `/watchlists`
+
+Both SDKs can list (GET), create (POST), update (PATCH) and delete (DELETE) account watchlists. Use the JSON body for mutations. The server verifies new products against this account's authenticated catalogue searches from the last 30 days. Public basket data and examples cannot establish eligibility. Lists default to paused. Check `monitoringEnabled`, `enabled` and `limits`. Watchlist checks use a separate allowance.
+
+Use `expectedUpdatedAt` on edits and deletions. Omit `items` to preserve products. Replacing them removes alerts for dropped items. Deletion removes associated alerts. Confirm the verified webhook origin and revision before opting in. CLI and MCP provide no watchlist operations.
 
 ## Rate-Limit Headers & Error Contract
 

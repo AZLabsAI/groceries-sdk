@@ -338,6 +338,115 @@ export interface RequestOptions {
   clientSource?: "cli" | "mcp";
 }
 
+export type PriceHistoryOptions = RequestOptions & {
+  country?: CountryCode | (string & {});
+  /** Comma-separated retailer IDs. Defaults to the retailers in your plan. */
+  store?: string;
+  area?: AreaSlug;
+  size?: string;
+  priceLocation?: string;
+  /** Inclusive YYYY-MM-DD range. Defaults to 90 days, up to 366. */
+  from?: string;
+  to?: string;
+  limit?: number;
+} & ({ q: string; productId?: never } | { productId: string; q?: never });
+
+export interface PriceHistoryPoint {
+  country: CountryCode;
+  currency: string;
+  area: string | null;
+  priceLocation: string;
+  store: string;
+  productId: string;
+  name: string;
+  size: string | null;
+  price: number;
+  memberPrice: number | null;
+  oldPrice: number | null;
+  promotions: string[];
+  stockState: StockState;
+  sourceKind: "catalogue" | "promotion" | "observation";
+  observedAt: string | null;
+  fetchedAt: string;
+  /** Source day, falling back to the UTC retrieval day when observedAt is null. */
+  date: string;
+  origin: "basket" | "adapter";
+  basketItemId: string | null;
+}
+
+export interface PriceHistoryResponse {
+  country: CountryCode;
+  currency: string;
+  stores: string[];
+  from: string;
+  to: string;
+  truncated: boolean;
+  points: PriceHistoryPoint[];
+}
+
+/** Exact product recorded by this account. The server verifies eligibility. */
+export interface WatchSelection {
+  store: string;
+  productId: string;
+  country?: CountryCode;
+  area?: AreaSlug;
+  size?: string;
+  priceLocation?: string;
+}
+
+export interface WatchlistItem extends Required<Omit<WatchSelection, "area">> {
+  id: string;
+  name: string;
+  area: string;
+  createdAt: string;
+  nextCheckAt: string;
+  lastCheckedAt: string | null;
+}
+
+export interface WatchSettings {
+  name: string;
+  enabled: boolean;
+  intervalHours: 6 | 12 | 24;
+  priceDrop: boolean;
+  dropPercent: number;
+  promotion: boolean;
+  restock: boolean;
+  webhookEnabled: boolean;
+}
+
+export interface GroceryWatchlist extends WatchSettings {
+  id: string;
+  items: WatchlistItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WatchlistsResponse {
+  watchlists: GroceryWatchlist[];
+  monitoringEnabled: boolean;
+  webhookOrigin: string | null;
+  webhookRevision: string | null;
+  limits: { lists: number; itemsPerList: number; intervals: number[]; checksPerDay: number };
+}
+
+export interface WatchlistTarget {
+  id: string;
+  /** Use the list's updatedAt to reject stale edits. */
+  expectedUpdatedAt?: string;
+}
+
+interface WatchlistChanges extends Partial<WatchSettings> {
+  /** Omit to preserve the current items. An array replaces the entire list. */
+  items?: WatchSelection[];
+  /** Required only when opting in to delivery to the verified webhook origin. */
+  webhookRevision?: string;
+}
+
+export type CreateWatchlistRequest = WatchlistChanges & { name: string };
+export type UpdateWatchlistRequest = WatchlistChanges & WatchlistTarget;
+export type WatchlistResponse = { watchlist: GroceryWatchlist };
+export type DeleteWatchlistResponse = { deleted: true };
+
 export interface ListStoresOptions extends RequestOptions {
   /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
   country?: CountryCode | (string & {});

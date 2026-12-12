@@ -25,7 +25,7 @@ export {
 export type { AreaInfo, AreaSlug, StoreSlug } from "./constants";
 
 export { getMarketStarters } from "./starters";
-export { formatPriceEvidence, priceSourceLabel, formatPriceLocations } from "./priceEvidence";
+export { formatPriceEvidence, formatPriceHistory, priceSourceLabel, formatPriceLocations } from "./priceEvidence";
 export type { MarketStarters } from "./starters";
 
 export { GroceryClient, createGroceryClient, parseRateLimitHeaders } from "./client";
@@ -60,8 +60,11 @@ export type {
   ComparePayloadRequest,
   ComparePayloadResponse,
   CompareResponse,
+  CreateWatchlistRequest,
+  DeleteWatchlistResponse,
   GetProductOptions,
   GroceryClientConfig,
+  GroceryWatchlist,
   IncludeOption,
   LookupBarcodeOptions,
   Notice,
@@ -71,6 +74,9 @@ export type {
   OptimizeBasketRequest,
   OptimizeBasketResponse,
   PriceEvidence,
+  PriceHistoryOptions,
+  PriceHistoryPoint,
+  PriceHistoryResponse,
   PriceSourceKind,
   PricingBasis,
   Product,
@@ -94,5 +100,12 @@ export type {
   StoreSelection,
   StoresResponse,
   UnitPrice,
+  UpdateWatchlistRequest,
+  WatchSelection,
+  WatchSettings,
+  WatchlistItem,
+  WatchlistResponse,
+  WatchlistsResponse,
+  WatchlistTarget,
   WithRateLimit,
 } from "./types";

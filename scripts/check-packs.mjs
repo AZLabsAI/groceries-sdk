@@ -56,7 +56,10 @@ try {
   const client = new Client({ name: "package-smoke", version: sdk.version });
   try {
     await client.connect(new StdioClientTransport(config.mcpServers["azlabs-groceries"]));
-    assert.equal((await client.listTools()).tools.length, 9);
+    const { tools } = await client.listTools();
+    assert.equal(tools.length, 10);
+    assert.equal(tools.find((tool) => tool.name === "get_grocery_price_history")?.annotations.readOnlyHint, true);
+    assert.ok(!tools.some((tool) => tool.name.includes("watchlist")));
     assert.equal((await client.listResources()).resources.length, 2);
     const spec = await client.readResource({ uri: "azlabs://grocery/openapi" });
     assert.equal(JSON.parse(spec.contents[0].text).openapi, "3.1.0");
@@ -65,7 +68,7 @@ try {
   } finally {
     await client.close();
   }
-  console.log("Packed ESM, CommonJS, CLI and MCP passed. 9 tools, 2 resources and matching offline starters.");
+  console.log("Packed ESM, CommonJS, CLI and MCP passed. 10 tools, 2 resources and matching offline starters.");
 } finally {
   rmSync(staging, { recursive: true, force: true });
 }
