@@ -5,7 +5,7 @@ import type {
   OptimizeBasketResponse,
   RateLimitInfo,
   WithRateLimit,
-} from "@azlabs/groceries";
+} from "@azlabsai/groceries";
 import {
   formatBarcodeResult,
   formatBasketResult,
@@ -22,7 +22,7 @@ const sampleRateLimit: RateLimitInfo = {
   creditsCharged: 1,
 };
 
-describe("@azlabs/groceries-mcp formatters", () => {
+describe("@azlabsai/groceries-mcp formatters", () => {
   it("preserves ZAR prices, pricedAt, buy links, and calls out cheapestStores vs lowestPriceStores differences", () => {
     const response: WithRateLimit<CompareResponse> = {
       query: "2L Coke",

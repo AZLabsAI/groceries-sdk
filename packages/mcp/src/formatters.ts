@@ -14,7 +14,7 @@ import {
   type SearchResponse,
   type StoresResponse,
   type WithRateLimit,
-} from "@azlabs/groceries";
+} from "@azlabsai/groceries";
 
 function currencyForCountry(country?: string): string {
   const code = normalizeCountryCode(country ?? "ZA");

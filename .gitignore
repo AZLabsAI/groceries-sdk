@@ -4,6 +4,7 @@ node_modules/
 .pnp.js
 
 # Build outputs
+/release/
 dist/*
 !/dist/cli.mjs
 packages/*/dist/

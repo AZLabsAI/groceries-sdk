@@ -1,5 +1,5 @@
 {
-  "name": "@azlabs/groceries",
+  "name": "@azlabsai/groceries",
   "version": "1.0.0",
   "description": "Official AZ Labs Groceries CLI and zero-dependency TypeScript SDK: live supermarket prices, basket optimization and barcode matching across 251 stores in 22 countries.",
   "keywords": [
@@ -26,7 +26,7 @@
   "homepage": "https://azlabs.ai/products/grocery-api",
   "repository": {
     "type": "git",
-    "url": "https://gitlab.com/azlabs-ai/groceries-sdk.git",
+    "url": "git+https://github.com/AZLabsAI/groceries-sdk.git",
     "directory": "packages/sdk-ts"
   },
   "bugs": {

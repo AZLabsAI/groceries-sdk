@@ -12,9 +12,10 @@
     "check:starters": "node --experimental-strip-types scripts/sync-starters.mjs --check",
     "sync:openapi": "node scripts/sync-openapi.mjs",
     "check:openapi": "node scripts/sync-openapi.mjs --validate-local",
-    "build": "npm run build --workspace=@azlabs/groceries && npm run build --workspace=@azlabs/groceries-mcp",
-    "test": "npm run test --workspace=@azlabs/groceries && npm run test --workspace=@azlabs/groceries-mcp",
-    "typecheck": "npm run typecheck --workspace=@azlabs/groceries && npm run typecheck --workspace=@azlabs/groceries-mcp",
+    "build": "npm run build --workspace=@azlabsai/groceries && npm run build --workspace=@azlabsai/groceries-mcp",
+    "test": "npm run test --workspace=@azlabsai/groceries && npm run test --workspace=@azlabsai/groceries-mcp && node --test scripts/*.test.mjs",
+    "check:packs": "node -e \"require('node:fs').mkdirSync('release', {recursive:true})\" && npm pack --workspaces --pack-destination release && node scripts/check-packs.mjs",
+    "typecheck": "npm run typecheck --workspace=@azlabsai/groceries && npm run typecheck --workspace=@azlabsai/groceries-mcp",
     "groceries": "node packages/sdk-ts/dist/cli.js",
     "clean": "rm -rf packages/sdk-ts/dist packages/mcp/dist packages/sdk-py/dist"
   },

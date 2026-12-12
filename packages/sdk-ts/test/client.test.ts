@@ -33,7 +33,7 @@ function jsonResponse(
   });
 }
 
-describe("@azlabs/groceries GroceryClient", () => {
+describe("@azlabsai/groceries GroceryClient", () => {
   it("validates apiKey on construction", () => {
     expect(() => createGroceryClient({ apiKey: "" })).toThrow(AzLabsValidationError);
     expect(() => new GroceryClient({ apiKey: "   " })).toThrow(AzLabsValidationError);

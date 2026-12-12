@@ -1,4 +1,4 @@
-# `@azlabs/groceries-mcp`
+# `@azlabsai/groceries-mcp`
 
 Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, promotions, barcode matching and basket optimization across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
@@ -8,7 +8,7 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 
 ## Tools & Resources
 
-### 8 MCP Tools
+### 9 MCP Tools
 
 | Tool | Description |
 | --- | --- |
@@ -34,104 +34,26 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 
 ---
 
-## Setup Snippets
+## Connect a client
 
-### Cursor
-
-Add to `.cursor/mcp.json` (project) or `~/.cursor/mcp.json` (global):
-
-```json
-{
-  "mcpServers": {
-    "azlabs-groceries": {
-      "command": "npx",
-      "args": ["-y", "@azlabs/groceries-mcp"],
-      "env": {
-        "AZLABS_API_KEY": "sk-azl-live-YOUR_KEY_HERE"
-      }
-    }
-  }
-}
-```
-
-### Claude Desktop
-
-Add to `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS) or `%APPDATA%\Claude\claude_desktop_config.json` (Windows):
-
-```json
-{
-  "mcpServers": {
-    "azlabs-groceries": {
-      "command": "npx",
-      "args": ["-y", "@azlabs/groceries-mcp"],
-      "env": {
-        "AZLABS_API_KEY": "sk-azl-live-YOUR_KEY_HERE"
-      }
-    }
-  }
-}
-```
-
-### Claude Code
-
-Run in your terminal:
+Build the server from the [source repository](https://github.com/AZLabsAI/groceries-sdk) with Node 22 or newer. The first command below prints a local configuration with absolute paths. Merge its output into the client's configuration and restart the client.
 
 ```bash
-claude mcp add azlabs-groceries \
-  -e AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE \
-  -- npx -y @azlabs/groceries-mcp
+git clone https://github.com/AZLabsAI/groceries-sdk.git
+cd groceries-sdk
+npm ci && npm run build
+node packages/mcp/dist/cli.js install cursor
 ```
 
-### Windsurf
+Replace `cursor` with `claude-code`, `claude-desktop`, `codex`, `vscode` or `windsurf`. For the npm release, run `npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx` to generate a configuration pinned to that release. Run `azlabs-groceries-mcp` with no arguments to start a stdio server.
 
-Add to `~/.codeium/windsurf/mcp_config.json`:
-
-```json
-{
-  "mcpServers": {
-    "azlabs-groceries": {
-      "command": "npx",
-      "args": ["-y", "@azlabs/groceries-mcp"],
-      "env": {
-        "AZLABS_API_KEY": "sk-azl-live-YOUR_KEY_HERE"
-      }
-    }
-  }
-}
-```
-
-### VS Code Copilot
-
-Add to `.vscode/mcp.json`:
-
-```json
-{
-  "inputs": [
-    {
-      "type": "promptString",
-      "id": "grocery-api-key",
-      "description": "AZ Labs Grocery API Key (https://azlabs.ai/account)",
-      "password": true
-    }
-  ],
-  "servers": {
-    "azlabs-groceries": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@azlabs/groceries-mcp"],
-      "env": {
-        "AZLABS_API_KEY": "${input:grocery-api-key}"
-      }
-    }
-  }
-}
-```
+Ask your client to call `get_grocery_starters` with `country: "DE"` to check the connection without an API key or live request. The output contains sample queries in EUR. For live data, use the client's private environment or credential prompt. Never commit an API key. See the [client paths and prompts](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp).
 
 ### Lovable & Bolt
 
 For browser-hosted AI builders (**Lovable**, **Bolt.new**, v0, Replit) that generate full-stack TypeScript apps:
 
-1. Add `@azlabs/groceries` to your project (`npm install @azlabs/groceries`) and set `AZLABS_API_KEY` as a backend secret/environment variable.
+1. Add `@azlabsai/groceries` to your project (`npm install @azlabsai/groceries`) and set `AZLABS_API_KEY` as a backend secret/environment variable.
 2. Point the builder at the live OpenAPI 3.1.0 spec (`https://azlabs.ai/api/v1/grocery/openapi.json`) or `llms.txt` (`https://gitlab.com/azlabs-ai/groceries-sdk/-/raw/main/llms.txt`) so it scaffolds typed server routes calling `createGroceryClient({ apiKey: process.env.AZLABS_API_KEY! })`.
 3. Never expose `AZLABS_API_KEY` in client-side browser bundles, proxy calls through a server route or Edge Function.
 

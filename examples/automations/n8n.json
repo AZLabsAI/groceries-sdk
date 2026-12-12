@@ -1,0 +1,93 @@
+{
+  "name": "AZ Labs grocery compare (ZA, 2L Coke)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "a1b2c3d4-0001-4000-8000-000000000001",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://azlabs.ai/api/v1/grocery/compare",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "2L Coke"
+            },
+            {
+              "name": "country",
+              "value": "ZA"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        },
+        "method": "GET"
+      },
+      "id": "a1b2c3d4-0002-4000-8000-000000000002",
+      "name": "AZ Labs compare",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const data = $input.first().json;\nif (!Array.isArray(data.matches)) throw new Error(\"Expected an AZ Labs compare response\");\nreturn [{json: {\n  ...data,\n  partial: Object.keys(data.errors ?? {}).length > 0,\n  noMatches: data.matches.length === 0\n}}];"
+      },
+      "id": "a1b2c3d4-0003-4000-8000-000000000003",
+      "name": "Normalise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "AZ Labs compare",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AZ Labs compare": {
+      "main": [
+        [
+          {
+            "node": "Normalise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}
