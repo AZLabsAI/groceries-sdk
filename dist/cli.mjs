@@ -10,6 +10,8 @@ var DEFAULT_MAX_RETRIES = 2;
 var DEFAULT_RETRY_DELAY_MS = 300;
 var MAX_RETRY_DELAY_MS = 8e3;
 var MAX_BASKET_ITEMS = 15;
+var MAX_COMPARE_LIMIT = 10;
+var MAX_SEARCH_LIMIT = 20;
 var ALL_STORES = ["pnp", "checkers", "shoprite", "woolworths", "makro"];
 var COUNTRIES = [
   "ZA",
@@ -1256,8 +1258,10 @@ function round22(n) {
 }
 function toBasketLineOffer(offer, qty) {
   if (typeof offer.price !== "number" || !Number.isFinite(offer.price)) return null;
-  const effectivePrice = typeof offer.memberPrice === "number" && Number.isFinite(offer.memberPrice) && offer.memberPrice < offer.price ? offer.memberPrice : offer.price;
   return {
+    memberPrice: offer.memberPrice,
+    offerTerms: offer.offerTerms,
+    locationStatus: offer.locationStatus,
     store: offer.store,
     storeName: offer.storeName || STORE_NAMES[offer.store] || offer.store,
     productId: offer.productId,
@@ -1268,8 +1272,8 @@ function toBasketLineOffer(offer, qty) {
     cacheAgeSeconds: offer.cacheAgeSeconds,
     priceLocation: offer.priceLocation,
     name: offer.name,
-    unitPriceZar: round22(effectivePrice),
-    lineTotalZar: round22(effectivePrice * qty),
+    unitPriceZar: round22(offer.price),
+    lineTotalZar: round22(offer.price * qty),
     inStock: offer.inStock,
     stockState: offer.stockState,
     promotions: offer.promotions ?? [],
@@ -1278,6 +1282,35 @@ function toBasketLineOffer(offer, qty) {
     barcodes: offer.barcodes
   };
 }
+function sameProduct(name, pasted) {
+  const normalize = (text) => text.normalize("NFKC").toLowerCase().replace(/(\d)\s+(?=kg\b|g\b|ml\b|l\b)/gu, "$1").replace(/\s+/gu, " ").trim();
+  return normalize(name) === normalize(pasted);
+}
+function confirmed(offer, quantity) {
+  const terms = offer.offerTerms;
+  const now = Date.now();
+  if (terms?.validFrom != null && !(Date.parse(terms.validFrom) <= now)) return false;
+  if (terms?.validTo != null) {
+    const end = terms.validTo.length === 10 ? terms.validTo + "T23:59:59.999Z" : terms.validTo;
+    if (!(Date.parse(end) >= now)) return false;
+  }
+  return offer.inStock === true && (!offer.stockState || offer.stockState === "in_stock") && offer.priceStatus !== "conditional" && (!offer.locationStatus || offer.locationStatus === "exact") && (!offer.sourceKind || offer.sourceKind === "catalogue") && offer.cacheStatus !== "stale" && !terms?.requiresMembership && !terms?.conditions?.length && (terms?.minimumQuantity ?? 1) === 1 && !(offer.promotions ?? []).some((label) => /\b(?:coupon|voucher|app only|digital|clip|when you|must buy|buy any|buy \d+|minimum spend|limit \d+|bogo|bundle deal|\d+ for)\b/i.test(label) || offer.memberPrice == null && /\b(?:members?|membership|loyalty|rewards?|clubcard|with (?:your )?card|smart shopper|xtra savings|wrewards|optimum|prime)\b|scene\+/i.test(label)) && Number.isFinite(offer.unitPriceZar) && offer.unitPriceZar > 0 && round22(offer.unitPriceZar * quantity) === offer.lineTotalZar;
+}
+function referenceEstimate(offer, quantity) {
+  return offer.locationStatus === "reference" && confirmed({
+    ...offer,
+    locationStatus: "exact",
+    priceStatus: "confirmed"
+  }, quantity);
+}
+function basketPriceStatus(summary) {
+  if (!summary.itemsRequested || summary.itemsFound !== summary.itemsRequested) return "incomplete";
+  return summary.priceStatus ?? "confirmed";
+}
+function pastedCartDifference(audit, summary) {
+  if (basketPriceStatus(summary) !== "confirmed" || summary.itemsRequested !== audit.parsed.items.length || !audit.parsed.reconciled || audit.parsed.items.some((item) => item.qtyInferred || item.lineTotal === null) || !Number.isFinite(summary.subtotalZar)) return null;
+  return round22(audit.pastedCartTotal - summary.subtotalZar);
+}
 async function auditCart(client, rawText, options = {}) {
   const parsed = parseCartText(rawText);
   if (parsed.items.length === 0) {
@@ -1285,145 +1318,99 @@ async function auditCart(client, rawText, options = {}) {
       code: "empty_cart"
     });
   }
-  const rawCountry = options.country ?? (typeof parsed.country === "string" ? parsed.country : "ZA");
-  const country = normalizeCountryCode(rawCountry) ?? rawCountry.trim().toUpperCase();
+  const country = normalizeCountryCode(options.country ?? parsed.country ?? "ZA");
+  if (!country) throw new AzLabsValidationError("Unknown cart country.", { code: "invalid_country" });
+  const currency = COUNTRY_CURRENCIES[country];
+  if (parsed.currency && parsed.currency !== currency) {
+    throw new AzLabsValidationError("Cart currency does not match the requested market.", { code: "currency_mismatch" });
+  }
   const area = options.area ?? parsed.area ?? DEFAULT_AREA;
   const retailers = options.retailers?.length ? [...new Set(options.retailers.map((r) => r.trim().toLowerCase()).filter(Boolean))] : null;
   const includeDeliveryFees = Boolean(options.includeDeliveryFees);
   const pastedCartTotal = parsed.reportedSubtotal ?? parsed.computedSubtotal;
   const warnings = [...parsed.warnings];
-  if ((!retailers || retailers.length === 0) && parsed.items.length <= MAX_BASKET_ITEMS) {
-    const basket = await client.optimizeBasket(
-      {
-        items: parsed.items.map((item) => ({
-          query: item.searchQuery.slice(0, 80),
-          quantity: item.qty
-        })),
-        ...country === "ZA" ? { area } : {},
-        ...country !== "ZA" ? { country: country.toLowerCase() } : {},
-        postcode: options.postcode,
-        storeId: options.storeId,
-        ...includeDeliveryFees ? { includeDeliveryFees: true } : {}
-      },
-      { signal: options.signal, clientSource: options.clientSource }
-    );
-    const lines2 = parsed.items.map((item, idx) => {
-      const resolved = basket.items[idx];
-      const bestOffer = resolved?.bestOffer ?? null;
-      const potentialSavingVsPasted = item.lineTotal !== null && bestOffer ? round22(item.lineTotal - bestOffer.lineTotalZar) : null;
-      if (!bestOffer) {
-        warnings.push(`No match found for "${item.searchQuery}".`);
-      }
-      return {
-        rawName: item.rawName,
-        searchQuery: item.searchQuery,
-        qty: item.qty,
-        qtyInferred: item.qtyInferred,
-        pastedUnitPrice: item.unitPrice,
-        pastedLineTotal: item.lineTotal,
-        pastedLineSavings: item.lineSavings,
-        matchedName: resolved?.matchedName ?? null,
-        bestOffer,
-        offersByStore: resolved?.offersByStore ?? {},
-        potentialSavingVsPasted
-      };
-    });
-    return {
-      parsed,
-      area,
-      country,
-      retailers: null,
-      includeDeliveryFees,
-      pastedCartTotal,
-      pastedCartSavings: parsed.reportedSavings,
-      singleStoreOptions: basket.singleStoreOptions,
-      optimalSplitBasket: basket.optimalSplitBasket,
-      lines: lines2,
-      pricedAt: basket.pricedAt,
-      storeSelection: basket.storeSelection,
-      errors: basket.errors ?? {},
-      notices: basket.notices ?? [],
-      warnings,
-      rateLimit: basket.rateLimit
-    };
-  }
-  const keepSet = retailers && retailers.length > 0 ? new Set(retailers) : null;
-  const needsServerFilter = country !== "ZA" || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
-  const compareResults = [];
-  const batchSize = 5;
-  for (let i = 0; i < parsed.items.length; i += batchSize) {
-    const chunk = parsed.items.slice(i, i + batchSize);
-    const settled = await Promise.all(
-      chunk.map(
-        (item) => client.compare(item.searchQuery.slice(0, 80), {
-          ...country === "ZA" ? { area } : { country },
-          ...needsServerFilter && retailers ? { store: retailers.join(",") } : {},
-          limit: 5,
-          postcode: options.postcode,
-          storeId: options.storeId,
-          signal: options.signal,
-          clientSource: options.clientSource
-        })
-      )
-    );
-    compareResults.push(...settled);
-  }
-  const allErrors = {};
-  const allNotices = [];
-  const seenNotices = /* @__PURE__ */ new Set();
-  const pricedAt = {};
-  const storeTotals = /* @__PURE__ */ new Map();
-  const discoveredStores = /* @__PURE__ */ new Map();
-  const lines = [];
-  const splitLineItems = [];
-  for (let idx = 0; idx < parsed.items.length; idx += 1) {
-    const item = parsed.items[idx];
-    const cmp = compareResults[idx];
-    Object.assign(allErrors, cmp.errors ?? {});
-    Object.assign(pricedAt, cmp.pricedAt ?? {});
-    for (const notice of cmp.notices ?? []) {
-      const key = `${notice.code}:${notice.message}`;
-      if (!seenNotices.has(key)) {
-        seenNotices.add(key);
-        allNotices.push(notice);
-      }
+  const location = {
+    country,
+    ...country === "ZA" ? { area } : {},
+    postcode: options.postcode,
+    storeId: options.storeId,
+    requireExact: options.requireExact,
+    maxObservationAgeDays: options.maxObservationAgeDays,
+    maxCacheAgeSeconds: options.maxCacheAgeSeconds
+  };
+  const request = { signal: options.signal, clientSource: options.clientSource };
+  const queries = parsed.items.map((item) => item.searchQuery.slice(0, 80));
+  const comparisons = /* @__PURE__ */ new Map();
+  const basket = !retailers?.length && parsed.items.length <= MAX_BASKET_ITEMS ? await client.optimizeBasket({
+    ...location,
+    items: parsed.items.map((item, i) => ({ query: queries[i], quantity: item.qty })),
+    ...includeDeliveryFees ? { includeDeliveryFees: true } : {}
+  }, request) : void 0;
+  if (!basket) {
+    const unique = [...new Set(queries)];
+    for (let i = 0; i < unique.length; i += 5) {
+      await Promise.all(unique.slice(i, i + 5).map(async (query) => {
+        comparisons.set(query, await client.compare(query, {
+          ...location,
+          ...request,
+          store: retailers?.join(","),
+          limit: 5
+        }));
+      }));
     }
-    const offersByStore = {};
-    let matchedName = null;
-    const firstMatch = cmp.matches[0];
-    if (firstMatch) {
-      matchedName = firstMatch.name;
-      for (const offer of firstMatch.offers) {
-        if (keepSet && !keepSet.has(offer.store)) continue;
-        const lineOffer = toBasketLineOffer(offer, item.qty);
-        if (!lineOffer) continue;
-        discoveredStores.set(lineOffer.store, lineOffer.storeName);
-        const existing = offersByStore[lineOffer.store];
-        if (!existing || lineOffer.unitPriceZar < existing.unitPriceZar) {
-          offersByStore[lineOffer.store] = lineOffer;
+  }
+  const responses = basket ? [basket] : [...comparisons.values()];
+  if (responses.some((response) => response.currency && response.currency !== currency)) {
+    throw new AzLabsValidationError("Response currency differs from cart currency.", { code: "currency_mismatch" });
+  }
+  const allErrors = Object.assign({}, ...responses.map((response) => response.errors));
+  const pricedAt = Object.assign({}, ...responses.map((response) => response.pricedAt));
+  const allNotices = /* @__PURE__ */ new Map();
+  for (const response of responses) {
+    for (const notice of response.notices ?? []) allNotices.set(`${notice.code}:${notice.message}`, notice);
+  }
+  const discoveredStores = new Map(basket?.singleStoreOptions.map((option) => [option.store, option.storeName]));
+  const splitLineItems = [];
+  const lines = parsed.items.map((item, index) => {
+    const query = queries[index];
+    const resolved = basket?.items[index];
+    const cmp = comparisons.get(query);
+    const candidates = [];
+    if (resolved && resolved.quantity === item.qty && resolved.query === query) {
+      candidates.push(...Object.values(resolved.offersByStore ?? {}));
+      if (resolved.bestOffer) candidates.push(resolved.bestOffer);
+    }
+    if (cmp) {
+      for (const match of cmp.matches) {
+        for (const product of match.offers) {
+          const offer = toBasketLineOffer(product, item.qty);
+          if (offer && !match.size && !match.barcodes?.length) offer.priceStatus = "conditional";
+          if (offer) candidates.push(offer);
         }
       }
-    }
-    for (const [store, products] of Object.entries(cmp.unmatched ?? {})) {
-      if (keepSet && !keepSet.has(store)) continue;
-      if (offersByStore[store]) continue;
-      const candidate = products[0];
-      if (!candidate) continue;
-      const lineOffer = toBasketLineOffer(candidate, item.qty);
-      if (lineOffer) {
-        discoveredStores.set(lineOffer.store, lineOffer.storeName);
-        offersByStore[store] = lineOffer;
-        if (!matchedName) matchedName = candidate.name;
+      if (retailers?.length === 1) {
+        const store = retailers[0];
+        const exact = cmp.unmatched?.[store]?.find((product) => store === parsed.retailer && item.sku && item.sku === product.productId);
+        const offer = exact && toBasketLineOffer(exact, item.qty);
+        if (offer) candidates.push(offer);
       }
     }
-    const offerList = Object.values(offersByStore).sort((a, b) => a.lineTotalZar - b.lineTotalZar);
-    const inStockOffers = offerList.filter((o) => o.inStock);
-    const bestOffer = inStockOffers[0] ?? offerList[0] ?? null;
-    if (!bestOffer) {
-      warnings.push(`No match found for "${item.searchQuery}".`);
+    const offersByStore = /* @__PURE__ */ Object.create(null);
+    for (const candidate of candidates) {
+      if (retailers?.length && !retailers.includes(candidate.store)) continue;
+      discoveredStores.set(candidate.store, candidate.storeName);
+      if (!sameProduct(candidate.name, item.rawName)) continue;
+      const priceStatus = confirmed(candidate, item.qty) ? "confirmed" : "conditional";
+      const current = offersByStore[candidate.store];
+      if (!current || (current.priceStatus !== priceStatus ? priceStatus === "confirmed" : candidate.lineTotalZar < current.lineTotalZar)) {
+        offersByStore[candidate.store] = { ...candidate, priceStatus };
+      }
     }
-    const potentialSavingVsPasted = item.lineTotal !== null && bestOffer ? round22(item.lineTotal - bestOffer.lineTotalZar) : null;
-    lines.push({
+    const offers = Object.values(offersByStore);
+    const bestOffer = offers.filter((offer) => offer.priceStatus === "confirmed" || referenceEstimate(offer, item.qty)).sort((a, b) => Number(a.priceStatus === "conditional") - Number(b.priceStatus === "conditional") || a.lineTotalZar - b.lineTotalZar)[0] ?? null;
+    if (!bestOffer) warnings.push(offers.length ? `Unconfirmed price or stock for "${item.rawName}". Excluded from totals.` : `No verified match for "${item.rawName}". Substitutes excluded.`);
+    splitLineItems.push({ query: item.searchQuery, quantity: item.qty, chosenOffer: bestOffer });
+    return {
       rawName: item.rawName,
       searchQuery: item.searchQuery,
       qty: item.qty,
@@ -1431,29 +1418,26 @@ async function auditCart(client, rawText, options = {}) {
       pastedUnitPrice: item.unitPrice,
       pastedLineTotal: item.lineTotal,
       pastedLineSavings: item.lineSavings,
-      matchedName,
+      matchedName: bestOffer?.name ?? offers[0]?.name ?? null,
       bestOffer,
       offersByStore,
-      potentialSavingVsPasted
-    });
-    splitLineItems.push({
-      query: item.searchQuery,
-      quantity: item.qty,
-      chosenOffer: bestOffer
-    });
-  }
+      potentialSavingVsPasted: parsed.reconciled && !item.qtyInferred && item.lineTotal !== null && bestOffer?.priceStatus === "confirmed" ? round22(item.lineTotal - bestOffer.lineTotalZar) : null
+    };
+  });
+  const storeTotals = /* @__PURE__ */ new Map();
   for (const slug of retailers ?? []) {
     if (!discoveredStores.has(slug)) {
       discoveredStores.set(slug, STORE_NAMES[slug] ?? slug);
     }
   }
   for (const [slug, storeName] of discoveredStores.entries()) {
-    storeTotals.set(slug, { storeName, subtotal: 0, itemsFound: 0, missingItems: [] });
+    storeTotals.set(slug, { storeName, subtotal: 0, itemsFound: 0, missingItems: [], conditional: false });
   }
   for (const line of lines) {
     for (const [slug, acc] of storeTotals.entries()) {
       const offer = line.offersByStore[slug];
-      if (offer) {
+      if (offer && (offer.priceStatus === "confirmed" || referenceEstimate(offer, line.qty))) {
+        if (offer.priceStatus === "conditional") acc.conditional = true;
         acc.subtotal = round22(acc.subtotal + offer.lineTotalZar);
         acc.itemsFound += 1;
       } else {
@@ -1462,10 +1446,15 @@ async function auditCart(client, rawText, options = {}) {
     }
   }
   const singleStoreOptions = [...storeTotals.entries()].map(([store, acc]) => {
-    const deliveryFeeZar = includeDeliveryFees && country === "ZA" ? DELIVERY_FEES_ZAR[store] ?? 0 : 0;
+    const deliveryFeeZar = acc.itemsFound && includeDeliveryFees && country === "ZA" ? DELIVERY_FEES_ZAR[store] ?? 0 : 0;
     return {
       store,
       storeName: acc.storeName,
+      priceStatus: basketPriceStatus({
+        itemsFound: acc.itemsFound,
+        itemsRequested: parsed.items.length,
+        priceStatus: acc.conditional || includeDeliveryFees && country === "ZA" && !Object.hasOwn(DELIVERY_FEES_ZAR, store) ? "conditional" : "confirmed"
+      }),
       itemsFound: acc.itemsFound,
       itemsRequested: parsed.items.length,
       missingItems: acc.missingItems,
@@ -1473,7 +1462,7 @@ async function auditCart(client, rawText, options = {}) {
       deliveryFeeZar,
       totalZar: round22(acc.subtotal + deliveryFeeZar)
     };
-  }).sort((a, b) => b.itemsFound - a.itemsFound || a.totalZar - b.totalZar);
+  }).sort((a, b) => b.itemsFound - a.itemsFound || Number(a.priceStatus === "conditional") - Number(b.priceStatus === "conditional") || a.totalZar - b.totalZar);
   const storesUsed = [
     ...new Set(
       splitLineItems.map((li) => li.chosenOffer?.store).filter((s) => Boolean(s))
@@ -1484,11 +1473,24 @@ async function auditCart(client, rawText, options = {}) {
   );
   const splitDelivery = includeDeliveryFees && country === "ZA" ? round22(storesUsed.reduce((sum, s) => sum + (DELIVERY_FEES_ZAR[s] ?? 0), 0)) : 0;
   const splitTotal = round22(splitSubtotal + splitDelivery);
-  const bestCompleteSingle = singleStoreOptions.find((s) => s.itemsFound === parsed.items.length) ?? singleStoreOptions[0];
-  const savingsVsBestSingle = bestCompleteSingle ? round22(Math.max(0, bestCompleteSingle.totalZar - splitTotal)) : 0;
-  const lastResult = compareResults[compareResults.length - 1];
+  const bestCompleteSingle = singleStoreOptions.find((s) => s.priceStatus === "confirmed");
+  const itemsFound = splitLineItems.filter((li) => li.chosenOffer !== null).length;
+  const splitStatus = basketPriceStatus({
+    itemsFound,
+    itemsRequested: parsed.items.length,
+    priceStatus: splitLineItems.some((line) => line.chosenOffer?.priceStatus !== "confirmed") || includeDeliveryFees && country === "ZA" && storesUsed.some((s) => !Object.hasOwn(DELIVERY_FEES_ZAR, s)) ? "conditional" : "confirmed"
+  });
+  const savingsVsBestSingle = parsed.reconciled && !parsed.items.some((item) => item.qtyInferred) && splitStatus === "confirmed" && bestCompleteSingle ? round22(Math.max(0, bestCompleteSingle.totalZar - splitTotal)) : null;
+  const rateLimit = { ...responses[responses.length - 1].rateLimit };
+  if (responses.length > 1) {
+    rateLimit.creditsCharged = responses.every((res) => res.rateLimit.creditsCharged != null) ? responses.reduce((total, res) => total + res.rateLimit.creditsCharged, 0) : null;
+    rateLimit.creditsRefunded = responses.every((res) => res.rateLimit.creditsRefunded);
+    rateLimit.refundPending = responses.some((res) => res.rateLimit.refundPending);
+    if (!responses.every((res) => res.rateLimit.creditStatus === rateLimit.creditStatus)) delete rateLimit.creditStatus;
+  }
   return {
     parsed,
+    currency,
     area,
     country,
     retailers,
@@ -1497,22 +1499,24 @@ async function auditCart(client, rawText, options = {}) {
     pastedCartSavings: parsed.reportedSavings,
     singleStoreOptions,
     optimalSplitBasket: {
-      itemsFound: splitLineItems.filter((li) => li.chosenOffer !== null).length,
+      itemsFound,
+      priceStatus: splitStatus,
       itemsRequested: parsed.items.length,
       storesUsed,
       subtotalZar: splitSubtotal,
       deliveryFeesZar: splitDelivery,
       totalZar: splitTotal,
-      savingsVsBestSingleStoreZar: savingsVsBestSingle,
+      savingsVsBestSingleStoreZar: savingsVsBestSingle ?? 0,
+      verifiedSavingsVsBestSingleStoreZar: savingsVsBestSingle,
       lineItems: splitLineItems
     },
     lines,
     pricedAt: Object.keys(pricedAt).length > 0 ? pricedAt : void 0,
-    storeSelection: compareResults.find((result) => result.storeSelection)?.storeSelection,
+    storeSelection: responses.find((result) => result.storeSelection)?.storeSelection,
     errors: allErrors,
-    notices: allNotices,
+    notices: [...allNotices.values()],
     warnings,
-    rateLimit: lastResult.rateLimit
+    rateLimit
   };
 }
 
@@ -1539,7 +1543,9 @@ function parseRateLimitHeaders(headers) {
     monthlyLimit,
     monthlyReset: monthlyReset && monthlyReset.trim() ? monthlyReset.trim() : null,
     creditsRefunded,
-    creditsCharged
+    creditsCharged,
+    creditStatus: headers.get("x-azl-credit-status") ?? void 0,
+    refundPending: headers.has("x-azl-refund-pending") ? headers.get("x-azl-refund-pending") === "1" : void 0
   };
 }
 function parseRetryAfterSeconds(headers) {
@@ -1585,6 +1591,23 @@ function normalizeCountryParam(country) {
   if (!trimmed) return void 0;
   const normalized = normalizeCountryCode(trimmed);
   return (normalized ?? trimmed).toLowerCase();
+}
+function checkedInt(key, value, min, max) {
+  if (value !== void 0 && (!Number.isInteger(value) || value < min || value > max)) {
+    throw new AzLabsValidationError(`${key} must be an integer from ${min} to ${max}.`, { code: `invalid_${key}` });
+  }
+  return value;
+}
+function priceFilters(options) {
+  return {
+    require_exact: options.requireExact,
+    max_observation_age_days: checkedInt("max_observation_age_days", options.maxObservationAgeDays, 0, 365),
+    max_cache_age_seconds: checkedInt("max_cache_age_seconds", options.maxCacheAgeSeconds, 0, 86400)
+  };
+}
+function targetCountry(options) {
+  const explicit = normalizeCountryParam(options.country);
+  return explicit ?? (options.store?.includes(",") || options.store?.startsWith("za_") ? "za" : void 0);
 }
 function buildQuery(params) {
   const search = new URLSearchParams();
@@ -1648,9 +1671,10 @@ var GroceryClient = class {
     const qs = buildQuery({
       q: trimmed,
       area: options.area,
-      country: normalizeCountryParam(options.country),
+      country: targetCountry(options),
       store: options.store,
-      limit: options.limit,
+      limit: checkedInt("limit", options.limit, 1, MAX_COMPARE_LIMIT),
+      ...priceFilters(options),
       include: options.include,
       postcode: options.postcode,
       store_id: options.storeId
@@ -1671,8 +1695,9 @@ var GroceryClient = class {
       q: trimmed,
       store: options.store,
       area: options.area,
-      country: normalizeCountryParam(options.country),
-      limit: options.limit,
+      country: targetCountry(options),
+      limit: checkedInt("limit", options.limit, 1, MAX_SEARCH_LIMIT),
+      ...priceFilters(options),
       include: options.include,
       postcode: options.postcode,
       store_id: options.storeId
@@ -1698,6 +1723,7 @@ var GroceryClient = class {
     const qs = buildQuery({
       store: trimmedStore,
       id: trimmedId,
+      ...priceFilters(options),
       area: options.area,
       postcode: options.postcode,
       store_id: options.storeId,
@@ -1715,7 +1741,7 @@ var GroceryClient = class {
         code: "invalid_barcode"
       });
     }
-    const qs = buildQuery({ area: options.area });
+    const qs = buildQuery({ area: options.area, ...priceFilters(options) });
     return this.request(
       "GET",
       `/barcode/${encodeURIComponent(trimmed)}${qs}`,
@@ -1747,9 +1773,10 @@ var GroceryClient = class {
         { code: "too_many_items" }
       );
     }
-    const { storeId, ...basket } = request;
+    const { storeId, requireExact, maxObservationAgeDays, maxCacheAgeSeconds, ...basket } = request;
     const payload = {
       ...basket,
+      ...priceFilters({ requireExact, maxObservationAgeDays, maxCacheAgeSeconds }),
       country: normalizeCountryParam(request.country),
       ...storeId !== void 0 ? { store_id: storeId } : {}
     };
@@ -1854,11 +1881,18 @@ var GroceryClient = class {
           body: serializedBody,
           signal: controller.signal
         });
-        clearTimeout(timeoutId);
-        callerSignal?.removeEventListener("abort", onCallerAbort);
         const rateLimit = parseRateLimitHeaders(response.headers);
         this.lastRateLimit = rateLimit;
-        const payload = await parseResponseBody(response);
+        const payload = await Promise.race([
+          parseResponseBody(response),
+          new Promise((_, reject) => {
+            const signal = controller.signal;
+            if (signal.aborted) reject(signal.reason);
+            else signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+          })
+        ]);
+        clearTimeout(timeoutId);
+        callerSignal?.removeEventListener("abort", onCallerAbort);
         if (response.ok) {
           if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
             throw new AzLabsError("Unexpected non-object JSON response from AZ Labs API.", {
@@ -2461,6 +2495,13 @@ function formatPriceEvidence(price) {
   }
   if (price.fetchedAt) parts.push(`retrieved ${price.fetchedAt}`);
   if (price.priceLocation) parts.push(price.priceLocation);
+  if (price.locationStatus) parts.push(`location ${price.locationStatus}`);
+  const terms = price.offerTerms;
+  if (terms?.requiresMembership) parts.push("membership required");
+  if (terms?.minimumQuantity) parts.push(`minimum quantity ${terms.minimumQuantity}`);
+  if (terms?.validFrom) parts.push(`from ${terms.validFrom}`);
+  if (terms?.validTo) parts.push(`until ${terms.validTo}`);
+  if (terms?.conditions?.length) parts.push(...terms.conditions);
   return parts.join(" \xB7 ");
 }
 function formatPriceLocations(pricedAt, selection) {
@@ -2501,7 +2542,7 @@ function formatPriceHistory(history) {
 
 // src/cli.ts
 var CLI_NAME = "azlabs-groceries";
-var CLI_VERSION = "1.0.0";
+var CLI_VERSION = "1.1.0";
 var DASHBOARD_URL = "https://azlabs.ai/account";
 var COMMANDS = [
   "starters",
@@ -2526,6 +2567,8 @@ var VALUE_FLAGS = {
   "--area": "area",
   "--postcode": "postcode",
   "--store-id": "storeId",
+  "--max-observation-age-days": "maxObservationAgeDays",
+  "--max-cache-age-seconds": "maxCacheAgeSeconds",
   "--product-id": "productId",
   "--price-location": "priceLocation",
   "--size": "size",
@@ -2573,6 +2616,10 @@ function parseArgs(argv) {
     }
     if (token === "--delivery") {
       out.delivery = true;
+      continue;
+    }
+    if (token === "--require-exact") {
+      out.requireExact = true;
       continue;
     }
     if (token.startsWith("--")) {
@@ -2633,7 +2680,10 @@ Options:
   --store-id <id>                  Pick n Pay branch in ZA or BilkaToGo branch in DK
   --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
                                    (compare, search, history, audit-cart)
-  --limit <n>                      Per retailer for compare/search, total for history (1\u2013500)
+  --limit <n>                      Compare 1\u201310, search 1\u201320 per retailer, history 1\u2013500 total
+  --require-exact                  Exclude reference locations (compare, search, product, basket, audit-cart)
+  --max-observation-age-days <n>   Historical observation age cap (0\u2013365 days)
+  --max-cache-age-seconds <n>      Cache age cap (0\u201386400 seconds)
   --from <date> --to <date>        Inclusive YYYY-MM-DD history window (default 90 days, max 366)
   --price-location <label>         Exact history location returned with an offer
   --size <size>                    Filter history by pack size
@@ -2740,6 +2790,8 @@ function rateLimitLine(rl) {
     parts.push(`${rl.monthlyRemaining}${rl.monthlyLimit !== null ? `/${rl.monthlyLimit}` : ""} left this month`);
   }
   if (rl.creditsRefunded) parts.push("credits refunded");
+  if (rl.refundPending) parts.push("refund pending");
+  if (rl.creditsCharged != null) parts.push(`${rl.creditsCharged} credits charged or reserved`);
   return parts.length ? `Quota: ${parts.join(", ")}` : null;
 }
 function footer(res, includeArea = true) {
@@ -2828,13 +2880,15 @@ function formatBasket(res, currency = "ZAR") {
   for (const s of res.singleStoreOptions) {
     const missing = s.missingItems.length ? `  missing: ${s.missingItems.join(", ")}` : "";
     lines.push(
-      `  ${pad(s.storeName || s.store, 12)} ${pad(fmtMoney(s.totalZar, currency), 10)} ${s.itemsFound}/${s.itemsRequested} items${s.deliveryFeeZar ? `  incl. delivery ${fmtMoney(s.deliveryFeeZar, currency)}` : ""}${missing}`
+      `  ${pad(s.storeName || s.store, 12)} ${pad(fmtMoney(s.totalZar, currency), 10)} ${s.itemsFound}/${s.itemsRequested} items${s.deliveryFeeZar ? `  incl. delivery ${fmtMoney(s.deliveryFeeZar, currency)}` : ""}  ${basketPriceStatus(s)}${missing}`
     );
   }
   const split = res.optimalSplitBasket;
   lines.push("", `Optimal split: ${fmtMoney(split.totalZar, currency)} across ${split.storesUsed.join(", ") || "no stores"}`);
   lines.push(`  items ${split.itemsFound}/${split.itemsRequested}, subtotal ${fmtMoney(split.subtotalZar, currency)}${currency === "ZAR" ? `, delivery ${fmtMoney(split.deliveryFeesZar, currency)}` : ", delivery excluded"}`);
-  lines.push(`  saving vs best single store: ${fmtMoney(split.savingsVsBestSingleStoreZar, currency)}`);
+  if (basketPriceStatus(split) === "confirmed" && split.verifiedSavingsVsBestSingleStoreZar != null && res.singleStoreOptions.some((s) => basketPriceStatus(s) === "confirmed")) {
+    lines.push(`  saving vs best single store: ${fmtMoney(split.verifiedSavingsVsBestSingleStoreZar, currency)}`);
+  } else lines.push(`  ${basketPriceStatus(split)} split, no comparable savings`);
   for (const li of split.lineItems) {
     lines.push(li.chosenOffer ? `    ${li.quantity}x ${basketOfferLine(li.chosenOffer, currency)}` : `    ${li.quantity}x ${li.query}  not found`);
   }
@@ -2951,7 +3005,10 @@ function formatCartAudit(audit) {
     const qtyTag = `${line.qty}x${line.qtyInferred ? "*" : ""}`;
     const pastedStr = line.pastedLineTotal !== null ? fmtMoney(line.pastedLineTotal, cur) : "n/a";
     if (!line.bestOffer) {
-      lines.push(`  ${pad(qtyTag, 4)} ${line.rawName}  [pasted: ${pastedStr}] -> no match`);
+      lines.push(`  ${pad(qtyTag, 4)} ${line.rawName}  [pasted: ${pastedStr}] -> no confirmed match`);
+      for (const offer of Object.values(line.offersByStore)) {
+        lines.push(`    Excluded: ${offer.storeName} (${offer.stockState ?? "conditional"})  ${formatPriceEvidence(offer)}`);
+      }
       continue;
     }
     const delta = line.potentialSavingVsPasted;
@@ -2962,16 +3019,16 @@ function formatCartAudit(audit) {
   }
   lines.push("", "Single-store totals vs pasted cart:");
   for (const s of audit.singleStoreOptions) {
-    const diff = roundDiff(audit.pastedCartTotal, s.totalZar);
-    const diffLabel = diff > 0 ? `save ${fmtMoney(diff, cur)}` : diff < 0 ? `+${fmtMoney(Math.abs(diff), cur)}` : "even";
+    const diff = pastedCartDifference(audit, s);
+    const diffLabel = diff === null ? "no comparison" : diff > 0 ? `save ${fmtMoney(diff, cur)} before delivery` : diff < 0 ? `+${fmtMoney(Math.abs(diff), cur)} before delivery` : "even before delivery";
     const missing = s.missingItems.length ? `  missing: ${s.missingItems.join(", ")}` : "";
     lines.push(
-      `  ${pad(s.storeName || s.store, 12)} ${pad(fmtMoney(s.totalZar, cur), 10)} ${s.itemsFound}/${s.itemsRequested} items${s.deliveryFeeZar ? ` (incl. delivery ${fmtMoney(s.deliveryFeeZar, cur)})` : ""}  [${diffLabel}]${missing}`
+      `  ${pad(s.storeName || s.store, 12)} ${pad(fmtMoney(s.totalZar, cur), 10)} ${s.itemsFound}/${s.itemsRequested} items${s.deliveryFeeZar ? ` (incl. delivery ${fmtMoney(s.deliveryFeeZar, cur)})` : ""}  [${basketPriceStatus(s)}, ${diffLabel}]${missing}`
     );
   }
   const split = audit.optimalSplitBasket;
-  const splitDiff = roundDiff(audit.pastedCartTotal, split.totalZar);
-  const splitLabel = splitDiff > 0 ? `save ${fmtMoney(splitDiff, cur)} vs pasted` : splitDiff < 0 ? `+${fmtMoney(Math.abs(splitDiff), cur)} vs pasted` : "matches pasted";
+  const splitDiff = pastedCartDifference(audit, split);
+  const splitLabel = splitDiff === null ? `${basketPriceStatus(split)}, no comparison` : splitDiff > 0 ? `save ${fmtMoney(splitDiff, cur)} before delivery` : splitDiff < 0 ? `+${fmtMoney(Math.abs(splitDiff), cur)} before delivery` : "matches pasted before delivery";
   lines.push(
     "",
     `Optimal split: ${fmtMoney(split.totalZar, cur)} across ${split.storesUsed.join(", ") || "no stores"} (${split.itemsFound}/${split.itemsRequested} items, ${splitLabel})`
@@ -2979,9 +3036,6 @@ function formatCartAudit(audit) {
   lines.push(...footer(audit, audit.country === "ZA"));
   return `${lines.join("\n")}
 `;
-}
-function roundDiff(pasted, live) {
-  return Math.round((pasted - live) * 100) / 100;
 }
 function lowestStores(offers, eligible) {
   const priced = offers.filter((o) => typeof o.price === "number" && eligible(o));
@@ -3158,9 +3212,19 @@ async function runCli(argv, ioOverrides = {}) {
   try {
     const baseUrl = (args.baseUrl ?? io.env.GROCERY_API_BASE_URL ?? DEFAULT_BASE_URL).trim();
     const area = parseArea(args.area);
-    const location = { postcode: args.postcode, storeId: args.storeId };
-    if ((args.postcode || args.storeId) && !["compare", "search", "product", "basket", "audit-cart"].includes(command)) {
-      throw new UsageError("--postcode and --store-id apply to compare, search, product, basket and audit-cart.");
+    const age = (value, max) => {
+      if (value === void 0) return void 0;
+      if (!/^\d+$/.test(value) || Number(value) > max) throw new UsageError(`Age must be an integer from 0 to ${max}.`);
+      return Number(value);
+    };
+    const freshness = {
+      maxObservationAgeDays: age(args.maxObservationAgeDays, 365),
+      maxCacheAgeSeconds: age(args.maxCacheAgeSeconds, 86400)
+    };
+    const location = { postcode: args.postcode, storeId: args.storeId, requireExact: args.requireExact, ...freshness };
+    if (!["compare", "search", "product", "basket", "audit-cart"].includes(command)) {
+      if (args.postcode || args.storeId || args.requireExact) throw new UsageError("Location filters apply to compare, search, product, basket and audit-cart.");
+      if (command !== "barcode" && (args.maxObservationAgeDays || args.maxCacheAgeSeconds)) throw new UsageError("Freshness filters require a price lookup.");
     }
     const country = parseCountry(args.country);
     if (command !== "history" && [args.productId, args.priceLocation, args.size, args.from, args.to].some((v) => v !== void 0)) {
@@ -3205,6 +3269,8 @@ Basket: ${starters.basket.join(", ")}
     }
     const retailers = parseRetailers(args.retailers, country ?? parsedCartCountry);
     const limit = parseLimit(args.limit);
+    if (command === "compare" && limit && limit > MAX_COMPARE_LIMIT) throw new UsageError("compare --limit must be between 1 and 10.");
+    if (command === "search" && limit && limit > MAX_SEARCH_LIMIT) throw new UsageError("search --limit must be between 1 and 20.");
     let query = "";
     if (command === "history") {
       query = args.positionals.join(" ").trim();
@@ -3269,43 +3335,32 @@ Get a free key at ${DASHBOARD_URL}
         return 0;
       }
       case "compare": {
-        const needsServerFilter = Boolean(country) || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
         let res = await client.compare(query, {
           clientSource: "cli",
           ...location,
           area,
           limit,
           ...country ? { country } : {},
-          ...needsServerFilter && retailers ? { store: retailers.join(",") } : {}
+          store: retailers?.join(",")
         });
-        if (retailers && !needsServerFilter) res = filterCompareByRetailers(res, retailers);
-        emit(res, () => formatCompare(res, currency));
+        if (retailers) res = filterCompareByRetailers(res, retailers);
+        emit(res, () => formatCompare(res, res.currency ?? currency));
         return 0;
       }
       case "search": {
-        let res;
-        if (retailers && retailers.length > 1) {
-          const parts = await Promise.all(retailers.map((store) => client.search(query, { clientSource: "cli", store, area, limit, country, ...location })));
-          const first = parts[0];
-          res = {
-            ...first,
-            stores: parts.flatMap((p) => p.stores),
-            products: parts.flatMap((p) => p.products),
-            pricedAt: Object.assign({}, ...parts.map((p) => p.pricedAt)),
-            locations: Object.assign({}, ...parts.map((p) => p.locations)),
-            storeSelection: parts.find((p) => p.storeSelection)?.storeSelection,
-            errors: Object.assign({}, ...parts.map((p) => p.errors)),
-            notices: parts.flatMap((p) => p.notices ?? []),
-            rateLimit: parts[parts.length - 1].rateLimit
-          };
-        } else {
-          res = await client.search(query, { clientSource: "cli", store: retailers?.[0] ?? "all", area, limit, country, ...location });
-        }
-        emit(res, () => formatSearch(res, currency));
+        const res = await client.search(query, {
+          clientSource: "cli",
+          store: retailers?.join(",") ?? "all",
+          area,
+          limit,
+          country,
+          ...location
+        });
+        emit(res, () => formatSearch(res, res.currency ?? currency));
         return 0;
       }
       case "barcode": {
-        const res = await client.lookupBarcode(query, { clientSource: "cli", area });
+        const res = await client.lookupBarcode(query, { clientSource: "cli", area, ...freshness });
         emit(res, () => formatBarcode(res));
         return 0;
       }
@@ -3317,7 +3372,7 @@ Get a free key at ${DASHBOARD_URL}
           ...country ? { country: country.toLowerCase() } : {},
           ...args.delivery ? { includeDeliveryFees: true } : {}
         }, { clientSource: "cli" });
-        emit(res, () => formatBasket(res, currency));
+        emit(res, () => formatBasket(res, res.currency ?? currency));
         return 0;
       }
       case "product": {

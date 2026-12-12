@@ -278,7 +278,7 @@ describe("API key resolution", () => {
 });
 
 describe("commands (formatted and --json)", () => {
-  it("identifies CLI traffic on every endpoint, including parallel searches and cart audits", async () => {
+  it("identifies CLI traffic on every endpoint, including grouped searches and cart audits", async () => {
     for (const args of [
       ["compare", "milk"], ["search", "milk"], ["search", "milk", "--retailers", "pnp,checkers"],
       ["barcode", "5449000009067"], ["basket", "Milk 2L"], ["product", "pnp", "p1"],
@@ -330,7 +330,8 @@ describe("commands (formatted and --json)", () => {
 
     h = harness();
     await runCli(["search", "milk", "--retailers", "pnp,checkers"], h.io);
-    expect(h.calls).toHaveLength(2);
+    expect(h.calls).toHaveLength(1);
+    expect(Object.fromEntries(new URL(h.calls[0]!.url).searchParams)).toMatchObject({ store: "pnp,checkers", country: "za" });
   });
 
   it("barcode", async () => {

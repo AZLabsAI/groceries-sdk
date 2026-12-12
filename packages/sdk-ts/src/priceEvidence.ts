@@ -26,6 +26,13 @@ export function formatPriceEvidence(price: PriceEvidence & { priceObservedAt?: s
   }
   if (price.fetchedAt) parts.push(`retrieved ${price.fetchedAt}`);
   if (price.priceLocation) parts.push(price.priceLocation);
+  if (price.locationStatus) parts.push(`location ${price.locationStatus}`);
+  const terms = price.offerTerms;
+  if (terms?.requiresMembership) parts.push("membership required");
+  if (terms?.minimumQuantity) parts.push(`minimum quantity ${terms.minimumQuantity}`);
+  if (terms?.validFrom) parts.push(`from ${terms.validFrom}`);
+  if (terms?.validTo) parts.push(`until ${terms.validTo}`);
+  if (terms?.conditions?.length) parts.push(...terms.conditions);
   return parts.join(" · ");
 }
 

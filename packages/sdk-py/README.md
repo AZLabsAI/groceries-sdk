@@ -13,8 +13,10 @@ Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azl
 
 ## Install
 
+Use version 1.0.1 or the source installation below for history, watchlists and price filters. Read `verified_savings_vs_best_single_store_zar` for confirmed comparisons. When it is `None`, the legacy numeric field returns zero for compatibility.
+
 ```bash
-python -m pip install azlabs-groceries
+python -m pip install azlabs-groceries==1.0.1
 ```
 
 Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
@@ -77,6 +79,8 @@ Read `source_kind` on each product, offer or basket line. Label promotions and h
 Both clients accept `postcode="7806", store_id="WC21"` on search, compare, South African product lookup and basket optimization. Where available, `store_selection.applied` and `store_selection.defaults_used` distinguish selected locations from reference prices. Check notices when your plan uses defaults.
 
 ## Stored prices and watchlists
+
+For current prices use `store="pnp,checkers"` in one request. Compare supports 1–10 results per retailer and search supports 1–20. Search, compare, product lookup and basket optimization accept `require_exact`, `max_observation_age_days` (0–365) and `max_cache_age_seconds` (0–86400). Barcode lookup accepts both age filters. Check `location_status`, `offer_terms`, `price_status` and `errors` before quoting a price. Basket amounts use the response `currency` even when names end in `_zar`. Savings can be `None` when there is no complete, confirmed comparison.
 
 Both clients support `get_price_history(q="milk", store="pnp", limit=10)`. Pass either `q` or `product_id`. Optional filters include `country`, `area`, `size`, `price_location`, `from_date` and `to_date`. The inclusive range defaults to 90 days and allows 366. A successful request costs one credit. Narrow the filters when `truncated` is true. A point with `origin == "basket"` comes from a public edition.
 

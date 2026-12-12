@@ -4,6 +4,8 @@ export const DEFAULT_MAX_RETRIES = 2;
 export const DEFAULT_RETRY_DELAY_MS = 300;
 export const MAX_RETRY_DELAY_MS = 8_000;
 export const MAX_BASKET_ITEMS = 15;
+export const MAX_COMPARE_LIMIT = 10;
+export const MAX_SEARCH_LIMIT = 20;
 
 export const ALL_STORES = ["pnp", "checkers", "shoprite", "woolworths", "makro"] as const;
 export type StoreSlug = (typeof ALL_STORES)[number];

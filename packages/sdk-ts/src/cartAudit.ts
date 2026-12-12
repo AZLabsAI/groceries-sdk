@@ -1,6 +1,7 @@
 import { parseCartText, type ParsedCart } from "./cartParser";
 import type { GroceryClient } from "./client";
 import {
+  COUNTRY_CURRENCIES,
   DEFAULT_AREA,
   DELIVERY_FEES_ZAR,
   MAX_BASKET_ITEMS,
@@ -13,6 +14,8 @@ import { AzLabsValidationError } from "./errors";
 import type {
   BasketLineOffer,
   CompareResponse,
+  FreshnessOptions,
+  PriceStatus,
   Notice,
   OptimalSplitBasketSummary,
   OptimalSplitLineItem,
@@ -23,7 +26,8 @@ import type {
   WithRateLimit,
 } from "./types";
 
-export interface AuditCartOptions extends RequestOptions {
+export interface AuditCartOptions extends RequestOptions, FreshnessOptions {
+  requireExact?: boolean;
   postcode?: string;
   storeId?: string;
   area?: AreaSlug;
@@ -50,6 +54,7 @@ export interface CartAuditResult {
   parsed: ParsedCart;
   area: AreaSlug | string;
   country: string;
+  currency: string;
   retailers: string[] | null;
   includeDeliveryFees: boolean;
   pastedCartTotal: number;
@@ -74,11 +79,10 @@ function toBasketLineOffer(
   qty: number,
 ): BasketLineOffer | null {
   if (typeof offer.price !== "number" || !Number.isFinite(offer.price)) return null;
-  const effectivePrice =
-    typeof offer.memberPrice === "number" && Number.isFinite(offer.memberPrice) && offer.memberPrice < offer.price
-      ? offer.memberPrice
-      : offer.price;
   return {
+    memberPrice: offer.memberPrice,
+    offerTerms: offer.offerTerms,
+    locationStatus: offer.locationStatus,
     store: offer.store,
     storeName: offer.storeName || STORE_NAMES[offer.store as StoreSlug] || offer.store,
     productId: offer.productId,
@@ -89,8 +93,8 @@ function toBasketLineOffer(
     cacheAgeSeconds: offer.cacheAgeSeconds,
     priceLocation: offer.priceLocation,
     name: offer.name,
-    unitPriceZar: round2(effectivePrice),
-    lineTotalZar: round2(effectivePrice * qty),
+    unitPriceZar: round2(offer.price),
+    lineTotalZar: round2(offer.price * qty),
     inStock: offer.inStock,
     stockState: offer.stockState,
     promotions: offer.promotions ?? [],
@@ -98,6 +102,53 @@ function toBasketLineOffer(
     retailerUrl: offer.retailerUrl,
     barcodes: offer.barcodes,
   };
+}
+
+// A broad search query can omit house brands. Never use it as evidence of identity.
+function sameProduct(name: string, pasted: string) {
+  const normalize = (text: string) => text.normalize("NFKC").toLowerCase()
+    .replace(/(\d)\s+(?=kg\b|g\b|ml\b|l\b)/gu, "$1").replace(/\s+/gu, " ").trim();
+  return normalize(name) === normalize(pasted);
+}
+
+function confirmed(offer: BasketLineOffer, quantity: number) {
+  const terms = offer.offerTerms;
+  const now = Date.now();
+  if (terms?.validFrom != null && !(Date.parse(terms.validFrom) <= now)) return false;
+  if (terms?.validTo != null) {
+    const end = terms.validTo.length === 10 ? terms.validTo + "T23:59:59.999Z" : terms.validTo;
+    if (!(Date.parse(end) >= now)) return false;
+  }
+  return offer.inStock === true && (!offer.stockState || offer.stockState === "in_stock")
+    && offer.priceStatus !== "conditional" && (!offer.locationStatus || offer.locationStatus === "exact")
+    && (!offer.sourceKind || offer.sourceKind === "catalogue") && offer.cacheStatus !== "stale"
+    && !terms?.requiresMembership && !terms?.conditions?.length && (terms?.minimumQuantity ?? 1) === 1
+    && !(offer.promotions ?? []).some((label) =>
+      /\b(?:coupon|voucher|app only|digital|clip|when you|must buy|buy any|buy \d+|minimum spend|limit \d+|bogo|bundle deal|\d+ for)\b/i.test(label)
+      || (offer.memberPrice == null && /\b(?:members?|membership|loyalty|rewards?|clubcard|with (?:your )?card|smart shopper|xtra savings|wrewards|optimum|prime)\b|scene\+/i.test(label)))
+    && Number.isFinite(offer.unitPriceZar) && offer.unitPriceZar > 0
+    && round2(offer.unitPriceZar * quantity) === offer.lineTotalZar;
+}
+
+// A reference catalogue can still be useful as an estimate. Keep it out
+// of the confirmed price set even when the product and shelf price agree.
+function referenceEstimate(offer: BasketLineOffer, quantity: number) {
+  return offer.locationStatus === "reference" && confirmed({
+    ...offer, locationStatus: "exact", priceStatus: "confirmed",
+  }, quantity);
+}
+
+export function basketPriceStatus(summary: Pick<SingleStoreBasketSummary, "priceStatus" | "itemsFound" | "itemsRequested">): PriceStatus {
+  if (!summary.itemsRequested || summary.itemsFound !== summary.itemsRequested) return "incomplete";
+  return summary.priceStatus ?? "confirmed";
+}
+
+/** Product subtotals are the comparable basis. Delivery fees are displayed separately. */
+export function pastedCartDifference(audit: CartAuditResult, summary: SingleStoreBasketSummary | OptimalSplitBasketSummary) {
+  if (basketPriceStatus(summary) !== "confirmed" || summary.itemsRequested !== audit.parsed.items.length
+    || !audit.parsed.reconciled || audit.parsed.items.some((item) => item.qtyInferred || item.lineTotal === null)
+    || !Number.isFinite(summary.subtotalZar)) return null;
+  return round2(audit.pastedCartTotal - summary.subtotalZar);
 }
 
 /**
@@ -117,8 +168,12 @@ export async function auditCart(
     });
   }
 
-  const rawCountry = options.country ?? (typeof parsed.country === "string" ? parsed.country : "ZA");
-  const country = normalizeCountryCode(rawCountry) ?? rawCountry.trim().toUpperCase();
+  const country = normalizeCountryCode(options.country ?? parsed.country ?? "ZA");
+  if (!country) throw new AzLabsValidationError("Unknown cart country.", { code: "invalid_country" });
+  const currency = COUNTRY_CURRENCIES[country];
+  if (parsed.currency && parsed.currency !== currency) {
+    throw new AzLabsValidationError("Cart currency does not match the requested market.", { code: "currency_mismatch" });
+  }
   const area = options.area ?? parsed.area ?? DEFAULT_AREA;
   const retailers = options.retailers?.length
     ? [...new Set(options.retailers.map((r) => r.trim().toLowerCase()).filter(Boolean))]
@@ -127,181 +182,108 @@ export async function auditCart(
   const pastedCartTotal = parsed.reportedSubtotal ?? parsed.computedSubtotal;
   const warnings = [...parsed.warnings];
 
-  // Path A: Standard optimizeBasket when <= 15 items and no explicit retailer subset filter
-  if ((!retailers || retailers.length === 0) && parsed.items.length <= MAX_BASKET_ITEMS) {
-    const basket = await client.optimizeBasket(
-      {
-        items: parsed.items.map((item) => ({
-          query: item.searchQuery.slice(0, 80),
-          quantity: item.qty,
-        })),
-        ...(country === "ZA" ? { area } : {}),
-        ...(country !== "ZA" ? { country: country.toLowerCase() } : {}),
-        postcode: options.postcode,
-        storeId: options.storeId,
+  const location = {
+    country,
+    ...(country === "ZA" ? { area } : {}),
+    postcode: options.postcode,
+    storeId: options.storeId,
+    requireExact: options.requireExact,
+    maxObservationAgeDays: options.maxObservationAgeDays,
+    maxCacheAgeSeconds: options.maxCacheAgeSeconds,
+  };
+  const request = { signal: options.signal, clientSource: options.clientSource };
+  const queries = parsed.items.map((item) => item.searchQuery.slice(0, 80));
+  const comparisons = new Map<string, WithRateLimit<CompareResponse>>();
+  const basket = !retailers?.length && parsed.items.length <= MAX_BASKET_ITEMS
+    ? await client.optimizeBasket({
+        ...location,
+        items: parsed.items.map((item, i) => ({ query: queries[i]!, quantity: item.qty })),
         ...(includeDeliveryFees ? { includeDeliveryFees: true } : {}),
-      },
-      { signal: options.signal, clientSource: options.clientSource },
-    );
+      }, request)
+    : undefined;
 
-    const lines: CartAuditLine[] = parsed.items.map((item, idx) => {
-      const resolved = basket.items[idx];
-      const bestOffer = resolved?.bestOffer ?? null;
-      const potentialSavingVsPasted =
-        item.lineTotal !== null && bestOffer ? round2(item.lineTotal - bestOffer.lineTotalZar) : null;
-      if (!bestOffer) {
-        warnings.push(`No match found for "${item.searchQuery}".`);
-      }
-      return {
-        rawName: item.rawName,
-        searchQuery: item.searchQuery,
-        qty: item.qty,
-        qtyInferred: item.qtyInferred,
-        pastedUnitPrice: item.unitPrice,
-        pastedLineTotal: item.lineTotal,
-        pastedLineSavings: item.lineSavings,
-        matchedName: resolved?.matchedName ?? null,
-        bestOffer,
-        offersByStore: resolved?.offersByStore ?? {},
-        potentialSavingVsPasted,
-      };
-    });
-
-    return {
-      parsed,
-      area,
-      country,
-      retailers: null,
-      includeDeliveryFees,
-      pastedCartTotal,
-      pastedCartSavings: parsed.reportedSavings,
-      singleStoreOptions: basket.singleStoreOptions,
-      optimalSplitBasket: basket.optimalSplitBasket,
-      lines,
-      pricedAt: basket.pricedAt,
-      storeSelection: basket.storeSelection,
-      errors: basket.errors ?? {},
-      notices: basket.notices ?? [],
-      warnings,
-      rateLimit: basket.rateLimit,
-    };
-  }
-
-  // Path B: Batched parallel compare (when --retailers is specified or > 15 items)
-  const keepSet = retailers && retailers.length > 0 ? new Set(retailers) : null;
-  const needsServerFilter =
-    country !== "ZA" || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
-  const compareResults: Array<WithRateLimit<CompareResponse>> = [];
-  const batchSize = 5;
-
-  for (let i = 0; i < parsed.items.length; i += batchSize) {
-    const chunk = parsed.items.slice(i, i + batchSize);
-    const settled = await Promise.all(
-      chunk.map((item) =>
-        client.compare(item.searchQuery.slice(0, 80), {
-          ...(country === "ZA" ? { area } : { country }),
-          ...(needsServerFilter && retailers ? { store: retailers.join(",") } : {}),
-          limit: 5,
-          postcode: options.postcode,
-          storeId: options.storeId,
-          signal: options.signal,
-          clientSource: options.clientSource,
-        }),
-      ),
-    );
-    compareResults.push(...settled);
-  }
-
-  const allErrors: Record<string, string> = {};
-  const allNotices: Notice[] = [];
-  const seenNotices = new Set<string>();
-  const pricedAt: Record<string, string> = {};
-  const storeTotals = new Map<
-    string,
-    { storeName: string; subtotal: number; itemsFound: number; missingItems: string[] }
-  >();
-  const discoveredStores = new Map<string, string>();
-
-  const lines: CartAuditLine[] = [];
-  const splitLineItems: OptimalSplitLineItem[] = [];
-
-  for (let idx = 0; idx < parsed.items.length; idx += 1) {
-    const item = parsed.items[idx] as ParsedCart["items"][number];
-    const cmp = compareResults[idx] as WithRateLimit<CompareResponse>;
-
-    Object.assign(allErrors, cmp.errors ?? {});
-    Object.assign(pricedAt, cmp.pricedAt ?? {});
-    for (const notice of cmp.notices ?? []) {
-      const key = `${notice.code}:${notice.message}`;
-      if (!seenNotices.has(key)) {
-        seenNotices.add(key);
-        allNotices.push(notice);
-      }
+  if (!basket) {
+    const unique = [...new Set(queries)];
+    for (let i = 0; i < unique.length; i += 5) {
+      await Promise.all(unique.slice(i, i + 5).map(async (query) => {
+        comparisons.set(query, await client.compare(query, {
+          ...location, ...request, store: retailers?.join(","), limit: 5,
+        }));
+      }));
     }
-
-    const offersByStore: Record<string, BasketLineOffer> = {};
-    let matchedName: string | null = null;
-    const firstMatch = cmp.matches[0];
-    if (firstMatch) {
-      matchedName = firstMatch.name;
-      for (const offer of firstMatch.offers) {
-        if (keepSet && !keepSet.has(offer.store)) continue;
-        const lineOffer = toBasketLineOffer(offer, item.qty);
-        if (!lineOffer) continue;
-        discoveredStores.set(lineOffer.store, lineOffer.storeName);
-        const existing = offersByStore[lineOffer.store];
-        if (!existing || lineOffer.unitPriceZar < existing.unitPriceZar) {
-          offersByStore[lineOffer.store] = lineOffer;
+  }
+  const responses = basket ? [basket] : [...comparisons.values()];
+  if (responses.some((response) => response.currency && response.currency !== currency)) {
+    throw new AzLabsValidationError("Response currency differs from cart currency.", { code: "currency_mismatch" });
+  }
+  const allErrors = Object.assign({}, ...responses.map((response) => response.errors));
+  const pricedAt = Object.assign({}, ...responses.map((response) => response.pricedAt));
+  const allNotices = new Map<string, Notice>();
+  for (const response of responses) {
+    for (const notice of response.notices ?? []) allNotices.set(`${notice.code}:${notice.message}`, notice);
+  }
+  const discoveredStores = new Map(basket?.singleStoreOptions.map((option) => [option.store, option.storeName]));
+  const splitLineItems: OptimalSplitLineItem[] = [];
+  const lines = parsed.items.map((item, index): CartAuditLine => {
+    const query = queries[index]!;
+    const resolved = basket?.items[index];
+    const cmp = comparisons.get(query);
+    const candidates: BasketLineOffer[] = [];
+    if (resolved && resolved.quantity === item.qty && resolved.query === query) {
+      candidates.push(...Object.values(resolved.offersByStore ?? {}));
+      if (resolved.bestOffer) candidates.push(resolved.bestOffer);
+    }
+    if (cmp) {
+      // Only a matched group can establish cross-store identity. Unmatched
+      // search hits are never a substitute for a missing store in that group.
+      for (const match of cmp.matches) {
+        for (const product of match.offers) {
+          const offer = toBasketLineOffer(product, item.qty);
+          if (offer && !match.size && !match.barcodes?.length) offer.priceStatus = "conditional";
+          if (offer) candidates.push(offer);
         }
       }
-    }
-
-    // Fall back to unmatched offers if no cross-store match or retailer only appeared in unmatched
-    for (const [store, products] of Object.entries(cmp.unmatched ?? {})) {
-      if (keepSet && !keepSet.has(store)) continue;
-      if (offersByStore[store]) continue;
-      const candidate = products[0];
-      if (!candidate) continue;
-      const lineOffer = toBasketLineOffer(candidate, item.qty);
-      if (lineOffer) {
-        discoveredStores.set(lineOffer.store, lineOffer.storeName);
-        offersByStore[store] = lineOffer;
-        if (!matchedName) matchedName = candidate.name;
+      if (retailers?.length === 1) {
+        // A one-store query cannot create a cross-store group. Require the
+        // original store and SKU before using an ungrouped listing.
+        const store = retailers[0]!;
+        const exact = cmp.unmatched?.[store]?.find((product) =>
+          store === parsed.retailer && item.sku && item.sku === product.productId);
+        const offer = exact && toBasketLineOffer(exact, item.qty);
+        if (offer) candidates.push(offer);
       }
     }
-
-    const offerList = Object.values(offersByStore).sort((a, b) => a.lineTotalZar - b.lineTotalZar);
-    const inStockOffers = offerList.filter((o) => o.inStock);
-    const bestOffer = inStockOffers[0] ?? offerList[0] ?? null;
-
-    if (!bestOffer) {
-      warnings.push(`No match found for "${item.searchQuery}".`);
+    const offersByStore: Record<string, BasketLineOffer> = Object.create(null);
+    for (const candidate of candidates) {
+      if (retailers?.length && !retailers.includes(candidate.store)) continue;
+      discoveredStores.set(candidate.store, candidate.storeName);
+      if (!sameProduct(candidate.name, item.rawName)) continue;
+      const priceStatus = confirmed(candidate, item.qty) ? "confirmed" : "conditional";
+      const current = offersByStore[candidate.store];
+      if (!current || (current.priceStatus !== priceStatus ? priceStatus === "confirmed" : candidate.lineTotalZar < current.lineTotalZar)) {
+        offersByStore[candidate.store] = { ...candidate, priceStatus };
+      }
     }
+    const offers = Object.values(offersByStore);
+    const bestOffer = offers.filter((offer) => offer.priceStatus === "confirmed" || referenceEstimate(offer, item.qty))
+      .sort((a, b) => Number(a.priceStatus === "conditional") - Number(b.priceStatus === "conditional")
+        || a.lineTotalZar - b.lineTotalZar)[0] ?? null;
+    if (!bestOffer) warnings.push(offers.length
+      ? `Unconfirmed price or stock for "${item.rawName}". Excluded from totals.`
+      : `No verified match for "${item.rawName}". Substitutes excluded.`);
+    splitLineItems.push({ query: item.searchQuery, quantity: item.qty, chosenOffer: bestOffer });
+    return {
+      rawName: item.rawName, searchQuery: item.searchQuery, qty: item.qty, qtyInferred: item.qtyInferred,
+      pastedUnitPrice: item.unitPrice, pastedLineTotal: item.lineTotal, pastedLineSavings: item.lineSavings,
+      matchedName: bestOffer?.name ?? offers[0]?.name ?? null, bestOffer, offersByStore,
+      potentialSavingVsPasted: parsed.reconciled && !item.qtyInferred && item.lineTotal !== null && bestOffer?.priceStatus === "confirmed"
+        ? round2(item.lineTotal - bestOffer.lineTotalZar) : null,
+    };
+  });
 
-    const potentialSavingVsPasted =
-      item.lineTotal !== null && bestOffer ? round2(item.lineTotal - bestOffer.lineTotalZar) : null;
-
-    lines.push({
-      rawName: item.rawName,
-      searchQuery: item.searchQuery,
-      qty: item.qty,
-      qtyInferred: item.qtyInferred,
-      pastedUnitPrice: item.unitPrice,
-      pastedLineTotal: item.lineTotal,
-      pastedLineSavings: item.lineSavings,
-      matchedName,
-      bestOffer,
-      offersByStore,
-      potentialSavingVsPasted,
-    });
-
-    splitLineItems.push({
-      query: item.searchQuery,
-      quantity: item.qty,
-      chosenOffer: bestOffer,
-    });
-  }
-
+  const storeTotals = new Map<string, {
+    storeName: string; subtotal: number; itemsFound: number; missingItems: string[]; conditional: boolean;
+  }>();
   // Ensure every requested/discovered store appears in singleStoreOptions
   for (const slug of retailers ?? []) {
     if (!discoveredStores.has(slug)) {
@@ -309,12 +291,13 @@ export async function auditCart(
     }
   }
   for (const [slug, storeName] of discoveredStores.entries()) {
-    storeTotals.set(slug, { storeName, subtotal: 0, itemsFound: 0, missingItems: [] });
+    storeTotals.set(slug, { storeName, subtotal: 0, itemsFound: 0, missingItems: [], conditional: false });
   }
   for (const line of lines) {
     for (const [slug, acc] of storeTotals.entries()) {
       const offer = line.offersByStore[slug];
-      if (offer) {
+      if (offer && (offer.priceStatus === "confirmed" || referenceEstimate(offer, line.qty))) {
+        if (offer.priceStatus === "conditional") acc.conditional = true;
         acc.subtotal = round2(acc.subtotal + offer.lineTotalZar);
         acc.itemsFound += 1;
       } else {
@@ -326,10 +309,14 @@ export async function auditCart(
   const singleStoreOptions: SingleStoreBasketSummary[] = [...storeTotals.entries()]
     .map(([store, acc]) => {
       const deliveryFeeZar =
-        includeDeliveryFees && country === "ZA" ? (DELIVERY_FEES_ZAR[store as StoreSlug] ?? 0) : 0;
+        acc.itemsFound && includeDeliveryFees && country === "ZA" ? (DELIVERY_FEES_ZAR[store as StoreSlug] ?? 0) : 0;
       return {
         store,
         storeName: acc.storeName,
+        priceStatus: basketPriceStatus({
+          itemsFound: acc.itemsFound, itemsRequested: parsed.items.length,
+          priceStatus: acc.conditional || (includeDeliveryFees && country === "ZA" && !Object.hasOwn(DELIVERY_FEES_ZAR, store)) ? "conditional" : "confirmed",
+        }),
         itemsFound: acc.itemsFound,
         itemsRequested: parsed.items.length,
         missingItems: acc.missingItems,
@@ -338,7 +325,8 @@ export async function auditCart(
         totalZar: round2(acc.subtotal + deliveryFeeZar),
       };
     })
-    .sort((a, b) => b.itemsFound - a.itemsFound || a.totalZar - b.totalZar);
+    .sort((a, b) => b.itemsFound - a.itemsFound
+      || Number(a.priceStatus === "conditional") - Number(b.priceStatus === "conditional") || a.totalZar - b.totalZar);
 
   const storesUsed = [
     ...new Set(
@@ -355,15 +343,29 @@ export async function auditCart(
       ? round2(storesUsed.reduce((sum, s) => sum + (DELIVERY_FEES_ZAR[s as StoreSlug] ?? 0), 0))
       : 0;
   const splitTotal = round2(splitSubtotal + splitDelivery);
-  const bestCompleteSingle = singleStoreOptions.find((s) => s.itemsFound === parsed.items.length) ?? singleStoreOptions[0];
-  const savingsVsBestSingle = bestCompleteSingle
+  const bestCompleteSingle = singleStoreOptions.find((s) => s.priceStatus === "confirmed");
+  const itemsFound = splitLineItems.filter((li) => li.chosenOffer !== null).length;
+  const splitStatus = basketPriceStatus({
+    itemsFound, itemsRequested: parsed.items.length,
+    priceStatus: splitLineItems.some((line) => line.chosenOffer?.priceStatus !== "confirmed")
+      || (includeDeliveryFees && country === "ZA" && storesUsed.some((s) => !Object.hasOwn(DELIVERY_FEES_ZAR, s))) ? "conditional" : "confirmed",
+  });
+  const savingsVsBestSingle = parsed.reconciled && !parsed.items.some((item) => item.qtyInferred)
+    && splitStatus === "confirmed" && bestCompleteSingle
     ? round2(Math.max(0, bestCompleteSingle.totalZar - splitTotal))
-    : 0;
-
-  const lastResult = compareResults[compareResults.length - 1] as WithRateLimit<CompareResponse>;
+    : null;
+  const rateLimit = { ...responses[responses.length - 1]!.rateLimit };
+  if (responses.length > 1) {
+    rateLimit.creditsCharged = responses.every((res) => res.rateLimit.creditsCharged != null)
+      ? responses.reduce((total, res) => total + res.rateLimit.creditsCharged!, 0) : null;
+    rateLimit.creditsRefunded = responses.every((res) => res.rateLimit.creditsRefunded);
+    rateLimit.refundPending = responses.some((res) => res.rateLimit.refundPending);
+    if (!responses.every((res) => res.rateLimit.creditStatus === rateLimit.creditStatus)) delete rateLimit.creditStatus;
+  }
 
   return {
     parsed,
+    currency,
     area,
     country,
     retailers,
@@ -372,21 +374,23 @@ export async function auditCart(
     pastedCartSavings: parsed.reportedSavings,
     singleStoreOptions,
     optimalSplitBasket: {
-      itemsFound: splitLineItems.filter((li) => li.chosenOffer !== null).length,
+      itemsFound,
+      priceStatus: splitStatus,
       itemsRequested: parsed.items.length,
       storesUsed,
       subtotalZar: splitSubtotal,
       deliveryFeesZar: splitDelivery,
       totalZar: splitTotal,
-      savingsVsBestSingleStoreZar: savingsVsBestSingle,
+      savingsVsBestSingleStoreZar: savingsVsBestSingle ?? 0,
+      verifiedSavingsVsBestSingleStoreZar: savingsVsBestSingle,
       lineItems: splitLineItems,
     },
     lines,
     pricedAt: Object.keys(pricedAt).length > 0 ? pricedAt : undefined,
-    storeSelection: compareResults.find((result) => result.storeSelection)?.storeSelection,
+    storeSelection: responses.find((result) => result.storeSelection)?.storeSelection,
     errors: allErrors,
-    notices: allNotices,
+    notices: [...allNotices.values()],
     warnings,
-    rateLimit: lastResult.rateLimit,
+    rateLimit,
   };
 }

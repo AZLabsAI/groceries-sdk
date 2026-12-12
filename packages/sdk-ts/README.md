@@ -31,6 +31,9 @@ azlabs-groceries stores --country NO
 azlabs-groceries compare "2L Coke" --area gauteng
 azlabs-groceries compare "Vollmilch" --country DE
 azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
+azlabs-groceries history "milk" --retailers pnp --limit 10
+azlabs-groceries compare "Milk 2L" --postcode 7806 --require-exact --max-cache-age-seconds 300
+azlabs-groceries audit-cart --file cart.txt --json
 azlabs-groceries barcode 5449000009067
 azlabs-groceries basket "Clover Milk 2L" "2x Albany Brown Bread 700g" --delivery
 azlabs-groceries product pnp 000000000000123456_EA
@@ -126,6 +129,10 @@ Currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`
 
 ## Where a price came from
 
+Use one comma-separated `store` for a group of retailers. Compare accepts 1–10 results per retailer and search accepts 1–20. Search, compare, product lookup, basket optimization and cart audits accept `requireExact`, `maxObservationAgeDays` (0–365) and `maxCacheAgeSeconds` (0–86400). Barcode lookup accepts both age limits. Check `locationStatus` and `errors` for stores excluded by your filters.
+
+Use the response `currency` even for basket amounts ending in `Zar`. Inspect `offerTerms` for minimum quantities, validity dates and membership conditions. Cart audits use confirmed shelf prices for the same product and pack. Comparisons exclude delivery and require complete, reconciled baskets with explicit quantities. A null `verifiedSavingsVsBestSingleStoreZar` means there was no complete confirmed comparison. The legacy numeric field returns zero in this case.
+
 Use `formatPriceEvidence(offer)` to display the source, observation date, retrieval time, cache information and location. Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
 
 Pass `{ postcode: "7806", storeId: "WC21" }` to search, compare, product lookup or basket optimization where supported. The CLI accepts `--postcode 7806 --store-id WC21`.
@@ -143,6 +150,8 @@ Every response includes `rateLimit`:
   monthlyReset: string | null;
   creditsRefunded: boolean;
   creditsCharged: number | null;
+  creditStatus?: string;
+  refundPending?: boolean;
 }
 ```
 

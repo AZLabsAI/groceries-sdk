@@ -199,6 +199,15 @@ describe("@azlabsai/groceries-mcp server", () => {
 
     try {
       const { tools } = await mcpClient.listTools();
+      const input = (name: string) => tools.find((tool) => tool.name === name)?.inputSchema.properties;
+      expect(input("compare_grocery_prices")?.limit).toMatchObject({ minimum: 1, maximum: 10 });
+      expect(input("search_grocery_products")?.limit).toMatchObject({ minimum: 1, maximum: 20 });
+      for (const name of ["optimize_grocery_basket", "compare_grocery_prices", "search_grocery_products", "get_grocery_product", "audit_grocery_cart"]) {
+        expect(input(name)).toMatchObject({
+          requireExact: { type: "boolean" }, maxObservationAgeDays: { maximum: 365 }, maxCacheAgeSeconds: { maximum: 86400 },
+        });
+      }
+      expect(input("lookup_grocery_barcode")?.maxCacheAgeSeconds).toMatchObject({ maximum: 86400 });
       expect(tools.map((t) => t.name).sort()).toEqual([
         "audit_grocery_cart",
         "compare_grocery_prices",
@@ -353,14 +362,17 @@ Cart total R89.98
       });
       expect(auditCartRes.isError).toBeFalsy();
       expect(getTextContent(auditCartRes)).toContain("Grocery Cart Price Audit");
-      expect(getTextContent(auditCartRes)).toContain("R105.00");
+      expect(getTextContent(auditCartRes)).toContain("R89.98");
+      expect(getTextContent(auditCartRes)).toContain("incomplete, no comparison");
+      expect(getTextContent(auditCartRes)).not.toContain("R105.00");
 
       const ukAudit = await mcpClient.callTool({
         name: "audit_grocery_cart",
         arguments: { rawText: "Your cart (1)\nMilk 2L\n£2.50\nCart total £2.50", country: "GB" },
       });
       expect(ukAudit.isError).toBeFalsy();
-      expect(getTextContent(ukAudit)).toContain("£105.00");
+      expect(getTextContent(ukAudit)).toContain("£2.50");
+      expect(getTextContent(ukAudit)).not.toContain("£105.00");
       for (const [, init] of mockFetch.mock.calls) {
         expect(new Headers(init?.headers).get("X-AZLabs-Client")).toBe("mcp");
         expect(String(init?.body)).not.toContain("clientSource");

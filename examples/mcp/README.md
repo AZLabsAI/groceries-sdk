@@ -24,7 +24,7 @@ Change `cursor` to the name in the first column. The command prints configuratio
 For a registry installation, use the same argument with the pinned npm launcher. On Windows, if your client cannot launch `npx` directly, use the local build above.
 
 ```sh
-npx -y @azlabsai/groceries-mcp@1.0.0 install codex --npx
+npx -y @azlabsai/groceries-mcp@1.1.0 install codex --npx
 ```
 
 ## Check the connection

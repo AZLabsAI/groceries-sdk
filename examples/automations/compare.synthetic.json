@@ -1,5 +1,10 @@
 {
   "query": "2L Coke",
+  "country": "ZA",
+  "currency": "ZAR",
+  "area": "western-cape",
+  "stores": ["pnp", "woolworths", "checkers"],
+  "locationStatus": { "pnp": "exact", "woolworths": "reference" },
   "fetchedAt": "2026-01-01T00:00:00Z",
   "matches": [{
     "name": "Coca-Cola 2L", "size": "2L",

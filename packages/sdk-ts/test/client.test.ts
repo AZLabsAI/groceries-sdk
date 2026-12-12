@@ -418,6 +418,20 @@ describe("@azlabsai/groceries GroceryClient", () => {
     }
   });
 
+  it("keeps timeouts and caller cancellation active during body reads", async () => {
+    for (const cancel of [true, false]) {
+      const controller = new AbortController();
+      const fetch = vi.fn(async () => new Response(new ReadableStream({
+        start() { if (cancel) setTimeout(() => controller.abort(), 0); },
+      })));
+      const client = createGroceryClient({ apiKey: "fixture", fetch, timeoutMs: 50, maxRetries: 0 });
+      await expect(client.compare("milk", { signal: controller.signal })).rejects.toMatchObject({
+        code: cancel ? "aborted" : "timeout",
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it("retries transient 5xx and network errors up to maxRetries", async () => {
     const mockFetch = vi
       .fn<typeof fetch>()

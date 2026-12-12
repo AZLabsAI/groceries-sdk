@@ -33,6 +33,8 @@ test("n8n and Make send the same request with credentials chosen after import", 
   assert.deepEqual(parameters(request.mapper.queryParameters), inputData);
   for (const {name, value} of output.mapper.variables) assert.equal(value, "{{1.data." + name + "}}");
   assert.equal(parameters(output.mapper.variables).storeSelection, "{{1.data.storeSelection}}");
+  const fields = parameters(output.mapper.variables);
+  for (const name of Object.keys(fixture)) assert.equal(fields[name], "{{1.data." + name + "}}");
   assert.equal(zapier.creates.compare_groceries.operation.outputFields.find((f) => f.key === "fetchedAt").label, "Retrieved at");
   assert.doesNotMatch(JSON.stringify([make, n8n]), /sk-azl-|Bearer /i);
 });

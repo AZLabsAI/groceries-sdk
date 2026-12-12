@@ -44,6 +44,26 @@
         "scope": "roundtrip",
         "variables": [
           {
+            "name": "country",
+            "value": "{{1.data.country}}"
+          },
+          {
+            "name": "currency",
+            "value": "{{1.data.currency}}"
+          },
+          {
+            "name": "locationStatus",
+            "value": "{{1.data.locationStatus}}"
+          },
+          {
+            "name": "area",
+            "value": "{{1.data.area}}"
+          },
+          {
+            "name": "stores",
+            "value": "{{1.data.stores}}"
+          },
+          {
             "name": "query",
             "value": "{{1.data.query}}"
           },

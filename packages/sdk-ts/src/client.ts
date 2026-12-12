@@ -4,6 +4,8 @@ import {
   DEFAULT_RETRY_DELAY_MS,
   DEFAULT_TIMEOUT_MS,
   MAX_BASKET_ITEMS,
+  MAX_COMPARE_LIMIT,
+  MAX_SEARCH_LIMIT,
   MAX_RETRY_DELAY_MS,
   normalizeCountryCode,
   type StoreSlug,
@@ -24,6 +26,7 @@ import type {
   CompareResponse,
   CreateWatchlistRequest,
   DeleteWatchlistResponse,
+  FreshnessOptions,
   GetProductOptions,
   GroceryClientConfig,
   LookupBarcodeOptions,
@@ -74,6 +77,8 @@ export function parseRateLimitHeaders(headers: Headers): RateLimitInfo {
     monthlyReset: monthlyReset && monthlyReset.trim() ? monthlyReset.trim() : null,
     creditsRefunded,
     creditsCharged,
+    creditStatus: headers.get("x-azl-credit-status") ?? undefined,
+    refundPending: headers.has("x-azl-refund-pending") ? headers.get("x-azl-refund-pending") === "1" : undefined,
   };
 }
 
@@ -125,7 +130,27 @@ function normalizeCountryParam(country: string | undefined): string | undefined 
   return (normalized ?? trimmed).toLowerCase();
 }
 
-function buildQuery(params: Record<string, string | number | undefined>): string {
+function checkedInt(key: string, value: number | undefined, min: number, max: number) {
+  if (value !== undefined && (!Number.isInteger(value) || value < min || value > max)) {
+    throw new AzLabsValidationError(`${key} must be an integer from ${min} to ${max}.`, { code: `invalid_${key}` });
+  }
+  return value;
+}
+
+function priceFilters(options: FreshnessOptions & { requireExact?: boolean }) {
+  return {
+    require_exact: options.requireExact,
+    max_observation_age_days: checkedInt("max_observation_age_days", options.maxObservationAgeDays, 0, 365),
+    max_cache_age_seconds: checkedInt("max_cache_age_seconds", options.maxCacheAgeSeconds, 0, 86400),
+  };
+}
+
+function targetCountry(options: CompareOptions | SearchOptions) {
+  const explicit = normalizeCountryParam(options.country);
+  return explicit ?? (options.store?.includes(",") || options.store?.startsWith("za_") ? "za" : undefined);
+}
+
+function buildQuery(params: Record<string, string | number | boolean | undefined>): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value !== undefined && value !== "") {
@@ -206,9 +231,10 @@ export class GroceryClient {
     const qs = buildQuery({
       q: trimmed,
       area: options.area,
-      country: normalizeCountryParam(options.country),
+      country: targetCountry(options),
       store: options.store,
-      limit: options.limit,
+      limit: checkedInt("limit", options.limit, 1, MAX_COMPARE_LIMIT),
+      ...priceFilters(options),
       include: options.include,
       postcode: options.postcode,
       store_id: options.storeId,
@@ -233,8 +259,9 @@ export class GroceryClient {
       q: trimmed,
       store: options.store,
       area: options.area,
-      country: normalizeCountryParam(options.country),
-      limit: options.limit,
+      country: targetCountry(options),
+      limit: checkedInt("limit", options.limit, 1, MAX_SEARCH_LIMIT),
+      ...priceFilters(options),
       include: options.include,
       postcode: options.postcode,
       store_id: options.storeId,
@@ -265,6 +292,7 @@ export class GroceryClient {
     const qs = buildQuery({
       store: trimmedStore,
       id: trimmedId,
+      ...priceFilters(options),
       area: options.area,
       postcode: options.postcode,
       store_id: options.storeId,
@@ -286,7 +314,7 @@ export class GroceryClient {
         code: "invalid_barcode",
       });
     }
-    const qs = buildQuery({ area: options.area });
+    const qs = buildQuery({ area: options.area, ...priceFilters(options) });
     return this.request<BarcodeResponse>(
       "GET",
       `/barcode/${encodeURIComponent(trimmed)}${qs}`,
@@ -323,9 +351,10 @@ export class GroceryClient {
         { code: "too_many_items" },
       );
     }
-    const { storeId, ...basket } = request;
+    const { storeId, requireExact, maxObservationAgeDays, maxCacheAgeSeconds, ...basket } = request;
     const payload = {
       ...basket,
+      ...priceFilters({ requireExact, maxObservationAgeDays, maxCacheAgeSeconds }),
       country: normalizeCountryParam(request.country),
       ...(storeId !== undefined ? { store_id: storeId } : {}),
     };
@@ -454,13 +483,21 @@ export class GroceryClient {
           signal: controller.signal,
         });
 
-        clearTimeout(timeoutId);
-        callerSignal?.removeEventListener("abort", onCallerAbort);
-
         const rateLimit = parseRateLimitHeaders(response.headers);
         this.lastRateLimit = rateLimit;
 
-        const payload = await parseResponseBody(response);
+        // Headers can arrive long before the body. A custom fetch may return a
+        // stream that does not subscribe to the fetch signal itself.
+        const payload = await Promise.race([
+          parseResponseBody(response),
+          new Promise<never>((_, reject) => {
+            const signal = controller.signal;
+            if (signal.aborted) reject(signal.reason);
+            else signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+          }),
+        ]);
+        clearTimeout(timeoutId);
+        callerSignal?.removeEventListener("abort", onCallerAbort);
 
         if (response.ok) {
           if (!payload || typeof payload !== "object" || Array.isArray(payload)) {

@@ -31,6 +31,8 @@ export interface RateLimitInfo {
   creditsRefunded: boolean;
   /** Credits charged for this call, when reported (`X-AZL-Credits-Charged`). */
   creditsCharged: number | null;
+  creditStatus?: string;
+  refundPending?: boolean;
 }
 
 export type WithRateLimit<T> = T & {
@@ -78,7 +80,20 @@ export type PriceSourceKind = "catalogue" | "promotion" | "observation" | "sampl
 export type RetailerSourceKind = PriceSourceKind | "mixed";
 export type CacheStatus = "miss" | "cached" | "stale" | "unknown";
 
+export type LocationStatus = "exact" | "reference" | "unsupported";
+export type PriceStatus = "confirmed" | "conditional" | "incomplete";
+export interface OfferTerms {
+  validFrom?: string;
+  validTo?: string;
+  minimumQuantity?: number;
+  bundlePrice?: number;
+  requiresMembership?: boolean;
+  conditions?: string[];
+}
+
 export interface PriceEvidence {
+  locationStatus?: LocationStatus;
+  offerTerms?: OfferTerms;
   sourceKind?: PriceSourceKind;
   /** Day recorded by the source, independent of retrieval time. */
   observedAt?: string | null;
@@ -136,6 +151,9 @@ export interface CompareMatch {
 }
 
 export interface CompareResponse {
+  currency?: string;
+  stores?: string[];
+  locationStatus?: Record<string, LocationStatus>;
   country?: CountryCode | (string & {});
   storeSelection?: StoreSelection;
   query: string;
@@ -151,6 +169,8 @@ export interface CompareResponse {
 }
 
 export interface SearchResponse {
+  currency?: string;
+  locationStatus?: Record<string, LocationStatus>;
   country?: CountryCode | (string & {});
   storeSelection?: StoreSelection;
   query: string;
@@ -225,6 +245,9 @@ export interface RetailerInfo {
 }
 
 export interface StoresResponse {
+  currency?: string;
+  defaultLocation?: { label: string; postcode: string; region: string };
+  sampleQueries?: string[];
   country: CountryCode | (string & {});
   plan: string;
   count: number;
@@ -237,6 +260,8 @@ export interface BasketItemInput {
 }
 
 export interface BasketLineOffer extends PriceEvidence {
+  priceStatus?: "confirmed" | "conditional";
+  memberPrice?: number | null;
   store: string;
   storeName: string;
   productId: string;
@@ -263,6 +288,7 @@ export interface BasketItemResolution {
 }
 
 export interface SingleStoreBasketSummary {
+  priceStatus?: PriceStatus;
   store: string;
   storeName: string;
   itemsFound: number;
@@ -280,17 +306,26 @@ export interface OptimalSplitLineItem {
 }
 
 export interface OptimalSplitBasketSummary {
+  priceStatus?: PriceStatus;
   itemsFound: number;
   itemsRequested: number;
   storesUsed: string[];
   subtotalZar: number;
   deliveryFeesZar: number;
   totalZar: number;
+  /** Legacy zero can mean no verified comparison. */
   savingsVsBestSingleStoreZar: number;
+  verifiedSavingsVsBestSingleStoreZar?: number | null;
   lineItems: OptimalSplitLineItem[];
 }
 
-export interface OptimizeBasketRequest {
+export interface FreshnessOptions {
+  maxObservationAgeDays?: number;
+  maxCacheAgeSeconds?: number;
+}
+
+export interface OptimizeBasketRequest extends FreshnessOptions {
+  requireExact?: boolean;
   postcode?: string;
   storeId?: string;
   /** 1 to 15 item queries (plain strings or `{ query, quantity }` objects). */
@@ -305,6 +340,9 @@ export interface OptimizeBasketRequest {
 }
 
 export interface OptimizeBasketResponse {
+  /** Amounts including those with the legacy Zar suffix use this ISO currency. */
+  currency?: string;
+  locationStatus?: Record<string, LocationStatus>;
   country?: CountryCode | (string & {});
   storeSelection?: StoreSelection;
   mode: "live-compute" | "byo-payload";
@@ -452,7 +490,8 @@ export interface ListStoresOptions extends RequestOptions {
   country?: CountryCode | (string & {});
 }
 
-export interface CompareOptions extends RequestOptions {
+export interface CompareOptions extends RequestOptions, FreshnessOptions {
+  requireExact?: boolean;
   area?: AreaSlug;
   /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
   country?: CountryCode | (string & {});
@@ -466,7 +505,8 @@ export interface CompareOptions extends RequestOptions {
   storeId?: string;
 }
 
-export interface SearchOptions extends RequestOptions {
+export interface SearchOptions extends RequestOptions, FreshnessOptions {
+  requireExact?: boolean;
   store?: SearchStoreFilter;
   area?: AreaSlug;
   /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
@@ -477,14 +517,15 @@ export interface SearchOptions extends RequestOptions {
   storeId?: string;
 }
 
-export interface GetProductOptions extends RequestOptions {
+export interface GetProductOptions extends RequestOptions, FreshnessOptions {
+  requireExact?: boolean;
   area?: AreaSlug;
   postcode?: string;
   storeId?: string;
   include?: IncludeOption;
 }
 
-export interface LookupBarcodeOptions extends RequestOptions {
+export interface LookupBarcodeOptions extends RequestOptions, FreshnessOptions {
   area?: AreaSlug;
 }
 

@@ -40,7 +40,7 @@ The CLI plus Agent Skill is the lowest token overhead way for an agent to use th
    - Tools: `get_grocery_starters`, `get_grocery_price_history`, `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
    - Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 3. **Python SDK (`azlabs-groceries`)**
-   - Source install: `pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`
+   - Install the SDK with `python -m pip install azlabs-groceries==1.0.1`.
    - Python 3.10+, depends only on `httpx>=0.27`.
    - Provides sync `GroceryClient` and async `AsyncGroceryClient` with typed frozen dataclasses and `py.typed`.
 
@@ -69,14 +69,16 @@ Treat `sample` as an example and `unknown` as unverified. For a retailer with `s
 
 ## Endpoints
 
+Search, compare, product lookup and basket optimization accept `require_exact`, `max_observation_age_days` (0–365) and `max_cache_age_seconds` (0–86400). Barcode lookup accepts the two age limits. Inspect `locationStatus`, `offerTerms` and `errors`. Use `currency` for all basket amounts, including fields ending in `Zar`. Conditional and incomplete baskets cannot support a savings claim. Treat null savings as unavailable.
+
 ### 1. `GET /compare`
 Compare prices for a product across all retailers covered by the key's plan.
-- Query params: `q` (required, 1–80 chars), `country` (optional, any of 22 codes, default `ZA`), `area` (optional, ZA only), `limit` (1–20, default 5), `include` (`"barcodes"` on Pro/Enterprise), optional `postcode` and `store_id`.
+- Query params: `q` (required, 1–80 chars), `country` (optional, any of 22 codes, default `ZA`), `area` (optional, ZA only), `limit` (1–10, default 5), `include` (`"barcodes"` on Pro/Enterprise), optional `postcode`, `store_id` and comma-separated retailer IDs in `store`.
 - Returns: `CompareResponse` (`query`, `matches[]`, `unmatched`, `errors`, `fetchedAt`, `area`, `pricedAt`, `locations`, `notices`).
 - Each `Match` contains `name`, `size`, `offers[]`, `cheapestStores` (lowest confirmed in-stock), `lowestPriceStores` (lowest not known out-of-stock), `saving`, `matchedBy`.
 
 ### 2. `GET /search`
-Search listings at one retailer or all covered retailers.
+Search one or more comma-separated retailer IDs or all covered retailers. Limit is 1–20 per retailer.
 - Query params: `q` (required), `store` (retailer id such as `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`, or `all`, default `all`), `country`, `area`, `limit`, `include`, `postcode`, `store_id`.
 - Returns: `SearchResponse` (`query`, `stores`, `products[]`, `errors`, `fetchedAt`, `area`, `pricedAt`, `locations`, `notices`).
 
@@ -127,6 +129,7 @@ Response headers:
 - `X-AZL-Monthly-Limit`, monthly request allowance
 - `X-AZL-Monthly-Reset`, ISO timestamp for monthly reset
 - `X-AZL-Credits-Refunded`, `"1"` when a failed or plan-uncovered request was refunded
+- `X-AZL-Credit-Status` distinguishes confirmed charges and refunds from pending operations. `X-AZL-Refund-Pending: 1` means the refund is unconfirmed.
 - `X-AZL-Credits-Charged`, credits deducted (e.g. for multi-item live baskets)
 - `Retry-After`, seconds until quota reset on `429`
 

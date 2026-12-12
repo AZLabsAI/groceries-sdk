@@ -18,7 +18,7 @@ Catalogue prices, advertised promotions and historical observations, basket opti
 
 | Package | Path | Runtime | Purpose |
 | --- | --- | --- | --- |
-| **CLI `azlabs-groceries`** (in `@azlabsai/groceries`) | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+ | Terminal commands for compare, search, barcode, basket, product, stores, openapi |
+| **CLI `azlabs-groceries`** (in `@azlabsai/groceries`) | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+ | Compare, search, history, barcode, basket, parse-cart, audit-cart, product, stores, starters, openapi |
 | **Agent Skill `azlabs-groceries`** | [`skills/azlabs-groceries`](./skills/azlabs-groceries/SKILL.md) | Any coding agent | Teaches agents the CLI, safe key handling and answer rules |
 | **`@azlabsai/groceries`** | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+, Edge, Workers, Browser | Zero-dependency TypeScript SDK (ESM + CJS + `.d.ts`) |
 | **`azlabs-groceries`** (Python) | [`packages/sdk-py`](./packages/sdk-py) | Python 3.10+ (`httpx>=0.27`) | Sync and async typed Python SDK |
@@ -35,7 +35,21 @@ A retailer with `sourceKind: mixed` can return offers from different feeds. A `c
 
 For example, run `azlabs-groceries compare "Milk 2L" --postcode 7806 --store-id WC21`. The TypeScript SDK and MCP tools use `postcode` and `storeId`. Python and the HTTP API use `postcode` and `store_id`. Supported calls are search, compare, South African product lookup and basket optimization, plus CLI and MCP cart audits. A branch can supply a reference price even when it cannot deliver to the requested postcode.
 
+## Price filters and cart audits
+
+Pass multiple retailer IDs in a single `store` value, for example `pnp,checkers`. The CLI uses `--retailers pnp,checkers`. Compare accepts 1–10 products per store and search accepts 1–20. Use `currency` for all amounts including basket fields ending in `Zar`.
+
+| CLI | TypeScript and MCP | HTTP and Python |
+| --- | --- | --- |
+| `--require-exact` | `requireExact` | `require_exact` |
+| `--max-observation-age-days` | `maxObservationAgeDays` | `max_observation_age_days` (0–365) |
+| `--max-cache-age-seconds` | `maxCacheAgeSeconds` | `max_cache_age_seconds` (0–86400) |
+
+Search, compare, product lookup, basket optimization and cart audits accept all three. Barcode lookup accepts the two age limits. Check `locationStatus`, `offerTerms` and `errors` before quoting a price. Cart audits exclude substitutions and unconfirmed stock from totals. They compare product subtotals before delivery only for complete baskets with reconciled, explicit quantities. A null split saving means there is no comparable complete result.
+
 ## Price history and watchlists
+
+Use SDK and MCP version 1.1.0 for these features. Python examples use the 1.0.1 source tree. The PyPI 1.0.0 release predates this API.
 
 Run `azlabs-groceries history "milk" --country ZA --retailers pnp --limit 10` to read stored records. Use `--product-id` in place of the query for one retailer ID. The SDK equivalents are `getPriceHistory({ q: "milk", store: "pnp" })` and `get_price_history(q="milk", store="pnp")`. MCP exposes `get_grocery_price_history` with `query` or `productId`. Each successful history request costs one credit.
 
@@ -132,7 +146,7 @@ For live requests, read AZLABS_API_KEY from my environment. If missing, point me
 
 ## 2. TypeScript SDK (`@azlabsai/groceries`)
 
-Use `npm install @azlabsai/groceries@1.0.0` for the registry release or build directly from source.
+Use `npm install @azlabsai/groceries@1.1.0` for the registry release or build directly from source.
 
 ```bash
 # From source with Node 22+
@@ -168,7 +182,7 @@ console.log("Quota remaining today:", basket.rateLimit.remaining);
 ## 3. Python SDK (`azlabs-groceries`)
 
 ```bash
-# Source install. For a registry release use python -m pip install azlabs-groceries==1.0.0
+# Source install for history, watchlists and price filters
 pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"
 ```
 
@@ -226,6 +240,11 @@ Install `@azlabsai/groceries` in your backend or Edge routes, store `AZLABS_API_
 | `GET /stores` | `stores` | `listStores()` | `list_stores()` | `list_grocery_stores` |
 | `POST /optimize-basket` | `basket` | `optimizeBasket()` | `optimize_basket()` | `optimize_grocery_basket` |
 | `POST /compare-payload` | n/a | `comparePayload()` | `compare_payload()` | n/a |
+| `GET /price-history` | `history` | `getPriceHistory()` | `get_price_history()` | `get_grocery_price_history` |
+| `GET /watchlists` | n/a | `listWatchlists()` | `list_watchlists()` | n/a |
+| `POST /watchlists` | n/a | `createWatchlist()` | `create_watchlist()` | n/a |
+| `PATCH /watchlists` | n/a | `updateWatchlist()` | `update_watchlist()` | n/a |
+| `DELETE /watchlists` | n/a | `deleteWatchlist()` | `delete_watchlist()` | n/a |
 
 ## AI Tool Discovery
 

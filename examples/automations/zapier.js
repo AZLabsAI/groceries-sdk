@@ -44,6 +44,8 @@ const compare = {
     sample: { query: "2L Coke", partial: false, noMatches: true, matches: [], errors: {} },
     outputFields: [
       { key: "query", label: "Product query" },
+      { key: "country", label: "Country" },
+      { key: "currency", label: "Price currency" },
       { key: "partial", type: "boolean", label: "Some retailers failed" },
       { key: "noMatches", type: "boolean", label: "No comparable products" },
       { key: "fetchedAt", type: "datetime", label: "Retrieved at" },
