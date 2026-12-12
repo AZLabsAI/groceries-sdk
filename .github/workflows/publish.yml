@@ -71,18 +71,34 @@ jobs:
           path: release
       - id: plan
         run: node scripts/registry-status.mjs npm
+      - name: Verify npm sees the selected local archives before publishing either package
+        env:
+          SDK_FILE: ${{ steps.plan.outputs.sdk }}
+          MCP_FILE: ${{ steps.plan.outputs.mcp }}
+        run: |
+          for file in "$SDK_FILE" "$MCP_FILE"; do
+            [ -n "$file" ] || continue
+            # npm can interpret release/name.tgz as a GitHub owner/repository.
+            npm publish "./$file" --ignore-scripts --dry-run --access public --json |
+              node -e 'const fs = require("node:fs");
+                const file = process.argv[1];
+                const info = JSON.parse(fs.readFileSync(0, "utf8"));
+                const digest = require("node:crypto").createHash("sha512").update(fs.readFileSync(file)).digest("base64");
+                require("node:assert/strict").equal(info.integrity, "sha512-" + digest);
+                console.log(info.id, "verified");' "$file"
+          done
       - name: Publish SDK before MCP
         if: steps.plan.outputs.sdk != ''
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           FILE: ${{ steps.plan.outputs.sdk }}
-        run: npm publish "$FILE" --access public --provenance
+        run: npm publish "./$FILE" --access public --provenance
       - name: Publish MCP
         if: steps.plan.outputs.mcp != ''
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
           FILE: ${{ steps.plan.outputs.mcp }}
-        run: npm publish "$FILE" --access public --provenance
+        run: npm publish "./$FILE" --access public --provenance
 
   publish-pypi:
     needs: verify
