@@ -1,5 +1,6 @@
 {
-  "name": "@azlabs/groceries-mcp",
+  "name": "@azlabsai/groceries-mcp",
+  "mcpName": "io.github.AZLabsAI/groceries",
   "version": "1.0.0",
   "description": "Official Model Context Protocol (MCP) server for live grocery prices across 251 stores in 22 countries (ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL).",
   "keywords": [
@@ -26,7 +27,7 @@
   "homepage": "https://azlabs.ai/products/grocery-api",
   "repository": {
     "type": "git",
-    "url": "https://gitlab.com/azlabs-ai/groceries-sdk.git",
+    "url": "git+https://github.com/AZLabsAI/groceries-sdk.git",
     "directory": "packages/mcp"
   },
   "bugs": {
@@ -51,6 +52,7 @@
   },
   "files": [
     "dist",
+    "server.json",
     "openapi",
     "README.md",
     "LICENSE"
@@ -65,7 +67,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@azlabs/groceries": "^1.0.0",
+    "@azlabsai/groceries": "^1.0.0",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "zod": "^3.25.76"
   },

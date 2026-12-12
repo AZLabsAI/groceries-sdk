@@ -1,0 +1,106 @@
+{
+  "name": "AZ Labs grocery compare (ZA, 2L Coke)",
+  "flow": [
+    {
+      "id": 1,
+      "module": "http:MakeRequest",
+      "version": 4,
+      "parameters": {
+        "tlsType": "",
+        "authenticationType": "apiKey"
+      },
+      "mapper": {
+        "url": "https://azlabs.ai/api/v1/grocery/compare",
+        "method": "get",
+        "queryParameters": [
+          {
+            "name": "q",
+            "value": "2L Coke"
+          },
+          {
+            "name": "country",
+            "value": "ZA"
+          }
+        ],
+        "parseResponse": true,
+        "stopOnHttpError": true,
+        "allowRedirects": false,
+        "shareCookies": false,
+        "requestCompressedContent": true
+      },
+      "metadata": {
+        "designer": {
+          "x": 0,
+          "y": 0
+        }
+      }
+    },
+    {
+      "id": 2,
+      "module": "util:SetVariables",
+      "version": 1,
+      "parameters": {},
+      "mapper": {
+        "scope": "roundtrip",
+        "variables": [
+          {
+            "name": "query",
+            "value": "{{1.data.query}}"
+          },
+          {
+            "name": "fetchedAt",
+            "value": "{{1.data.fetchedAt}}"
+          },
+          {
+            "name": "matches",
+            "value": "{{1.data.matches}}"
+          },
+          {
+            "name": "unmatched",
+            "value": "{{1.data.unmatched}}"
+          },
+          {
+            "name": "errors",
+            "value": "{{1.data.errors}}"
+          },
+          {
+            "name": "notices",
+            "value": "{{1.data.notices}}"
+          },
+          {
+            "name": "pricedAt",
+            "value": "{{1.data.pricedAt}}"
+          },
+          {
+            "name": "locations",
+            "value": "{{1.data.locations}}"
+          }
+        ]
+      },
+      "metadata": {
+        "designer": {
+          "x": 300,
+          "y": 0
+        }
+      }
+    }
+  ],
+  "metadata": {
+    "instant": false,
+    "version": 1,
+    "scenario": {
+      "roundtrips": 1,
+      "maxErrors": 3,
+      "autoCommit": true,
+      "autoCommitTriggerLast": true,
+      "sequential": false,
+      "confidential": true,
+      "dataloss": false,
+      "dlq": false,
+      "freshVariables": false
+    },
+    "designer": {
+      "orphans": []
+    }
+  }
+}

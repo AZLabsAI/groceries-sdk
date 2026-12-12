@@ -18,11 +18,11 @@ Live supermarket price data, basket optimization and barcode matching across **2
 
 | Package | Path | Runtime | Purpose |
 | --- | --- | --- | --- |
-| **CLI `azlabs-groceries`** (in `@azlabs/groceries`) | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+ | Terminal commands for compare, search, barcode, basket, product, stores, openapi |
+| **CLI `azlabs-groceries`** (in `@azlabsai/groceries`) | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+ | Terminal commands for compare, search, barcode, basket, product, stores, openapi |
 | **Agent Skill `azlabs-groceries`** | [`skills/azlabs-groceries`](./skills/azlabs-groceries/SKILL.md) | Any coding agent | Teaches agents the CLI, safe key handling and answer rules |
-| **`@azlabs/groceries`** | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+, Edge, Workers, Browser | Zero-dependency TypeScript SDK (ESM + CJS + `.d.ts`) |
+| **`@azlabsai/groceries`** | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+, Edge, Workers, Browser | Zero-dependency TypeScript SDK (ESM + CJS + `.d.ts`) |
 | **`azlabs-groceries`** (Python) | [`packages/sdk-py`](./packages/sdk-py) | Python 3.10+ (`httpx>=0.27`) | Sync and async typed Python SDK |
-| **`@azlabs/groceries-mcp`** | [`packages/mcp`](./packages/mcp) | Node 18+ | Optional MCP server (8 tools, 2 resources) |
+| **`@azlabsai/groceries-mcp`** | [`packages/mcp`](./packages/mcp) | Node 18+ | Optional MCP server (9 tools, 2 resources) |
 | **OpenAPI 3.1.0 spec** | [`openapi/grocery-api-v1.openapi.json`](./openapi/grocery-api-v1.openapi.json) | Any codegen tool | Synced from the live spec URL above |
 
 The CLI, SDKs and MCP server identify their requests with the `X-AZLabs-Client` header. Its only values are `cli`, `sdk` and `mcp`. It contains no user or device identifier. The TypeScript SDK omits it on cross-origin browser requests to preserve existing CORS settings.
@@ -48,13 +48,13 @@ Maintainers can regenerate the SDK snapshots from the adjacent website checkout 
 
 **Area slugs (`area`, South Africa only):** `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`.
 
-> **Publish status:** `@azlabs/groceries`, `@azlabs/groceries-mcp` and PyPI `azlabs-groceries` are **not published yet**. Use the installers below (or build from source) until they are.
+Start with the [country tutorials](https://azlabs.ai/guides/grocery-api-integration), [MCP setup](./examples/mcp) or [n8n, Make and Zapier workflows](./examples/automations). For historical observations, see the [dated datasets](https://azlabs.ai/groceries/datasets) and [Grocery Basket Index](https://azlabs.ai/groceries/basket-index). The [source comparison](https://azlabs.ai/guides/grocery-data-sources) explains when stock and barcode data are available.
 
 ---
 
-## 1. CLI + Agent Skill (start here, 2-second install)
+## 1. CLI + Agent Skill (start here)
 
-The CLI needs no tool schemas in an agent's context, so it uses far fewer tokens than MCP. Requires Node 18+, zero dependencies, no `git clone` or `npm install`. Works natively on Windows, Linux and macOS:
+The standalone CLI runs on Node 18+ and has no runtime dependencies. Choose the installer for your operating system.
 
 ```bash
 # macOS / Linux
@@ -72,19 +72,16 @@ Each installer puts the standalone CLI on your `PATH` and copies the skill to:
 
 macOS/Linux: `~/.local/bin/azlabs-groceries`. Windows: `%LOCALAPPDATA%\azlabs\bin\azlabs-groceries.cmd` (added to your User `PATH`; open a new terminal). The raw files are at https://azlabs.ai/install/azlabs-groceries.mjs and https://azlabs.ai/install/SKILL.md. From a clone, `./install.sh` or `./install.ps1` do the same.
 
-You can also install the skill alone with `npx skills add AZLabsAI/groceries-sdk`, or build from source with `npm install && npm run build && npm link --workspace=@azlabs/groceries`.
+You can also install the skill alone with `npx skills add AZLabsAI/groceries-sdk`, or build from source with `npm ci && npm run build && npm link --workspace=@azlabsai/groceries`.
 
 ### Save your API key safely
 
 The CLI reads the key in this order: `--api-key`, `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`, `AZLABS_API_KEY`. Prefer `AZLABS_API_KEY`.
 
 ```bash
-read -rs -p "AZLABS_API_KEY: " KEY && echo
-printf 'AZLABS_API_KEY=%s\n' "$KEY" >> .env
-unset KEY
-chmod 600 .env
-git check-ignore -q .env || echo ".env" >> .gitignore
-set -a; . ./.env; set +a
+# Bash. The key stays in your current shell and out of command history.
+read -rs -p "AZLABS_API_KEY: " AZLABS_API_KEY && echo
+export AZLABS_API_KEY
 ```
 
 ### Commands
@@ -111,25 +108,25 @@ Paste this into Aside, Claude Code, Cursor, Codex, Antigravity, OpenCode, Windsu
 Detect my OS and confirm Node.js 18+ is installed. Install the AZ Labs Groceries CLI and Agent Skill:
 macOS/Linux: `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell: `irm https://azlabs.ai/install/groceries.ps1 | iex`.
 Also run `npx skills add AZLabsAI/groceries-sdk` for my active agent harness. Coverage is 251 stores across 22 countries (ZA, US, CA, FR, GB/UK, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL) via `--country`.
-Get my AZLABS_API_KEY from https://azlabs.ai/account (or ask me to paste it) and store it as a user environment variable without echoing, logging or committing it.
-Run `azlabs-groceries compare "2L Coke" --country ZA` to verify live prices and show me the result.
+Run `azlabs-groceries starters --country DE --json` to verify the install offline.
+For live requests, read AZLABS_API_KEY from my environment. If missing, point me to https://azlabs.ai/account and let me set it privately.
 ```
 
 ---
 
-## 2. TypeScript SDK (`@azlabs/groceries`)
+## 2. TypeScript SDK (`@azlabsai/groceries`)
+
+Use `npm install @azlabsai/groceries@1.0.0` for the registry release or build directly from source.
 
 ```bash
-# Standard (npm package not published yet; use the source build below)
-# npm install @azlabs/groceries
-
-# Immediate, straight from the repository
+# From source with Node 22+
 git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk
-npm install && npm run build --workspace=@azlabs/groceries
+npm ci && npm run build --workspace=@azlabsai/groceries
+node packages/sdk-ts/dist/cli.js starters --country DE --json
 ```
 
 ```ts
-import { createGroceryClient } from "@azlabs/groceries";
+import { createGroceryClient } from "@azlabsai/groceries";
 
 const groceries = createGroceryClient({ apiKey: process.env.AZLABS_API_KEY! });
 
@@ -155,10 +152,7 @@ console.log("Quota remaining today:", basket.rateLimit.remaining);
 ## 3. Python SDK (`azlabs-groceries`)
 
 ```bash
-# Standard (PyPI package not published yet; use the git install below)
-# pip install azlabs-groceries
-
-# Immediate, straight from the repository
+# Source install. For a registry release use python -m pip install azlabs-groceries==1.0.0
 pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"
 ```
 
@@ -186,74 +180,22 @@ Async usage is identical with `async with AsyncGroceryClient(api_key=...) as cli
 
 ---
 
-## 4. Prefer MCP? (`@azlabs/groceries-mcp`, optional)
+## 4. Connect an assistant with MCP
 
-If your tool works best with MCP, run the server over stdio. It reads `AZLABS_API_KEY` (aliases: `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`).
-
-```bash
-AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE node packages/mcp/dist/cli.js
-```
-
-Once published, `npx -y @azlabs/groceries-mcp` will work. Today, from a clone, build it and point your client at `node /path/to/groceries-sdk/packages/mcp/dist/cli.js`.
-
-It exposes **8 tools** (`compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`) and **2 resources** (`azlabs://grocery/openapi`, `azlabs://grocery/guide`).
-
-### Claude Desktop (`claude_desktop_config.json`), Cursor (`.cursor/mcp.json`), Antigravity, Windsurf (`~/.codeium/windsurf/mcp_config.json`)
-
-All four use the same `mcpServers` shape in their own config file:
-
-```json
-{
-  "mcpServers": {
-    "azlabs-groceries": {
-      "command": "npx",
-      "args": ["-y", "@azlabs/groceries-mcp"],
-      "env": {
-        "AZLABS_API_KEY": "sk-azl-live-YOUR_KEY_HERE"
-      }
-    }
-  }
-}
-```
-
-For Antigravity, add the same block through its MCP settings (Manage MCP Servers, then View raw config).
-
-### Claude Code
+Build from the repository root with Node 22+. Print a configuration for any of `cursor`, `claude-code`, `claude-desktop`, `codex`, `vscode` and `windsurf`.
 
 ```bash
-claude mcp add azlabs-groceries \
-  -e AZLABS_API_KEY=sk-azl-live-YOUR_KEY_HERE \
-  -- node /ABSOLUTE/PATH/TO/groceries-sdk/packages/mcp/dist/cli.js
+npm ci && npm run build
+node packages/mcp/dist/cli.js install cursor
 ```
 
-### VS Code (`.vscode/mcp.json`)
+Merge the output into your client settings. See [MCP setup](./examples/mcp) for the file locations, a pinned npm launcher and example prompts. Call `get_grocery_starters` with country `DE` to test offline. For live requests set `AZLABS_API_KEY` in the server's environment.
 
-```json
-{
-  "inputs": [
-    {
-      "type": "promptString",
-      "id": "azlabs-api-key",
-      "description": "AZ Labs Groceries API key (https://azlabs.ai/account)",
-      "password": true
-    }
-  ],
-  "servers": {
-    "azlabs-groceries": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "@azlabs/groceries-mcp"],
-      "env": {
-        "AZLABS_API_KEY": "${input:azlabs-api-key}"
-      }
-    }
-  }
-}
-```
+The [MCP server](./packages/mcp) exposes nine tools and two resources. For a workflow with no agent, use the [n8n, Make and Zapier examples](./examples/automations).
 
 ### Lovable and Bolt
 
-Install `@azlabs/groceries` in your backend or Edge routes, store `AZLABS_API_KEY` as a server secret, and give the builder our [`llms.txt`](./llms.txt) or the live OpenAPI URL. Never expose the key in client bundles.
+Install `@azlabsai/groceries` in your backend or Edge routes, store `AZLABS_API_KEY` as a server secret, and give the builder our [`llms.txt`](./llms.txt) or the live OpenAPI URL. Never expose the key in client bundles.
 
 ---
 
@@ -279,23 +221,25 @@ Install `@azlabs/groceries` in your backend or Edge routes, store `AZLABS_API_KE
 ## Local Development
 
 ```bash
-npm run sync:openapi     # sync and validate the OpenAPI spec against production
-npm install
+npm ci
 npm run check:openapi
 npm run build
 npm run typecheck
 npm run test
+npm run check:packs
 
 cd packages/sdk-py
 uv run --isolated --with-editable . --with pytest --with pytest-asyncio pytest -v
 uv build
 ```
 
-## Publishing Releases
+## Publishing releases
 
-Tagging `vX.Y.Z` triggers the publish workflow to release:
-1. `@azlabs/groceries` (SDK and CLI) and `@azlabs/groceries-mcp` to npm (requires an `NPM_TOKEN` secret)
-2. `azlabs-groceries` to PyPI (OIDC Trusted Publishing or a `PYPI_API_TOKEN` secret)
+GitLab is the source repository. The GitHub mirror's [Publish Packages workflow](./.github/workflows/publish.yml) runs manually on `main`. Both registry options default to off. Tags only run verification. Use the reviewed commit on both remotes.
+
+1. Check the npm scope and PyPI project permissions. Configure the GitHub environments `npm-production` and `pypi-production` with the appropriate reviewers. Set up [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) and [PyPI trusted publishing](https://docs.pypi.org/trusted-publishers/using-a-publisher/) for `AZLabsAI/groceries-sdk`, workflow `publish.yml`, and the matching environment. The workflow also accepts environment secrets `NPM_TOKEN` and `PYPI_API_TOKEN` for token-based releases.
+2. Run the workflow with both checkboxes clear to build and inspect the verified archives. After approval select the registries to publish. npm releases the SDK first, then MCP. The Python job uploads the wheel and source archive.
+3. Reruns compare remote checksums and skip matching files. If a published version differs, investigate and prepare a new version. Check the published files from a clean consumer project before announcing availability.
 
 ## License
 

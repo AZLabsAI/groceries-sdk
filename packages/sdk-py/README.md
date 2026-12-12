@@ -14,10 +14,12 @@ Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azl
 ## Install
 
 ```bash
-pip install azlabs-groceries
+python -m pip install azlabs-groceries
 ```
 
 Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
+
+For a source install run `python -m pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`. See the [country tutorials](https://azlabs.ai/guides/grocery-api-integration) and [automation examples](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations).
 
 ## Quickstart (Sync)
 
@@ -25,7 +27,7 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 import os
 from azlabs_groceries import GroceryClient, BasketItemInput
 
-with GroceryClient(api_key=os.environ["GROCERY_API_KEY"]) as client:
+with GroceryClient(api_key=os.environ["AZLABS_API_KEY"]) as client:
     # 1. Compare prices across retailers (any of 22 countries; default ZA)
     comparison = client.compare("2L Coke", country="ZA", area="western-cape", limit=5)
     for match in comparison.matches:
@@ -61,7 +63,7 @@ import os
 from azlabs_groceries import AsyncGroceryClient
 
 async def main() -> None:
-    async with AsyncGroceryClient(api_key=os.environ["GROCERY_API_KEY"]) as client:
+    async with AsyncGroceryClient(api_key=os.environ["AZLABS_API_KEY"]) as client:
         stores = await client.list_stores(country="NO")
         print("Active plan:", stores.plan, "Retailers:", [r.id for r in stores.retailers])
 

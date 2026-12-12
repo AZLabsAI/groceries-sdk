@@ -13,7 +13,7 @@ import {
   TOTAL_STORE_COUNT,
   type AreaSlug,
   type GroceryClientConfig,
-} from "@azlabs/groceries";
+} from "@azlabsai/groceries";
 import { z } from "zod";
 import {
   formatBarcodeResult,
@@ -26,7 +26,7 @@ import {
   formatStoresResult,
 } from "./formatters";
 
-export const MCP_SERVER_NAME = "@azlabs/groceries-mcp";
+export const MCP_SERVER_NAME = "@azlabsai/groceries-mcp";
 export const MCP_SERVER_VERSION = "1.0.0";
 
 const AREA_ENUM = z.enum([

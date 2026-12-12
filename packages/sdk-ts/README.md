@@ -1,4 +1,6 @@
-# `@azlabs/groceries`
+# `@azlabsai/groceries`
+
+[Country tutorials](https://azlabs.ai/guides/grocery-api-integration) · [MCP setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) · [n8n, Make and Zapier](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations)
 
 Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
@@ -12,18 +14,19 @@ Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ L
 ## Install
 
 ```bash
-npm install @azlabs/groceries            # SDK
-npm install -g @azlabs/groceries         # also puts the `azlabs-groceries` CLI on your PATH
+npm install @azlabsai/groceries            # SDK
+npm install -g @azlabsai/groceries         # also puts the `azlabs-groceries` CLI on your PATH
 ```
 
-From a clone (works before or without a registry install): `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm install && npm run build`.
+From a clone (works before or without a registry install): `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm ci && npm run build`.
 
 Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
 
 ## CLI
 
 ```bash
-export AZLABS_API_KEY=sk-azl-live-...     # also accepted: GROCERY_API_KEY, AZLABS_GROCERY_API_KEY, or --api-key
+azlabs-groceries starters --country DE --json  # offline, no key required
+# For live commands set AZLABS_API_KEY in your private environment.
 azlabs-groceries stores --country NO
 azlabs-groceries compare "2L Coke" --area gauteng
 azlabs-groceries compare "Vollmilch" --country DE
@@ -41,7 +44,7 @@ Install the matching Agent Skill with `npx skills add AZLabsAI/groceries-sdk`.
 ## Quickstart
 
 ```ts
-import { createGroceryClient, AzLabsRateLimitError } from "@azlabs/groceries";
+import { createGroceryClient, AzLabsRateLimitError } from "@azlabsai/groceries";
 
 const groceries = createGroceryClient({
   apiKey: process.env.AZLABS_API_KEY!,

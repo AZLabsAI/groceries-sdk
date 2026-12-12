@@ -22,7 +22,7 @@ The **AZ Labs Groceries API** provides live supermarket price data, promotions, 
 The CLI plus Agent Skill is the lowest token overhead way for an agent to use this API (no tool schemas in context).
 
 - Install the skill: `npx skills add AZLabsAI/groceries-sdk` (Claude Code, Cursor, OpenAI Codex, Antigravity, OpenCode, Windsurf, Pi). Manual fallback: copy `skills/azlabs-groceries/SKILL.md` to `~/.agents/skills/azlabs-groceries/SKILL.md` or `~/.claude/skills/azlabs-groceries/SKILL.md`.
-- Install the CLI + Skill (Node 18+): macOS/Linux `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell `irm https://azlabs.ai/install/groceries.ps1 | iex`. Source build alternative: `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm install && npm run build && npm link --workspace=@azlabs/groceries`.
+- Install the CLI + Skill (Node 18+): macOS/Linux `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell `irm https://azlabs.ai/install/groceries.ps1 | iex`. Source build alternative: `git clone https://github.com/AZLabsAI/groceries-sdk.git && cd groceries-sdk && npm ci && npm run build && npm link --workspace=@azlabsai/groceries`.
 - Commands: `azlabs-groceries starters | stores | compare <query> | search <query> | barcode <ean> | basket <items...> | parse-cart | audit-cart | product <retailer> <id> | openapi`. Options: `--country`, `--area`, `--retailers`, `--limit`, `--file`, `--delivery`, `--json`, `--api-key`, `--base-url`. Exit codes: 0 ok, 1 API/network error, 2 usage error. `starters --country XX --json` returns offline sample search (`chips`), compare (`comparisons`), and basket queries, not prices or availability. SDK functions `getMarketStarters` and `get_market_starters` and MCP tool `get_grocery_starters` expose the same 22-market samples.
 - API key: `AZLABS_API_KEY` (lookup order: `--api-key`, `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`, `AZLABS_API_KEY`). Never echo, log or commit it. Save to `.env`, run `chmod 600 .env`, and confirm `git check-ignore .env` succeeds.
 - Repositories: https://github.com/AZLabsAI/groceries-sdk and https://gitlab.com/azlabs-ai/groceries-sdk. Product page: https://azlabs.ai/products/grocery-api
@@ -31,16 +31,16 @@ The CLI plus Agent Skill is the lowest token overhead way for an agent to use th
 
 ## Official Packages
 
-1. **TypeScript / JavaScript SDK and CLI (`@azlabs/groceries`)**
-   - Not published to npm yet: build from the repo (`npm install && npm run build`). The CLI is installed by the scripts above.
+1. **TypeScript / JavaScript SDK and CLI (`@azlabsai/groceries`)**
+   - Build from the repo with Node 22+ and `npm ci && npm run build`. The CLI is installed by the scripts above.
    - Zero runtime dependencies; works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers.
    - Exports `GroceryClient`, `createGroceryClient`, typed errors (`AzLabsError`, `AzLabsAuthError`, `AzLabsRateLimitError`, `AzLabsValidationError`, `AzLabsNotFoundError`), and all OpenAPI types.
-2. **Optional MCP Server (`@azlabs/groceries-mcp`)**
-   - Run after building from the repo (npm package not published yet): `AZLABS_API_KEY=sk-azl-live-... node packages/mcp/dist/cli.js` (also accepts `GROCERY_API_KEY` and `AZLABS_GROCERY_API_KEY`).
-   - Tools: `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
+2. **Optional MCP Server (`@azlabsai/groceries-mcp`)**
+   - Run `node packages/mcp/dist/cli.js` after building the repo. Set `AZLABS_API_KEY` privately for live requests.
+   - Tools: `get_grocery_starters`, `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
    - Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 3. **Python SDK (`azlabs-groceries`)**
-   - Install (PyPI not published yet): `pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`
+   - Source install: `pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`
    - Python 3.10+, depends only on `httpx>=0.27`.
    - Provides sync `GroceryClient` and async `AsyncGroceryClient` with typed frozen dataclasses and `py.typed`.
 
@@ -120,9 +120,9 @@ Error JSON shape: `{ "error": { "code": "...", "message": "..." } }`.
 
 ## Copy-Paste Recipes
 
-### TypeScript (`@azlabs/groceries`)
+### TypeScript (`@azlabsai/groceries`)
 ```ts
-import { createGroceryClient } from "@azlabs/groceries";
+import { createGroceryClient } from "@azlabsai/groceries";
 
 const client = createGroceryClient({ apiKey: process.env.AZLABS_API_KEY! });
 const res = await client.compare("Jungle Oats 1kg", { area: "western-cape" });
@@ -139,17 +139,6 @@ with GroceryClient(api_key=os.environ["AZLABS_API_KEY"]) as client:
     print(res.matches[0].cheapest_stores, res.rate_limit)
 ```
 
-### MCP Config (Cursor / Claude Desktop / Antigravity / Windsurf)
-```json
-{
-  "mcpServers": {
-    "azlabs-groceries": {
-      "command": "npx",
-      "args": ["-y", "@azlabs/groceries-mcp"],
-      "env": {
-        "AZLABS_API_KEY": "sk-azl-live-YOUR_KEY_HERE"
-      }
-    }
-  }
-}
-```
+### MCP clients and automation
+
+After `npm ci && npm run build`, use `node packages/mcp/dist/cli.js install cursor` to generate the local configuration. Replace `cursor` with `vscode`, `claude-code`, `claude-desktop`, `codex` or `windsurf`. Test offline with `get_grocery_starters` for DE. See [client setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) or [automation templates](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations).

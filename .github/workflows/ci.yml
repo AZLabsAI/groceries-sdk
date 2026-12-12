@@ -32,8 +32,9 @@ jobs:
       - run: npm run test
       - name: Verify npm pack tarballs
         run: |
-          npm pack --dry-run --workspace=@azlabs/groceries
-          npm pack --dry-run --workspace=@azlabs/groceries-mcp
+          npm pack --dry-run --workspace=@azlabsai/groceries
+          npm pack --dry-run --workspace=@azlabsai/groceries-mcp
+          npm run check:packs
 
   python-sdk:
     name: Python SDK (azlabs-groceries)

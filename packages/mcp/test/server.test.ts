@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
-import { GroceryClient } from "@azlabs/groceries";
+import { GroceryClient } from "@azlabsai/groceries";
 import { createGroceriesMcpServer } from "../src/server";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -29,8 +29,8 @@ function getTextContent(result: Record<string, unknown>): string {
   return content?.[0]?.text ?? "";
 }
 
-describe("@azlabs/groceries-mcp server", () => {
-  it("registers all 6 tools and 2 resources and executes mocked tool calls cleanly", async () => {
+describe("@azlabsai/groceries-mcp server", () => {
+  it("registers all 9 tools and 2 resources and executes mocked tool calls cleanly", async () => {
     const mockFetch = vi.fn<typeof fetch>(async (input) => {
       const url = new URL(String(input));
       if (url.pathname.endsWith("/compare")) {

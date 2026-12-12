@@ -1,0 +1,16 @@
+{
+  "query": "2L Coke",
+  "fetchedAt": "2026-01-01T00:00:00Z",
+  "matches": [{
+    "name": "Coca-Cola 2L", "size": "2L",
+    "cheapestStores": ["pnp"],
+    "lowestPriceStores": ["woolworths"],
+    "offers": [
+      { "store": "pnp", "storeName": "Pick n Pay", "productId": "x1", "name": "Coke 2L", "price": 30.0, "inStock": true, "stockState": "in_stock", "promotions": [], "fetchedAt": "2026-01-01T00:00:00Z" },
+      { "store": "woolworths", "storeName": "Woolworths", "productId": "x2", "name": "Coke 2L", "price": 28.0, "inStock": false, "stockState": "unknown", "promotions": [] }
+    ]
+  }],
+  "unmatched": {},
+  "errors": { "checkers": "timeout" },
+  "pricedAt": { "pnp": "store-ref" }
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.AZLabsAI/groceries",
+  "description": "Compare grocery offers in 22 countries, check stock and build baskets in local currency.",
+  "repository": {
+    "url": "https://github.com/AZLabsAI/groceries-sdk",
+    "source": "github",
+    "subfolder": "packages/mcp"
+  },
+  "version": "1.0.0",
+  "packages": [{
+    "registryType": "npm",
+    "identifier": "@azlabsai/groceries-mcp",
+    "version": "1.0.0",
+    "transport": { "type": "stdio" },
+    "environmentVariables": [{
+      "name": "AZLABS_API_KEY",
+      "description": "Needed for live queries. Offline starters and cart parsing work without a key.",
+      "isRequired": false,
+      "isSecret": true
+    }]
+  }]
+}
