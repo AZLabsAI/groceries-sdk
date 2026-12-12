@@ -13,21 +13,23 @@ Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azl
 
 ## Install
 
-Use the 1.0.2 source installation below for recovery and retailer coverage. PyPI 1.0.1 reads the original response fields but ignores this new metadata.
+In a Python 3.10+ virtual environment, install the [PyPI package](https://pypi.org/project/azlabs-groceries/).
+
+```bash
+python -m pip install azlabs-groceries==1.0.2
+```
+
+Version 1.0.2 includes history, watchlists, price filters, recovery and partial refund details.
+
+Get a [free API key](https://azlabs.ai/account) and set `AZLABS_API_KEY` privately for the examples below. See the [country tutorials](https://azlabs.ai/guides/grocery-api-integration) and [automation examples](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations).
+
+## Missing prices and returned credits
 
 `compare` and `search` return optional `recovery` with `reason`, `message` and, when available, `alternatives`. Keep `alternatives.products` under their own stores and label previews. `last_known_prices` are historical only. Preserve each price's `source_attribution`. Pass `recovery=False` to omit both groups. The original reason and billing remain unchanged.
 
 An empty live lookup costs zero after settlement. Live baskets charge only priced lines. `rate_limit.credits_refunded` may indicate a partial refund. Read `credits_returned` and `credits_charged` separately. For HTTP 429, including `attempt_limit_reached`, wait for `retry_after_seconds` before another request.
 
-Use version 1.0.1 or the source installation below for history, watchlists and price filters. Read `verified_savings_vs_best_single_store_zar` for confirmed comparisons. When it is `None`, the legacy numeric field returns zero for compatibility.
-
-```bash
-python -m pip install azlabs-groceries==1.0.1
-```
-
-Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
-
-For a source install run `python -m pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"`. See the [country tutorials](https://azlabs.ai/guides/grocery-api-integration) and [automation examples](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations).
+Read `verified_savings_vs_best_single_store_zar` for confirmed comparisons. When it is `None`, the legacy numeric field returns zero for compatibility.
 
 ## Quickstart (Sync)
 

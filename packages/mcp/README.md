@@ -2,13 +2,21 @@
 
 Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: catalogue prices, advertised promotions, historical observations, barcode matching and basket optimization across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
-> Want the lowest token overhead? Use the **CLI + Agent Skill** first (`npx skills add AZLabsAI/groceries-sdk`, then `azlabs-groceries compare "2L Coke"`). Use this MCP server when your tool works best with MCP. See the [repo README](https://github.com/AZLabsAI/groceries-sdk#readme).
+## Connect with npm
+
+Use Node 18+ to print a client configuration for the [published server](https://www.npmjs.com/package/@azlabsai/groceries-mcp). Merge the output into your settings and restart the client. Replace `cursor` with `claude-code`, `claude-desktop`, `codex`, `vscode` or `windsurf` as needed.
+
+```bash
+npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx
+```
+
+To use the CLI instead, install it with `npm install -g @azlabsai/groceries` and add the skill with `npx skills add AZLabsAI/groceries-sdk`. See the [repo README](https://github.com/AZLabsAI/groceries-sdk#readme).
 
 Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
 
-## Reading prices
+## Reading prices with the source build
 
-Use the source build below for recovery and history tools. The npm 1.0.0 server predates these features. Search and compare support `recovery: false` to omit other retailers and last-known prices. Keep previews separate, preserve `sourceAttribution` and treat historical stock as unknown. A listing under `recovery.alternatives` belongs to its own retailer. It cannot establish a match at a requested store.
+Use the source build below for price filters, recovery, history and partial refund details. Search and compare support `recovery: false` to omit other retailers and last-known prices. Keep previews separate, preserve `sourceAttribution` and treat historical stock as unknown. A listing under `recovery.alternatives` belongs to its own retailer. It cannot establish a match at a requested store.
 
 Empty live price lookups cost zero credits after settlement. A basket charges only priced lines, so check both charged and returned counts. HTTP 429 can indicate a short-term attempt limit. Respect the displayed retry delay.
 
@@ -18,13 +26,13 @@ The compare, search, product, basket and cart audit tools accept `postcode` and 
 
 ## Tools & Resources
 
-### 10 MCP tools
+### Nine tools on npm, ten in the source build
 
 For historical prices, pass either `query` or `productId` with optional `country`, `store`, `area`, `size`, `priceLocation`, `from`, `to` and `limit`. Missing days have no record. Keep public basket editions separate from account captures. History is read-only and costs one credit per successful call. This server has no watchlist tools.
 
 | Tool | Description |
 | --- | --- |
-| `get_grocery_price_history` | Read dated prices from account captures and public basket editions. |
+| `get_grocery_price_history` (source only) | Read dated prices from account captures and public basket editions. |
 | `compare_grocery_prices` | Compare prices across covered retailers in any of 22 countries (`cheapestStores` vs `lowestPriceStores`, savings, `pricedAt`, buy links). |
 | `search_grocery_products` | Search products at one store (e.g. `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`) or `all` across 22 countries. |
 | `lookup_grocery_barcode` | Verify an EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across South African retailers with full `lookup.retailers` provenance. |
@@ -47,7 +55,7 @@ For historical prices, pass either `query` or `productId` with optional `country
 
 ---
 
-## Connect a client
+## Connect a client to a source build
 
 Build the server from the [source repository](https://github.com/AZLabsAI/groceries-sdk) with Node 22 or newer. The first command below prints a local configuration with absolute paths. Merge its output into the client's configuration and restart the client.
 
@@ -68,7 +76,7 @@ Ask your client to call `get_grocery_starters` with `country: "DE"` to check the
 
 For browser-hosted AI builders (**Lovable**, **Bolt.new**, v0, Replit) that generate full-stack TypeScript apps:
 
-1. Add `@azlabsai/groceries` to your project (`npm install @azlabsai/groceries`) and set `AZLABS_API_KEY` as a backend secret/environment variable.
+1. Add `@azlabsai/groceries` to your project (`npm install @azlabsai/groceries@1.0.0`) and set `AZLABS_API_KEY` as a backend secret/environment variable.
 2. Point the builder at the live OpenAPI 3.1.0 spec (`https://azlabs.ai/api/v1/grocery/openapi.json`) or `llms.txt` (`https://gitlab.com/azlabs-ai/groceries-sdk/-/raw/main/llms.txt`) so it scaffolds typed server routes calling `createGroceryClient({ apiKey: process.env.AZLABS_API_KEY! })`.
 3. Never expose `AZLABS_API_KEY` in client-side browser bundles, proxy calls through a server route or Edge Function.
 

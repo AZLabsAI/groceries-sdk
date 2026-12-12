@@ -1,6 +1,12 @@
 # Connect a coding assistant
 
-Use a local build if you want to inspect the code or run without an npm release. Install Node 22+ for the build. The server runs locally over stdio.
+The server runs locally over stdio. With Node 18+, print a configuration that launches the published npm package.
+
+```sh
+npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx
+```
+
+For price history, recovery, price filters and partial refund details, build from source with Node 22+ instead.
 
 ```sh
 git clone https://github.com/AZLabsAI/groceries-sdk.git
@@ -10,7 +16,7 @@ npm run build
 node packages/mcp/dist/cli.js install cursor
 ```
 
-Change `cursor` to the name in the first column. The command prints configuration that points to your Node executable and the built server. Merge it into your existing file and restart the client. Keep the checkout in place. If you move it, rerun the command.
+Change `cursor` to the name in the first column. Merge the output into your existing file and restart the client. The npm command pins the published version. The source command uses absolute paths, so rerun it if you move the checkout.
 
 | Client argument | File | How to supply a key for live requests |
 | --- | --- | --- |
@@ -21,10 +27,10 @@ Change `cursor` to the name in the first column. The command prints configuratio
 | `codex` | `~/.codex/config.toml` | Start Codex with `AZLABS_API_KEY` set. The table forwards it by name. |
 | `windsurf` | `~/.codeium/windsurf/mcp_config.json` | Launch with the key in the server's environment. |
 
-For recovery details and price history, use this source build. The npm 1.0.0 server predates these features.
+For example, print the Codex configuration for the npm release with this command.
 
 ```sh
-node packages/mcp/dist/cli.js install codex
+npx -y @azlabsai/groceries-mcp@1.0.0 install codex --npx
 ```
 
 ## Check the connection
