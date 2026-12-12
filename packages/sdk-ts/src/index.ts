@@ -20,6 +20,8 @@ export {
   DEFAULT_TIMEOUT_MS,
   DELIVERY_FEES_ZAR,
   MAX_BASKET_ITEMS,
+  MAX_COMPARE_LIMIT,
+  MAX_SEARCH_LIMIT,
   STORE_NAMES,
 } from "./constants";
 export type { AreaInfo, AreaSlug, StoreSlug } from "./constants";
@@ -33,7 +35,7 @@ export { GroceryClient, createGroceryClient, parseRateLimitHeaders } from "./cli
 export { parseCartText, normalizeSearchQuery, parsePriceAmount } from "./cartParser";
 export type { ParsedCart, ParsedCartItem } from "./cartParser";
 
-export { auditCart } from "./cartAudit";
+export { auditCart, basketPriceStatus, pastedCartDifference } from "./cartAudit";
 export type { AuditCartOptions, CartAuditLine, CartAuditResult } from "./cartAudit";
 
 export {
@@ -62,13 +64,17 @@ export type {
   CompareResponse,
   CreateWatchlistRequest,
   DeleteWatchlistResponse,
+  FreshnessOptions,
   GetProductOptions,
   GroceryClientConfig,
   GroceryWatchlist,
   IncludeOption,
+  LocationStatus,
   LookupBarcodeOptions,
   Notice,
   Offer,
+  OfferTerms,
+  PriceStatus,
   OptimalSplitBasketSummary,
   OptimalSplitLineItem,
   OptimizeBasketRequest,

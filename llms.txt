@@ -26,7 +26,7 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 ## Official Packages
 - TypeScript / JavaScript SDK and CLI (zero dependencies, Node 18+/Edge/Workers/Browser): `@azlabsai/groceries` (source build with `npm ci && npm run build`), https://gitlab.com/azlabs-ai/groceries-sdk/-/tree/main/packages/sdk-ts
 - Optional MCP Server (Cursor, Claude Desktop, Claude Code, Windsurf, VS Code): build `packages/mcp` from the repo and run `node packages/mcp/dist/cli.js` (npm `@azlabsai/groceries-mcp`, env `AZLABS_API_KEY`, or `GROCERY_API_KEY` / `AZLABS_GROCERY_API_KEY`), https://gitlab.com/azlabs-ai/groceries-sdk/-/tree/main/packages/mcp
-- Python SDK (sync & async, Python 3.10+, `httpx` only): `pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"` https://gitlab.com/azlabs-ai/groceries-sdk/-/tree/main/packages/sdk-py
+- Python SDK (sync & async, Python 3.10+, `httpx` only): `python -m pip install azlabs-groceries==1.0.1` https://gitlab.com/azlabs-ai/groceries-sdk/-/tree/main/packages/sdk-py
 
 - [MCP client setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) for Cursor, Claude Code, Claude Desktop, Codex, VS Code and Windsurf. Print config with `node packages/mcp/dist/cli.js install cursor`.
 - [Automation examples](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations) for n8n, Make and Zapier.
@@ -41,4 +41,4 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 - Distinguish `cheapestStores` (confirmed in-stock) from `lowestPriceStores` (includes unknown-stock stores like Woolworths & Shoprite).
 - For barcodes (`GET /barcode/{ean}`), read `lookup.retailers` before stating a store does not stock an item (`unverifiable`, `not_searched`, and `not_in_plan` do not mean out of range).
 - Send shoppers to retailer product pages via `url`; this API never takes orders.
-- Failed/uncovered calls are refunded automatically (`X-AZL-Credits-Refunded: 1`).
+- Check `X-AZL-Credit-Status`. Only `X-AZL-Credits-Refunded: 1` confirms a refund.

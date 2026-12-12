@@ -84,6 +84,8 @@ def parse_rate_limit_headers(headers: httpx.Headers) -> RateLimitInfo:
         monthly_reset=monthly_reset,
         credits_refunded=credits_refunded,
         credits_charged=credits_charged,
+        credit_status=headers.get("x-azl-credit-status"),
+        refund_pending=headers.get("x-azl-refund-pending") == "1",
     )
 
 
@@ -188,9 +190,31 @@ def _normalize_country_param(country: CountryCode | str | None) -> str | None:
     return (normalized or trimmed).lower()
 
 
+def _target_country(country: str | None, store: str | None) -> str | None:
+    explicit = _normalize_country_param(country)
+    return explicit or ("za" if store and ("," in store or store.startswith("za_")) else None)
+
+
+def _bounded(name: str, value: int | None, minimum: int, maximum: int) -> int | None:
+    if value is not None and (type(value) is not int or not minimum <= value <= maximum):
+        raise AzLabsValidationError(
+            f"{name} must be an integer from {minimum} to {maximum}.", code=f"invalid_{name}"
+        )
+    return value
+
+
+def _price_filters(days: int | None, seconds: int | None, exact: bool | None = None) -> dict[str, Any]:
+    values = {
+        "max_observation_age_days": _bounded("max_observation_age_days", days, 0, 365),
+        "max_cache_age_seconds": _bounded("max_cache_age_seconds", seconds, 0, 86400),
+        "require_exact": exact,
+    }
+    return {key: value for key, value in values.items() if value is not None}
+
+
 def _clean_params(params: Mapping[str, Any]) -> dict[str, str]:
     return {
-        k: str(v)
+        k: str(v).lower() if isinstance(v, bool) else str(v)
         for k, v in params.items()
         if v is not None and v != ""
     }
@@ -415,6 +439,9 @@ class GroceryClient(_BaseGroceryClient):
         include: IncludeOption | str | None = None,
         postcode: str | None = None,
         store_id: str | None = None,
+        require_exact: bool | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
     ) -> CompareResponse:
         trimmed = query.strip()
         if not trimmed:
@@ -423,11 +450,12 @@ class GroceryClient(_BaseGroceryClient):
             "GET",
             "/compare",
             params={
+                **_price_filters(max_observation_age_days, max_cache_age_seconds, require_exact),
                 "q": trimmed,
-                "country": _normalize_country_param(country),
+                "country": _target_country(country, store),
                 "store": store,
                 "area": area,
-                "limit": limit,
+                "limit": _bounded("limit", limit, 1, 10),
                 "include": include,
                 "postcode": postcode,
                 "store_id": store_id,
@@ -446,6 +474,9 @@ class GroceryClient(_BaseGroceryClient):
         include: IncludeOption | str | None = None,
         postcode: str | None = None,
         store_id: str | None = None,
+        require_exact: bool | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
     ) -> SearchResponse:
         trimmed = query.strip()
         if not trimmed:
@@ -454,11 +485,12 @@ class GroceryClient(_BaseGroceryClient):
             "GET",
             "/search",
             params={
+                **_price_filters(max_observation_age_days, max_cache_age_seconds, require_exact),
                 "q": trimmed,
                 "store": store,
-                "country": _normalize_country_param(country),
+                "country": _target_country(country, store),
                 "area": area,
-                "limit": limit,
+                "limit": _bounded("limit", limit, 1, 20),
                 "include": include,
                 "postcode": postcode,
                 "store_id": store_id,
@@ -475,6 +507,9 @@ class GroceryClient(_BaseGroceryClient):
         area: AreaSlug | str | None = None,
         postcode: str | None = None,
         store_id: str | None = None,
+        require_exact: bool | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
     ) -> ProductResponse:
         trimmed_store = store.strip().lower()
         trimmed_id = product_id.strip()
@@ -488,6 +523,7 @@ class GroceryClient(_BaseGroceryClient):
             "GET",
             "/products",
             params={
+                **_price_filters(max_observation_age_days, max_cache_age_seconds, require_exact),
                 "store": trimmed_store, "id": trimmed_id, "include": include,
                 "area": area, "postcode": postcode, "store_id": store_id,
             },
@@ -499,6 +535,8 @@ class GroceryClient(_BaseGroceryClient):
         ean: str,
         *,
         area: AreaSlug | str | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
     ) -> BarcodeResponse:
         trimmed = ean.strip()
         if not trimmed:
@@ -509,7 +547,7 @@ class GroceryClient(_BaseGroceryClient):
         data, rate_limit = self._request(
             "GET",
             f"/barcode/{quote(trimmed, safe='')}",
-            params={"area": area},
+            params={"area": area, **_price_filters(max_observation_age_days, max_cache_age_seconds)},
         )
         return BarcodeResponse.from_dict(data, rate_limit)
 
@@ -531,10 +569,14 @@ class GroceryClient(_BaseGroceryClient):
         include_delivery_fees: bool = False,
         postcode: str | None = None,
         store_id: str | None = None,
+        require_exact: bool | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
         by_store_by_item: Mapping[str, Mapping[str, Sequence[Mapping[str, Any]]]] | None = None,
     ) -> OptimizeBasketResponse:
         body: dict[str, Any] = {
             "items": _serialize_basket_items(items),
+            **_price_filters(max_observation_age_days, max_cache_age_seconds, require_exact),
             "includeDeliveryFees": bool(include_delivery_fees),
         }
         normalized_country = _normalize_country_param(country)
@@ -737,6 +779,9 @@ class AsyncGroceryClient(_BaseGroceryClient):
         include: IncludeOption | str | None = None,
         postcode: str | None = None,
         store_id: str | None = None,
+        require_exact: bool | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
     ) -> CompareResponse:
         trimmed = query.strip()
         if not trimmed:
@@ -745,11 +790,12 @@ class AsyncGroceryClient(_BaseGroceryClient):
             "GET",
             "/compare",
             params={
+                **_price_filters(max_observation_age_days, max_cache_age_seconds, require_exact),
                 "q": trimmed,
-                "country": _normalize_country_param(country),
+                "country": _target_country(country, store),
                 "store": store,
                 "area": area,
-                "limit": limit,
+                "limit": _bounded("limit", limit, 1, 10),
                 "include": include,
                 "postcode": postcode,
                 "store_id": store_id,
@@ -768,6 +814,9 @@ class AsyncGroceryClient(_BaseGroceryClient):
         include: IncludeOption | str | None = None,
         postcode: str | None = None,
         store_id: str | None = None,
+        require_exact: bool | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
     ) -> SearchResponse:
         trimmed = query.strip()
         if not trimmed:
@@ -776,11 +825,12 @@ class AsyncGroceryClient(_BaseGroceryClient):
             "GET",
             "/search",
             params={
+                **_price_filters(max_observation_age_days, max_cache_age_seconds, require_exact),
                 "q": trimmed,
                 "store": store,
-                "country": _normalize_country_param(country),
+                "country": _target_country(country, store),
                 "area": area,
-                "limit": limit,
+                "limit": _bounded("limit", limit, 1, 20),
                 "include": include,
                 "postcode": postcode,
                 "store_id": store_id,
@@ -797,6 +847,9 @@ class AsyncGroceryClient(_BaseGroceryClient):
         area: AreaSlug | str | None = None,
         postcode: str | None = None,
         store_id: str | None = None,
+        require_exact: bool | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
     ) -> ProductResponse:
         trimmed_store = store.strip().lower()
         trimmed_id = product_id.strip()
@@ -810,6 +863,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
             "GET",
             "/products",
             params={
+                **_price_filters(max_observation_age_days, max_cache_age_seconds, require_exact),
                 "store": trimmed_store, "id": trimmed_id, "include": include,
                 "area": area, "postcode": postcode, "store_id": store_id,
             },
@@ -821,6 +875,8 @@ class AsyncGroceryClient(_BaseGroceryClient):
         ean: str,
         *,
         area: AreaSlug | str | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
     ) -> BarcodeResponse:
         trimmed = ean.strip()
         if not trimmed:
@@ -831,7 +887,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
         data, rate_limit = await self._request(
             "GET",
             f"/barcode/{quote(trimmed, safe='')}",
-            params={"area": area},
+            params={"area": area, **_price_filters(max_observation_age_days, max_cache_age_seconds)},
         )
         return BarcodeResponse.from_dict(data, rate_limit)
 
@@ -853,10 +909,14 @@ class AsyncGroceryClient(_BaseGroceryClient):
         include_delivery_fees: bool = False,
         postcode: str | None = None,
         store_id: str | None = None,
+        require_exact: bool | None = None,
+        max_observation_age_days: int | None = None,
+        max_cache_age_seconds: int | None = None,
         by_store_by_item: Mapping[str, Mapping[str, Sequence[Mapping[str, Any]]]] | None = None,
     ) -> OptimizeBasketResponse:
         body: dict[str, Any] = {
             "items": _serialize_basket_items(items),
+            **_price_filters(max_observation_age_days, max_cache_age_seconds, require_exact),
             "includeDeliveryFees": bool(include_delivery_fees),
         }
         normalized_country = _normalize_country_param(country)

@@ -94,13 +94,36 @@ function validateOpenApiSpec(spec) {
     }
   }
   const compareParams = paths["/compare"]?.get?.parameters ?? [];
+  for (const [path, max] of [["/compare", 10], ["/search", 20]]) {
+    const params = paths[path].get.parameters;
+    if (params.find((param) => param.name === "limit")?.schema?.maximum !== max) {
+      throw new Error(`Incorrect per-store limit at ${path}`);
+    }
+  }
+  for (const path of ["/compare", "/search", "/products", "/barcode/{ean}"]) {
+    const filters = ["max_cache_age_seconds", "max_observation_age_days"];
+    if (path !== "/barcode/{ean}") filters.push("require_exact");
+    for (const name of filters) {
+      const get = paths[path].get.parameters.find((param) => param.name === name)?.schema;
+      const body = schemas.OptimizeBasketRequest.properties[name];
+      if (!get || !body || get.type !== body.type || get.maximum !== body.maximum) {
+        throw new Error(`Mismatched price filters at ${path}.${name}`);
+      }
+    }
+  }
+  const split = schemas.OptimizeBasketResponse.properties.optimalSplitBasket.properties;
+  if (split?.savingsVsBestSingleStoreZar?.type !== "number" || !split?.verifiedSavingsVsBestSingleStoreZar?.type?.includes("null")) {
+    throw new Error("Expected numeric legacy savings and nullable verified savings");
+  }
   for (const schema of ["Product", "BasketLineOffer"]) {
-    for (const field of ["sourceKind", "observedAt", "fetchedAt", "cacheStatus", "cacheAgeSeconds", "priceLocation"]) {
+    for (const field of ["sourceKind", "observedAt", "fetchedAt", "cacheStatus", "cacheAgeSeconds", "priceLocation", "locationStatus", "offerTerms"]) {
       if (!schemas[schema].properties?.[field]) throw new Error(`Missing price evidence: ${schema}.${field}`);
     }
   }
   for (const schema of ["CompareResponse", "SearchResponse", "OptimizeBasketResponse"]) {
-    if (!schemas[schema].properties?.storeSelection) throw new Error(`Missing storeSelection: ${schema}`);
+    for (const name of ["storeSelection", "country", "currency", "locationStatus"]) {
+      if (!schemas[schema].properties?.[name]) throw new Error(`Missing ${name}: ${schema}`);
+    }
   }
   const areaParam = compareParams.find((p) => p.name === "area");
   const areaEnum = areaParam?.schema?.enum ?? [];

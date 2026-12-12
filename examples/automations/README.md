@@ -12,7 +12,7 @@ Each example requests `GET https://azlabs.ai/api/v1/grocery/compare` with `q=2L 
 
 1. Import [make.json](./make.json) as a scenario blueprint. Open the [HTTP v4](https://apps.make.com/http) module and create an API key credential.
 2. Set placement to **Header**, name to `Authorization` and value to `Bearer ` followed by the key, including the space. Select the new keychain and save the module.
-3. Choose **Run once**. The second module maps the full list of matches, unmatched products, locations, observation time, errors and notices. Add a filter for a nonempty `matches` array and an empty `errors` collection before routing individual results to a sheet. Use an iterator for multiple matches.
+3. Choose **Run once**. The second module keeps `country`, `currency`, `area`, `stores`, `locationStatus`, matched and unmatched products, retrieval time, errors and notices. Add a filter for a nonempty `matches` array and an empty `errors` collection before routing individual results to a sheet. Use an iterator for multiple matches.
 
 ## Zapier Platform CLI
 

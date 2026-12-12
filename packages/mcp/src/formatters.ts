@@ -1,5 +1,7 @@
 import {
   CURRENCY_SYMBOLS,
+  basketPriceStatus,
+  pastedCartDifference,
   formatPriceEvidence,
   formatPriceLocations,
   priceSourceLabel,
@@ -70,6 +72,7 @@ function formatRateLimitLine(rateLimit?: RateLimitInfo): string | null {
   if (rateLimit.creditsCharged !== null) {
     parts.push(`credits charged ${rateLimit.creditsCharged}`);
   }
+  if (rateLimit.refundPending) parts.push("refund pending");
   if (rateLimit.creditsRefunded) {
     parts.push("credits refunded (0 charged)");
   }
@@ -104,7 +107,7 @@ function withJsonBlock(markdownLines: string[], payload: unknown): string {
 }
 
 export function formatCompareResult(result: WithRateLimit<CompareResponse>, country = "ZA"): string {
-  const currency = currencyForCountry(country);
+  const currency = result.currency ?? currencyForCountry(result.country ?? country);
   const lines: string[] = [
     `## Price Comparison: "${result.query}"`,
     `${country === "ZA" ? `Area: \`${result.area ?? "western-cape"}\`` : `Country: \`${country}\``}${result.fetchedAt ? ` | Fetched: ${result.fetchedAt}` : ""}`,
@@ -158,7 +161,7 @@ export function formatCompareResult(result: WithRateLimit<CompareResponse>, coun
 }
 
 export function formatSearchResult(result: WithRateLimit<SearchResponse>, country = "ZA"): string {
-  const currency = currencyForCountry(country);
+  const currency = result.currency ?? currencyForCountry(result.country ?? country);
   const lines: string[] = [
     `## Grocery Search: "${result.query}"`,
     `Stores: ${result.stores.map((s) => `\`${s}\``).join(", ")} | ${country === "ZA" ? `Area: \`${result.area ?? "western-cape"}\`` : `Country: \`${country}\``}${result.fetchedAt ? ` | Fetched: ${result.fetchedAt}` : ""}`,
@@ -247,7 +250,7 @@ export function formatBarcodeResult(result: WithRateLimit<BarcodeResponse>): str
 }
 
 export function formatBasketResult(result: WithRateLimit<OptimizeBasketResponse>, country = "ZA"): string {
-  const currency = currencyForCountry(country);
+  const currency = result.currency ?? currencyForCountry(result.country ?? country);
   const split = result.optimalSplitBasket;
   const lines: string[] = [
     `## Optimized Grocery Basket (${result.mode})`,
@@ -265,17 +268,19 @@ export function formatBasketResult(result: WithRateLimit<OptimizeBasketResponse>
         ? ` | missing: ${option.missingItems.join(", ")}`
         : "";
       lines.push(
-        `- **${option.storeName}** (\`${option.store}\`): ${option.itemsFound}/${option.itemsRequested} items | subtotal ${formatAmount(option.subtotalZar, currency)}${country === "ZA" ? ` + delivery ${formatAmount(option.deliveryFeeZar, currency)}` : ""} = **${formatAmount(option.totalZar, currency)}**${missing}`,
+        `- **${option.storeName}** (\`${option.store}\`): ${option.itemsFound}/${option.itemsRequested} items | subtotal ${formatAmount(option.subtotalZar, currency)}${country === "ZA" ? ` + delivery ${formatAmount(option.deliveryFeeZar, currency)}` : ""} = **${formatAmount(option.totalZar, currency)}** (${basketPriceStatus(option)})${missing}`,
       );
     }
   }
 
+  const comparable = basketPriceStatus(split) === "confirmed" && split.verifiedSavingsVsBestSingleStoreZar != null
+    && result.singleStoreOptions.some((s) => basketPriceStatus(s) === "confirmed");
   lines.push("### Optimal Split Basket");
   lines.push(
     `- **Stores used:** ${split.storesUsed.join(", ") || "none"} (${split.itemsFound}/${split.itemsRequested} items found)`,
   );
   lines.push(
-    `- **Total:** **${formatAmount(split.totalZar, currency)}** (subtotal ${formatAmount(split.subtotalZar, currency)}${country === "ZA" ? ` + delivery ${formatAmount(split.deliveryFeesZar, currency)}` : "; delivery excluded"}) | **Savings vs best single store:** ${formatAmount(split.savingsVsBestSingleStoreZar, currency)}`,
+    `- **Total:** **${formatAmount(split.totalZar, currency)}** (subtotal ${formatAmount(split.subtotalZar, currency)}${country === "ZA" ? ` + delivery ${formatAmount(split.deliveryFeesZar, currency)}` : "; delivery excluded"}) | ${comparable ? `**Savings vs best single store:** ${formatAmount(split.verifiedSavingsVsBestSingleStoreZar, currency)}` : `${basketPriceStatus(split)} split, no comparable savings`}`,
   );
 
   lines.push("### Line Items");
@@ -389,7 +394,7 @@ export function formatParsedCartResult(parsed: ParsedCart): string {
 }
 
 export function formatCartAuditResult(audit: CartAuditResult): string {
-  const cur = currencyForCountry(audit.country) || audit.parsed.currency;
+  const cur = audit.currency ?? currencyForCountry(audit.country);
   const branch = audit.parsed.storeBranch ? ` (${audit.parsed.storeBranch})` : "";
   const lines: string[] = [
     `## Grocery Cart Price Audit: ${audit.parsed.retailerName || audit.parsed.retailer || "Pasted Cart"}${branch}`,
@@ -406,13 +411,13 @@ export function formatCartAuditResult(audit: CartAuditResult): string {
     }
   }
 
-  lines.push("### Single-Store Totals vs Pasted Cart");
+  lines.push("### Single-Store Totals vs Pasted Cart", "Differences compare product subtotals before delivery.");
   if (audit.singleStoreOptions.length === 0) {
     lines.push("No single-store totals returned.");
   } else {
     for (const option of audit.singleStoreOptions) {
-      const diff = Math.round((audit.pastedCartTotal - option.totalZar) * 100) / 100;
-      const diffText =
+      const diff = pastedCartDifference(audit, option);
+      const diffText = diff === null ? `${basketPriceStatus(option)}, no comparison` :
         diff > 0
           ? `save ${formatMoney(diff, cur)}`
           : diff < 0
@@ -426,8 +431,8 @@ export function formatCartAuditResult(audit: CartAuditResult): string {
   }
 
   const split = audit.optimalSplitBasket;
-  const splitDiff = Math.round((audit.pastedCartTotal - split.totalZar) * 100) / 100;
-  const splitDiffText =
+  const splitDiff = pastedCartDifference(audit, split);
+  const splitDiffText = splitDiff === null ? `${basketPriceStatus(split)}, no comparison` :
     splitDiff > 0
       ? `save ${formatMoney(splitDiff, cur)} vs pasted`
       : splitDiff < 0
@@ -443,7 +448,10 @@ export function formatCartAuditResult(audit: CartAuditResult): string {
     const qtyTag = `${line.qty}x${line.qtyInferred ? "*" : ""}`;
     const pastedStr = formatMoney(line.pastedLineTotal, cur);
     if (!line.bestOffer) {
-      lines.push(`- **${qtyTag} ${line.rawName}** (pasted ${pastedStr}) -> No match found`);
+      lines.push(`- **${qtyTag} ${line.rawName}** (pasted ${pastedStr}) -> No confirmed match`);
+      for (const offer of Object.values(line.offersByStore)) {
+        lines.push(`  - Excluded: ${offer.storeName} (${offer.stockState ?? "conditional"}) | ${formatPriceEvidence(offer)}`);
+      }
       continue;
     }
     const delta = line.potentialSavingVsPasted;

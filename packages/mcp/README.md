@@ -54,7 +54,9 @@ npm ci && npm run build
 node packages/mcp/dist/cli.js install cursor
 ```
 
-Replace `cursor` with `claude-code`, `claude-desktop`, `codex`, `vscode` or `windsurf`. For the npm release, run `npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx` to generate a configuration pinned to that release. Run `azlabs-groceries-mcp` with no arguments to start a stdio server.
+Replace `cursor` with `claude-code`, `claude-desktop`, `codex`, `vscode` or `windsurf`. For the npm release, run `npx -y @azlabsai/groceries-mcp@1.1.0 install cursor --npx` to generate a configuration pinned to that release. Run `azlabs-groceries-mcp` with no arguments to start a stdio server.
+
+Compare accepts 1–10 products per retailer and search accepts 1–20. Use a comma-separated `store` for both. Search, compare, product lookup, basket optimization and cart audits accept `requireExact`, `maxObservationAgeDays` (0–365) and `maxCacheAgeSeconds` (0–86400). Barcode lookup accepts both age limits. Check `locationStatus`, `offerTerms`, `priceStatus` and `errors` before quoting prices. Cart audits compare complete product subtotals before delivery and exclude substitutes, unconfirmed stock and member-only prices.
 
 Ask your client to call `get_grocery_starters` with `country: "DE"` to check the connection without an API key or live request. The output contains sample queries in EUR. For live data, use the client's private environment or credential prompt. Never commit an API key. See the [client paths and prompts](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp).
 

@@ -158,6 +158,7 @@ describe("@azlabsai/groceries-mcp formatters", () => {
         deliveryFeesZar: 35,
         totalZar: 117.0,
         savingsVsBestSingleStoreZar: 13.5,
+        verifiedSavingsVsBestSingleStoreZar: 13.5,
         lineItems: [
           {
             query: "2L Coke",

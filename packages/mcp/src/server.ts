@@ -7,6 +7,8 @@ import {
   COUNTRIES,
   COUNTRY_COUNT,
   GroceryClient,
+  MAX_COMPARE_LIMIT,
+  MAX_SEARCH_LIMIT,
   getMarketStarters,
   formatPriceHistory,
   normalizeCountryCode,
@@ -28,7 +30,7 @@ import {
 } from "./formatters";
 
 export const MCP_SERVER_NAME = "@azlabsai/groceries-mcp";
-export const MCP_SERVER_VERSION = "1.0.0";
+export const MCP_SERVER_VERSION = "1.1.0";
 
 const AREA_ENUM = z.enum([
   "western-cape",
@@ -44,7 +46,13 @@ const AREA_ENUM = z.enum([
 
 const MCP_COUNTRIES = [...COUNTRIES, "UK"] as const;
 const COUNTRY_ENUM = z.enum(MCP_COUNTRIES);
+const FRESHNESS_INPUT = {
+  maxObservationAgeDays: z.number().int().min(0).max(365).optional(),
+  maxCacheAgeSeconds: z.number().int().min(0).max(86400).optional(),
+};
 const LOCATION_INPUT = {
+  ...FRESHNESS_INPUT,
+  requireExact: z.boolean().optional().describe("Only include exact locations. Check errors for excluded reference stores."),
   postcode: z.string().min(1).max(20).optional().describe("Pricing postcode where supported. Four digits in ZA."),
   storeId: z.string().min(1).max(20).optional().describe("ZA Pick n Pay branch (WC18 or WC21) or numeric DK BilkaToGo branch. Check returned location and notices."),
 };
@@ -60,7 +68,7 @@ Supported currencies (14): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`,
 - **\`get_grocery_price_history\`**: Read dated prices from this account and public basket editions. Filter by retailer, product ID, size and location before comparing dates. Gaps mean no record. Public basket points do not establish an account capture or watchlist eligibility. One API credit per successful request.
 - **\`get_grocery_starters\`**: Get offline sample search, comparison and basket queries for a country. These are examples, not prices or availability.
 - **\`parse_grocery_cart\`**: Parse raw pasted supermarket cart webpage text (Pick n Pay, Checkers, Woolworths, SPAR, Makro, Shoprite, or international stores) into clean items, metadata, and reconciled quantities with zero API quota or key required.
-- **\`audit_grocery_cart\`**: Parse pasted supermarket cart text AND compare all items side-by-side against available offers across retailers (showing savings vs the pasted cart subtotal and any inferred-quantity warnings).
+- **\`audit_grocery_cart\`**: Parse pasted supermarket cart text AND compare all items side-by-side against available offers across retailers (compare only complete, confirmed product subtotals before delivery. Never count inferred quantities, substitutes or member-only prices as confirmed savings).
 - **\`compare_grocery_prices\`**: Default choice for "where is X cheapest?" questions across any of the ${COUNTRY_COUNT} countries (\`country\`, default \`ZA\`). Pairs identical products by pack size and name (or barcode) and identifies \`cheapestStores\` and \`lowestPriceStores\`.
 - **\`optimize_grocery_basket\`**: Best for multi-item shopping lists or recipes (1–15 items). Ranks single-store totals and computes the optimal multi-store split basket (with optional SA delivery fees).
 - **\`lookup_grocery_barcode\`**: Use when the user provides a scanned EAN-8, UPC-A (12 digits), EAN-13, or GTIN-14 barcode (South Africa).
@@ -81,7 +89,7 @@ Supported currencies (14): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`,
    - Statuses \`not_searched\` and \`not_in_plan\` mean the retailer was not checked, not that the item is absent.
 5. **Send shoppers to buy via \`url\`**: Include the product's \`url\` buy link when present. This API never places orders. Some retailers publish no product links, so \`url\` can be \`null\`.
 6. Read \`sourceKind\` on each offer. Label advertised promotions, historical observations, saved examples and unknown sources explicitly. Quote \`observedAt\` when available. \`fetchedAt\` is the retrieval time only. Warn about stale results using \`cacheStatus\` and \`cacheAgeSeconds\`. A fresh request can return an old price. Treat mixed-source basket totals as estimates.
-7. **Quota & refunds**: Requests where no retailer answered or the plan does not cover the requested retailer are automatically refunded (\`X-AZL-Credits-Refunded: 1\`). Live baskets cost 1 request per item.
+7. **Quota & refunds**: Only a confirmed refund restores credits (\`X-AZL-Credits-Refunded: 1\`). Live baskets cost 1 request per item.
 8. **Countries (\`country\`)**: ${COUNTRY_LIST_DESC} (default \`ZA\`).
 9. **South Africa provinces (\`area\`, ZA only)**: \`western-cape\` (default), \`gauteng\`, \`kwazulu-natal\`, \`eastern-cape\`, \`free-state\`, \`limpopo\`, \`mpumalanga\`, \`north-west\`, \`northern-cape\`.
 
@@ -276,9 +284,9 @@ export function createGroceriesMcpServer(
           .number()
           .int()
           .min(1)
-          .max(20)
+          .max(MAX_COMPARE_LIMIT)
           .optional()
-          .describe("Maximum products to evaluate per retailer (1–20, default 5)."),
+          .describe("Maximum products to evaluate per retailer (1–10, default 5)."),
         includeBarcodes: z
           .boolean()
           .optional()
@@ -290,7 +298,7 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ query, country, store, area, limit, includeBarcodes, postcode, storeId }) => {
+    async ({ query, country, store, area, limit, includeBarcodes, ...location }) => {
       try {
         const result = await getClient().compare(query, {
           clientSource: "mcp",
@@ -299,8 +307,7 @@ export function createGroceriesMcpServer(
           area: area as AreaSlug | undefined,
           limit,
           include: includeBarcodes ? "barcodes" : undefined,
-          postcode,
-          storeId,
+          ...location,
         });
         return { content: [{ type: "text", text: formatCompareResult(result, normalizeCountryCode(country ?? "ZA") ?? "ZA") }] };
       } catch (err) {
@@ -328,9 +335,9 @@ export function createGroceriesMcpServer(
           .string()
           .min(1)
           .optional()
-          .describe('Filter to one retailer id (e.g. "pnp", "checkers", "za_spar", "de_rewe", "no_meny") or "all" (default). Call list_grocery_stores for a country\'s retailer ids.'),
+          .describe('Filter to one or more comma-separated retailer ids (e.g. "pnp", "checkers", "za_spar", "de_rewe", "no_meny") or "all" (default). Call list_grocery_stores for a country\'s retailer ids.'),
         area: AREA_ENUM.optional().describe("South African province slug (ZA only; defaults to western-cape)."),
-        limit: z.number().int().min(1).max(20).optional().describe("Products per retailer (1–20, default 5)."),
+        limit: z.number().int().min(1).max(MAX_SEARCH_LIMIT).optional().describe("Products per retailer (1–20, default 5)."),
         includeBarcodes: z
           .boolean()
           .optional()
@@ -342,7 +349,7 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ query, country, store, area, limit, includeBarcodes, postcode, storeId }) => {
+    async ({ query, country, store, area, limit, includeBarcodes, ...location }) => {
       try {
         const result = await getClient().search(query, {
           clientSource: "mcp",
@@ -351,8 +358,7 @@ export function createGroceriesMcpServer(
           area: area as AreaSlug | undefined,
           limit,
           include: includeBarcodes ? "barcodes" : undefined,
-          postcode,
-          storeId,
+          ...location,
         });
         return { content: [{ type: "text", text: formatSearchResult(result, normalizeCountryCode(country ?? "ZA") ?? "ZA") }] };
       } catch (err) {
@@ -369,6 +375,7 @@ export function createGroceriesMcpServer(
       description:
         "Find an exact product across South African retailers using its EAN-8, UPC-A (12-digit), EAN-13, or GTIN-14 barcode. Always inspect lookup.retailers before claiming a store does not stock the product.",
       inputSchema: {
+        ...FRESHNESS_INPUT,
         ean: z
           .string()
           .regex(/^[0-9]{8}$|^[0-9]{12,14}$/, "Must be an 8, 12, 13, or 14 digit barcode")
@@ -380,9 +387,10 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ ean, area }) => {
+    async ({ ean, area, ...freshness }) => {
       try {
         const result = await getClient().lookupBarcode(ean, {
+          ...freshness,
           clientSource: "mcp",
           area: area as AreaSlug | undefined,
         });
@@ -438,12 +446,11 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ items, country, area, includeDeliveryFees, includeBarcodes, postcode, storeId }) => {
+    async ({ items, country, area, includeDeliveryFees, includeBarcodes, ...location }) => {
       try {
         const result = await getClient().optimizeBasket({
           items,
-          postcode,
-          storeId,
+          ...location,
           country: country ? (normalizeCountryCode(country) ?? country) : undefined,
           area: area as AreaSlug | undefined,
           includeDeliveryFees,
@@ -481,13 +488,12 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ store, id, includeBarcodes, area, postcode, storeId }) => {
+    async ({ store, id, includeBarcodes, area, ...location }) => {
       try {
         const result = await getClient().getProduct(store, id, {
           clientSource: "mcp",
           area,
-          postcode,
-          storeId,
+          ...location,
           include: includeBarcodes ? "barcodes" : undefined,
         });
         return { content: [{ type: "text", text: formatProductResult(result) }] };
@@ -562,7 +568,7 @@ export function createGroceriesMcpServer(
     {
       title: "Audit Pasted Grocery Cart Against Store Offers",
       description:
-        "Parse raw pasted supermarket cart webpage text and compare every line item against available offers across competing retailers, returning side-by-side savings vs the pasted subtotal, single-store totals, optimal split basket, and any inferred-quantity warnings.",
+        "Parse raw pasted supermarket cart webpage text and compare every line item against available offers across competing retailers, showing comparable product subtotals before delivery. Partial and conditional baskets have no total savings comparison.",
       inputSchema: {
         rawText: z
           .string()
@@ -591,7 +597,7 @@ export function createGroceriesMcpServer(
         openWorldHint: true,
       },
     },
-    async ({ rawText, country, area, retailers, includeDelivery, postcode, storeId }) => {
+    async ({ rawText, country, area, retailers, includeDelivery, ...location }) => {
       try {
         const retailerList = Array.isArray(retailers)
           ? retailers
@@ -603,8 +609,7 @@ export function createGroceriesMcpServer(
             : undefined;
         const result = await auditCart(getClient(), rawText, {
           clientSource: "mcp",
-          postcode,
-          storeId,
+          ...location,
           country: country ? (normalizeCountryCode(country) ?? country) : undefined,
           area: area as AreaSlug | undefined,
           retailers: retailerList,

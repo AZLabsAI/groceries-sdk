@@ -21,9 +21,13 @@ for (const [key, pkg] of Object.entries(lock.packages)) {
 }
 for (const pkg of [sdk, mcp]) {
   assert.equal(lock.packages["node_modules/" + pkg.name].resolved, pkg.repository.directory);
+  assert.equal(lock.packages[pkg.repository.directory].version, pkg.version);
   assert.equal(pkg.repository.url, "git+https://github.com/AZLabsAI/groceries-sdk.git");
 }
 assert.equal(mcp.version, sdk.version);
+assert.equal(manifest("package.json").version, sdk.version);
+assert.equal(lock.packages[""].version, sdk.version);
+assert.equal(lock.packages["packages/mcp"].dependencies[sdk.name], mcp.dependencies[sdk.name]);
 assert.equal(mcp.dependencies[sdk.name], "^" + sdk.version);
 assert.equal(server.name, mcp.mcpName);
 assert.equal(server.version, mcp.version);
@@ -49,7 +53,11 @@ try {
   for (const expr of [`require("${sdk.name}")`, `(await import("${sdk.name}"))`]) {
     const mode = expr.startsWith("require") ? "commonjs" : "module";
     assert.equal(run(process.execPath, ["--input-type=" + mode, "-e",
-      `console.log(${expr}.getMarketStarters("DE").currency)`]).trim(), "EUR");
+      `const sdk = ${expr}; const client = sdk.createGroceryClient({ apiKey: "offline" });
+       for (const method of ["getPriceHistory", "listWatchlists", "updateWatchlist", "deleteWatchlist", "createWatchlist"]) {
+         if (typeof client[method] !== "function") throw new Error(method);
+       }
+       console.log(sdk.getMarketStarters("DE").currency)`]).trim(), "EUR");
   }
   const starter = JSON.parse(run(process.execPath, [path(sdk), "starters", "--country", "DE", "--json"]));
   const config = JSON.parse(run(process.execPath, [path(mcp), "install", "claude-desktop"]));
@@ -62,7 +70,7 @@ try {
     assert.ok(!tools.some((tool) => tool.name.includes("watchlist")));
     assert.equal((await client.listResources()).resources.length, 2);
     const spec = await client.readResource({ uri: "azlabs://grocery/openapi" });
-    assert.equal(JSON.parse(spec.contents[0].text).openapi, "3.1.0");
+    assert.deepEqual(JSON.parse(spec.contents[0].text), manifest("openapi/grocery-api-v1.openapi.json"));
     const examples = await client.callTool({ name: "get_grocery_starters", arguments: { country: "DE" } });
     assert.deepEqual(JSON.parse(examples.content[0].text), starter);
   } finally {

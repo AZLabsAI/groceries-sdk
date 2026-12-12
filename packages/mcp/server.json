@@ -7,11 +7,11 @@
     "source": "github",
     "subfolder": "packages/mcp"
   },
-  "version": "1.0.0",
+  "version": "1.1.0",
   "packages": [{
     "registryType": "npm",
     "identifier": "@azlabsai/groceries-mcp",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "transport": { "type": "stdio" },
     "environmentVariables": [{
       "name": "AZLABS_API_KEY",

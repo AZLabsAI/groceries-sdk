@@ -103,11 +103,13 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 - `cheapestStores` means lowest price among confirmed in-stock offers. `lowestPriceStores` also includes stores with unknown stock (Woolworths and Shoprite do not publish stock). Say which one you mean.
 - For barcodes, read `lookup.retailers` before saying a store does not carry an item. `unverifiable`, `not_searched` and `not_in_plan` do not mean out of range.
 - Link to the retailer product page from `url`. The API never takes orders.
-- Baskets take at most 15 items. Failed or uncovered calls are refunded automatically.
+- Baskets take at most 15 items. Only `X-AZL-Credits-Refunded: 1` confirms a refund. A pending refund may still reserve credits.
+- Use one `--retailers pnp,checkers` request. Compare accepts 1–10 and search 1–20 results per retailer. Use `--require-exact` with a postcode or store ID for strict location matching. Cap age with `--max-cache-age-seconds` (0–86400) and `--max-observation-age-days` (0–365).
+- Inspect `offerTerms` and `priceStatus`. Never quote complete-basket savings from partial results, reference prices, unknown stock, substitutes or conditional member prices. Compare product subtotals before delivery. Use `currency` even for amounts ending in `Zar`.
 
 ## 5. Optional: MCP server
 
-Build the MCP server from source with Node 22+ and print a local client configuration.
+Use `npx -y @azlabsai/groceries-mcp@1.1.0 install claude-code --npx` for the registry release. To build from source with Node 22+ and print a local client configuration, run the following commands.
 
 ```bash
 git clone https://github.com/AZLabsAI/groceries-sdk.git
@@ -122,7 +124,7 @@ Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 
 ## 6. SDKs
 
-TypeScript (package `@azlabsai/groceries`, build `packages/sdk-ts` from the repo; zero dependencies, Node 18+, Edge, Workers, browsers):
+TypeScript works with Node 18+, Edge, Workers and browsers. Install with `npm install @azlabsai/groceries@1.1.0`.
 
 ```ts
 import { createGroceryClient } from "@azlabsai/groceries";
@@ -132,10 +134,10 @@ const res = await groceries.compare("2L Coke", { area: "western-cape" });
 console.log(res.matches[0]?.cheapestStores, res.rateLimit.remaining);
 ```
 
-Python (`azlabs-groceries`, Python 3.10+, source install):
+For Python 3.10+ install the matching SDK.
 
 ```bash
-pip install "git+https://github.com/AZLabsAI/groceries-sdk.git#subdirectory=packages/sdk-py"
+python -m pip install azlabs-groceries==1.0.1
 ```
 
 ```python
