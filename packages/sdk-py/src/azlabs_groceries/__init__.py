@@ -61,6 +61,7 @@ from .models import (
     RetailerStore,
     SearchResponse,
     SingleStoreBasketSummary,
+    StoreSelection,
     StoresResponse,
     UnitPrice,
 )
@@ -125,6 +126,7 @@ __all__ = [
     "SingleStoreBasketSummary",
     "StockState",
     "StoreSlug",
+    "StoreSelection",
     "StoresResponse",
     "TOTAL_STORE_COUNT",
     "UnitPrice",

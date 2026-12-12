@@ -1,0 +1,40 @@
+import type { PriceEvidence, RetailerSourceKind, StoreSelection } from "./types";
+
+const sourceLabels: Record<RetailerSourceKind, string> = {
+  catalogue: "Retailer catalogue",
+  observation: "Historical observation",
+  promotion: "Advertised promotion",
+  mixed: "Multiple price sources",
+  sample: "Saved example",
+  unknown: "Source unknown",
+};
+
+export function priceSourceLabel(kind?: RetailerSourceKind): string {
+  return kind && Object.hasOwn(sourceLabels, kind) ? sourceLabels[kind] : sourceLabels.unknown;
+}
+
+/** Never derive an observation date or a live-price claim from the retrieval time. */
+export function formatPriceEvidence(price: PriceEvidence & { priceObservedAt?: string | null }): string {
+  const parts = [priceSourceLabel(price.sourceKind)];
+  const day = price.observedAt === undefined ? price.priceObservedAt : price.observedAt;
+  if (day) parts.push(`observed ${day}`);
+  else if (price.sourceKind === "observation") parts.push("observation date unknown");
+  if (price.cacheStatus === "stale" || price.cacheStatus === "cached") {
+    const age = price.cacheAgeSeconds;
+    const label = price.cacheStatus === "stale" ? "STALE cache" : "Cached";
+    parts.push(typeof age === "number" ? `${label} (${age}s old)` : label);
+  }
+  if (price.fetchedAt) parts.push(`retrieved ${price.fetchedAt}`);
+  if (price.priceLocation) parts.push(price.priceLocation);
+  return parts.join(" · ");
+}
+
+export function formatPriceLocations(pricedAt?: Record<string, string>, selection?: StoreSelection): string[] {
+  const applied = selection?.applied ?? {};
+  const defaults = selection?.defaultsUsed ?? {};
+  const locations = { ...pricedAt, ...applied, ...defaults };
+  return Object.entries(locations).map(([store, label]) => {
+    const context = Object.hasOwn(defaults, store) ? " (reference)" : Object.hasOwn(applied, store) ? " (applied)" : "";
+    return `${store}${context}: ${label}`;
+  });
+}

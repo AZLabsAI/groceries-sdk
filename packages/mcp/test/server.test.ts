@@ -38,6 +38,7 @@ describe("@azlabsai/groceries-mcp server", () => {
           query: url.searchParams.get("q") ?? "",
           area: url.searchParams.get("area") ?? "western-cape",
           pricedAt: { pnp: "Pick n Pay Claremont (Cape Town)" },
+          storeSelection: { postcode: "7708", applied: { pnp: "Claremont" }, defaultsUsed: { checkers: "Rondebosch" } },
           matches: [
             {
               name: "Coca-Cola 2L",
@@ -50,6 +51,8 @@ describe("@azlabsai/groceries-mcp server", () => {
                   store: "pnp",
                   storeName: "Pick n Pay",
                   productId: "pnp-coke-2l",
+                  sourceKind: "promotion", cacheStatus: "stale", cacheAgeSeconds: 500,
+                  priceLocation: "Western Cape feed",
                   name: "Coca-Cola 2L",
                   price: 25.99,
                   priceFormatted: "R25.99",
@@ -75,6 +78,7 @@ describe("@azlabsai/groceries-mcp server", () => {
               store: "checkers",
               storeName: "Checkers",
               productId: "chk-101",
+              sourceKind: "observation", observedAt: "2026-02-12", fetchedAt: "2026-12-12T00:00:00Z",
               name: "Jungle Oats 1kg",
               price: 42.99,
               inStock: true,
@@ -221,21 +225,28 @@ describe("@azlabsai/groceries-mcp server", () => {
       const guideText = (guideRes.contents[0] as { text: string }).text;
       expect(guideText).toContain("cheapestStores");
       expect(guideText).toContain("lookup.retailers");
+      expect(guideText).toContain("sourceKind");
+      expect(guideText).toContain("defaultsUsed");
 
       // Call all 6 tools
       const compareRes = await mcpClient.callTool({
         name: "compare_grocery_prices",
-        arguments: { query: "2L Coke", area: "western-cape" },
+        arguments: { query: "2L Coke", area: "western-cape", postcode: "7708", storeId: "WC18" },
       });
       expect(compareRes.isError).toBeFalsy();
       expect(getTextContent(compareRes)).toContain("R25.99");
       expect(getTextContent(compareRes)).toContain("https://azlabs.ai/go/coke");
+      const summary = getTextContent(compareRes).split("```json")[0];
+      expect(summary).toContain("Advertised promotion · STALE cache (500s old) · Western Cape feed");
+      expect(summary).toContain("checkers (reference): Rondebosch");
+      expect(String(mockFetch.mock.lastCall?.[0])).toContain("store_id=WC18");
 
       const searchRes = await mcpClient.callTool({
         name: "search_grocery_products",
         arguments: { query: "Jungle Oats", store: "checkers" },
       });
       expect(getTextContent(searchRes)).toContain("chk-101");
+      expect(getTextContent(searchRes).split("```json")[0]).toContain("Historical observation · observed 2026-02-12 · retrieved 2026-12-12T00:00:00Z");
 
       const barcodeRes = await mcpClient.callTool({
         name: "lookup_grocery_barcode",
@@ -248,11 +259,13 @@ describe("@azlabsai/groceries-mcp server", () => {
         name: "optimize_grocery_basket",
         arguments: {
           items: ["2L Coke", { query: "Milk 2L", quantity: 2 }],
+          postcode: "7806", storeId: "WC21",
           area: "gauteng",
           includeDeliveryFees: true,
         },
       });
       expect(getTextContent(basketRes)).toContain("R105.00");
+      expect(JSON.parse(String(mockFetch.mock.lastCall?.[1]?.body))).toMatchObject({ postcode: "7806", store_id: "WC21" });
 
       const productRes = await mcpClient.callTool({
         name: "get_grocery_product",

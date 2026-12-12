@@ -1,6 +1,6 @@
 # AZ Labs Groceries API: CLI, Agent Skill, SDKs & MCP Server
 
-> Live supermarket price data, basket optimization and barcode matching across 251 stores in 22 countries (ZA 9 incl. SPAR SA, US 36, CA 33, FR 11, GB/UK 10, AU 9, DE 8, NL 8, ES 9, IE 9, NZ 7, CH 8, SG 9, SE 9, IT 10, AE 8, BE 9, AT 7, NO 12, DK 10, FI 12, IL 8) and 14 currencies (ZAR, USD, GBP, CAD, AUD, EUR, NZD, CHF, SGD, SEK, AED, NOK, DKK, ILS). Pick a country with `--country`/`?country=`. Plans: ZA Free 3, Starter 6 incl. SPAR, Pro all 9 + global; international Free 3, Starter up to 8, Pro all.
+> Catalogue prices, promotions and historical observations, basket optimization and barcode matching across 251 stores in 22 countries (ZA 9 incl. SPAR SA, US 36, CA 33, FR 11, GB/UK 10, AU 9, DE 8, NL 8, ES 9, IE 9, NZ 7, CH 8, SG 9, SE 9, IT 10, AE 8, BE 9, AT 7, NO 12, DK 10, FI 12, IL 8) and 14 currencies (ZAR, USD, GBP, CAD, AUD, EUR, NZD, CHF, SGD, SEK, AED, NOK, DKK, ILS). Pick a country with `--country`/`?country=`. Plans: ZA Free 3, Starter 6 incl. SPAR, Pro all 9 + global; international Free 3, Starter up to 8, Pro all.
 
 Offline sample queries: `azlabs-groceries starters --country DE --json`, TS `getMarketStarters("DE")`, Python `get_market_starters("DE")`, MCP `get_grocery_starters`. `chips` are search examples, `comparisons` compare examples, `basket` basket examples. They are not prices, availability, or the paid Starter plan.
 
@@ -16,6 +16,10 @@ Product Docs & Pricing: https://azlabs.ai/products/grocery-api
 - CLI (`azlabs-groceries`, installed by the scripts above, also available in the `@azlabsai/groceries` workspace): `starters`, `compare`, `search`, `barcode`, `basket`, `parse-cart`, `audit-cart`, `product`, `stores`, `openapi`; add `--json` for machine output.
 - API key env var: `AZLABS_API_KEY` (aliases `GROCERY_API_KEY`, `AZLABS_GROCERY_API_KEY`). Never echo or commit it; keep it in a `chmod 600` `.env` that `.gitignore` covers.
 - Repositories: https://github.com/AZLabsAI/groceries-sdk and https://gitlab.com/azlabs-ai/groceries-sdk
+
+## Reading prices
+
+Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
 
 ## Official Packages
 - TypeScript / JavaScript SDK and CLI (zero dependencies, Node 18+/Edge/Workers/Browser): `@azlabsai/groceries` (source build with `npm ci && npm run build`), https://gitlab.com/azlabs-ai/groceries-sdk/-/tree/main/packages/sdk-ts

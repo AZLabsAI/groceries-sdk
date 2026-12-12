@@ -1,7 +1,7 @@
 # AZ Labs Groceries API: Full AI & Developer Reference (`llms-full.txt`)
 
 ## Overview
-The **AZ Labs Groceries API** provides live supermarket price data, promotions, pack-size normalization, unit-price math (`per 100g` / `per 100ml`), barcode matching, and multi-item basket optimization across **251 stores in 22 countries**: `ZA` 9 (incl. SPAR SA, `za_spar`), `US` 36, `CA` 33, `FR` 11, `GB`/`UK` 10, `AU` 9, `DE` 8, `NL` 8, `ES` 9, `IE` 9, `NZ` 7, `CH` 8, `SG` 9, `SE` 9, `IT` 10, `AE` 8, `BE` 9, `AT` 7, `NO` 12, `DK` 10, `FI` 12, `IL` 8. Currencies (14): `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`. Pass `country` (`ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL`; CLI `--country` also accepts `UK` for `GB`); list a country's retailer ids with `GET /stores?country=XX`. Plans: ZA Free 3 · Starter 6 incl. SPAR · Pro all 9 + global; international Free 3 · Starter up to 8 · Pro all stores. Core South African retailers:
+The **AZ Labs Groceries API** provides catalogue prices, promotions and historical observations, pack-size normalization, unit-price math (`per 100g` / `per 100ml`), barcode matching, and multi-item basket optimization across **251 stores in 22 countries**: `ZA` 9 (incl. SPAR SA, `za_spar`), `US` 36, `CA` 33, `FR` 11, `GB`/`UK` 10, `AU` 9, `DE` 8, `NL` 8, `ES` 9, `IE` 9, `NZ` 7, `CH` 8, `SG` 9, `SE` 9, `IT` 10, `AE` 8, `BE` 9, `AT` 7, `NO` 12, `DK` 10, `FI` 12, `IL` 8. Currencies (14): `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`. Pass `country` (`ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL`; CLI `--country` also accepts `UK` for `GB`); list a country's retailer ids with `GET /stores?country=XX`. Plans: ZA Free 3 · Starter 6 incl. SPAR · Pro all 9 + global; international Free 3 · Starter up to 8 · Pro all stores. Core South African retailers:
 
 - `pnp`, Pick n Pay (live stock, promotions, barcodes)
 - `checkers`, Checkers Sixty60 (live stock, Xtra Savings member prices, promotions, barcodes)
@@ -61,22 +61,28 @@ Default: `western-cape`. Valid enum values:
 
 ---
 
+## Price sources and locations
+
+Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
+
+Treat `sample` as an example and `unknown` as unverified. For a retailer with `sourceKind: mixed`, check each individual offer. Basket line items include the same evidence. Use `--postcode` and `--store-id` in the CLI, `postcode` and `storeId` in TypeScript and MCP, or `postcode` and `store_id` in Python.
+
 ## Endpoints
 
 ### 1. `GET /compare`
 Compare prices for a product across all retailers covered by the key's plan.
-- Query params: `q` (required, 1–80 chars), `country` (optional, any of 22 codes, default `ZA`), `area` (optional, ZA only), `limit` (1–20, default 5), `include` (`"barcodes"` on Pro/Enterprise), optional `postcode` (4-digit SA postcode).
+- Query params: `q` (required, 1–80 chars), `country` (optional, any of 22 codes, default `ZA`), `area` (optional, ZA only), `limit` (1–20, default 5), `include` (`"barcodes"` on Pro/Enterprise), optional `postcode` and `store_id`.
 - Returns: `CompareResponse` (`query`, `matches[]`, `unmatched`, `errors`, `fetchedAt`, `area`, `pricedAt`, `locations`, `notices`).
 - Each `Match` contains `name`, `size`, `offers[]`, `cheapestStores` (lowest confirmed in-stock), `lowestPriceStores` (lowest not known out-of-stock), `saving`, `matchedBy`.
 
 ### 2. `GET /search`
 Search listings at one retailer or all covered retailers.
-- Query params: `q` (required), `store` (retailer id such as `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`, or `all`, default `all`), `country`, `area`, `limit`, `include`.
+- Query params: `q` (required), `store` (retailer id such as `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`, or `all`, default `all`), `country`, `area`, `limit`, `include`, `postcode`, `store_id`.
 - Returns: `SearchResponse` (`query`, `stores`, `products[]`, `errors`, `fetchedAt`, `area`, `pricedAt`, `locations`, `notices`).
 
 ### 3. `GET /products`
 Look up one product by its retailer `productId`.
-- Query params: `store` (required), `id` (required), `include` (optional).
+- Query params: `store` (required), `id` (required), optional `include`, `area`, `postcode`, `store_id`.
 - Returns: `{ store, product, notices? }` or `404` if not listed.
 
 ### 4. `GET /barcode/{ean}`
@@ -91,7 +97,7 @@ Returns supported retailers, capabilities, and `includedInPlan` flags. Consumes 
 
 ### 6. `POST /optimize-basket`
 Optimize 1 to 15 items (strings or `{ query, quantity }`) across retailers.
-- JSON body: `{ items, country?, area?, include?, includeDeliveryFees?, byStoreByItem? }`.
+- JSON body: `{ items, country?, area?, postcode?, store_id?, include?, includeDeliveryFees?, byStoreByItem? }`.
 - Costs 1 request per item for live baskets; 1 request total when `byStoreByItem` is supplied.
 - Returns: `OptimizeBasketResponse` (`mode`, `items`, `singleStoreOptions`, `optimalSplitBasket`, `area`, `pricedAt`, `locations`, `errors`, `fetchedAt`, `notices`).
 

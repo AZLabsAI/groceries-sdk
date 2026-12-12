@@ -1,6 +1,6 @@
 # `azlabs-groceries`
 
-Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
+Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: supermarket prices, basket optimization and barcode matching across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
 `from azlabs_groceries import get_market_starters` and `get_market_starters("DE")` return offline search (`chips`), compare (`comparisons`) and basket examples with the market currency. These samples do not assert prices or availability. All 22 markets are supported; `UK` aliases `GB`.
 
@@ -69,6 +69,12 @@ async def main() -> None:
 
 asyncio.run(main())
 ```
+
+## Where a price came from
+
+Read `source_kind` on each product, offer or basket line. Label promotions and historical observations explicitly. The source recorded the price on `observed_at`, when available. The API retrieved it at `fetched_at`. Check `cache_status` and `cache_age_seconds` for stale results. Prefer `price_location` to the retailer summary in `priced_at`.
+
+Both clients accept `postcode="7806", store_id="WC21"` on search, compare, South African product lookup and basket optimization. Where available, `store_selection.applied` and `store_selection.defaults_used` distinguish selected locations from reference prices. Check notices when your plan uses defaults.
 
 ## Links
 

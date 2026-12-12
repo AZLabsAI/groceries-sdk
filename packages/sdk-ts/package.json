@@ -1,7 +1,7 @@
 {
   "name": "@azlabsai/groceries",
   "version": "1.0.0",
-  "description": "Official AZ Labs Groceries CLI and zero-dependency TypeScript SDK: live supermarket prices, basket optimization and barcode matching across 251 stores in 22 countries.",
+  "description": "Official AZ Labs Groceries CLI and zero-dependency TypeScript SDK: supermarket prices, basket optimization and barcode matching across 251 stores in 22 countries.",
   "keywords": [
     "azlabs",
     "cli",

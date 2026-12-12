@@ -74,7 +74,29 @@ export interface UnitPrice {
   label: string;
 }
 
-export interface Product {
+export type PriceSourceKind = "catalogue" | "promotion" | "observation" | "sample" | "unknown";
+export type RetailerSourceKind = PriceSourceKind | "mixed";
+export type CacheStatus = "miss" | "cached" | "stale" | "unknown";
+
+export interface PriceEvidence {
+  sourceKind?: PriceSourceKind;
+  /** Day recorded by the source, independent of retrieval time. */
+  observedAt?: string | null;
+  /** Retrieval time, which may be much later than the observation. */
+  fetchedAt?: string;
+  cacheStatus?: CacheStatus;
+  cacheAgeSeconds?: number | null;
+  /** Actual branch or feed coverage. Takes precedence over retailer-level pricedAt. */
+  priceLocation?: string;
+}
+
+export interface StoreSelection {
+  postcode: string | null;
+  applied: Record<string, string>;
+  defaultsUsed: Record<string, string>;
+}
+
+export interface Product extends PriceEvidence {
   store: StoreSlug | (string & {});
   storeName: string;
   productId: string;
@@ -91,7 +113,8 @@ export interface Product {
   imageUrl?: string | null;
   url?: string | null;
   retailerUrl?: string;
-  fetchedAt?: string;
+  /** Older GB and AU responses may supply this instead of observedAt. */
+  priceObservedAt?: string | null;
   barcodes?: string[];
   size?: string | null;
   unitPrice?: UnitPrice | null;
@@ -113,6 +136,8 @@ export interface CompareMatch {
 }
 
 export interface CompareResponse {
+  country?: CountryCode | (string & {});
+  storeSelection?: StoreSelection;
   query: string;
   matches: CompareMatch[];
   unmatched: Record<string, Product[]>;
@@ -126,6 +151,8 @@ export interface CompareResponse {
 }
 
 export interface SearchResponse {
+  country?: CountryCode | (string & {});
+  storeSelection?: StoreSelection;
   query: string;
   stores: string[];
   products: Product[];
@@ -184,6 +211,7 @@ export interface RetailerFeatures {
 }
 
 export interface RetailerInfo {
+  sourceKind?: RetailerSourceKind;
   id: StoreSlug | (string & {});
   pricing: "region" | "default-store";
   pricingNote: string;
@@ -208,7 +236,7 @@ export interface BasketItemInput {
   quantity?: number;
 }
 
-export interface BasketLineOffer {
+export interface BasketLineOffer extends PriceEvidence {
   store: string;
   storeName: string;
   productId: string;
@@ -263,6 +291,8 @@ export interface OptimalSplitBasketSummary {
 }
 
 export interface OptimizeBasketRequest {
+  postcode?: string;
+  storeId?: string;
   /** 1 to 15 item queries (plain strings or `{ query, quantity }` objects). */
   items: Array<string | BasketItemInput>;
   area?: AreaSlug;
@@ -275,6 +305,8 @@ export interface OptimizeBasketRequest {
 }
 
 export interface OptimizeBasketResponse {
+  country?: CountryCode | (string & {});
+  storeSelection?: StoreSelection;
   mode: "live-compute" | "byo-payload";
   items: BasketItemResolution[];
   singleStoreOptions: SingleStoreBasketSummary[];
@@ -337,6 +369,9 @@ export interface SearchOptions extends RequestOptions {
 }
 
 export interface GetProductOptions extends RequestOptions {
+  area?: AreaSlug;
+  postcode?: string;
+  storeId?: string;
   include?: IncludeOption;
 }
 

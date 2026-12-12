@@ -46,7 +46,7 @@ const compare = {
       { key: "query", label: "Product query" },
       { key: "partial", type: "boolean", label: "Some retailers failed" },
       { key: "noMatches", type: "boolean", label: "No comparable products" },
-      { key: "fetchedAt", type: "datetime", label: "Observed at" },
+      { key: "fetchedAt", type: "datetime", label: "Retrieved at" },
     ],
   },
 };

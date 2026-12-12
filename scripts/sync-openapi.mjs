@@ -36,6 +36,8 @@ const REQUIRED_SCHEMAS = [
   "Error",
   "Notice",
   "Location",
+  "StoreSelection",
+  "BasketLineOffer",
   "Product",
   "Offer",
   "Match",
@@ -83,6 +85,14 @@ function validateOpenApiSpec(spec) {
     }
   }
   const compareParams = paths["/compare"]?.get?.parameters ?? [];
+  for (const schema of ["Product", "BasketLineOffer"]) {
+    for (const field of ["sourceKind", "observedAt", "fetchedAt", "cacheStatus", "cacheAgeSeconds", "priceLocation"]) {
+      if (!schemas[schema].properties?.[field]) throw new Error(`Missing price evidence: ${schema}.${field}`);
+    }
+  }
+  for (const schema of ["CompareResponse", "SearchResponse", "OptimizeBasketResponse"]) {
+    if (!schemas[schema].properties?.storeSelection) throw new Error(`Missing storeSelection: ${schema}`);
+  }
   const areaParam = compareParams.find((p) => p.name === "area");
   const areaEnum = areaParam?.schema?.enum ?? [];
   for (const area of REQUIRED_AREAS) {

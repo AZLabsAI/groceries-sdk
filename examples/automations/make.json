@@ -74,6 +74,10 @@
           {
             "name": "locations",
             "value": "{{1.data.locations}}"
+          },
+          {
+            "name": "storeSelection",
+            "value": "{{1.data.storeSelection}}"
           }
         ]
       },

@@ -2,7 +2,7 @@
 
 [Country tutorials](https://azlabs.ai/guides/grocery-api-integration) · [MCP setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) · [n8n, Make and Zapier](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations)
 
-Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, basket optimization and barcode matching across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
+Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: supermarket prices, basket optimization and barcode matching across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
 - `azlabs-groceries` CLI (Node 18+) and an Agent Skill, see [the repo README](https://github.com/AZLabsAI/groceries-sdk#1-cli--agent-skill-start-here)
 - Zero runtime dependencies (uses standard `fetch`, works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers)
@@ -110,6 +110,12 @@ Currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`
 ## Areas (`AreaSlug`, South Africa only)
 
 `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`.
+
+## Where a price came from
+
+Use `formatPriceEvidence(offer)` to display the source, observation date, retrieval time, cache information and location. Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
+
+Pass `{ postcode: "7806", storeId: "WC21" }` to search, compare, product lookup or basket optimization where supported. The CLI accepts `--postcode 7806 --store-id WC21`.
 
 ## Rate Limits & Errors
 

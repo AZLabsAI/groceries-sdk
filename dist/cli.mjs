@@ -1261,6 +1261,12 @@ function toBasketLineOffer(offer, qty) {
     store: offer.store,
     storeName: offer.storeName || STORE_NAMES[offer.store] || offer.store,
     productId: offer.productId,
+    sourceKind: offer.sourceKind,
+    observedAt: offer.observedAt === void 0 ? offer.priceObservedAt : offer.observedAt,
+    fetchedAt: offer.fetchedAt,
+    cacheStatus: offer.cacheStatus,
+    cacheAgeSeconds: offer.cacheAgeSeconds,
+    priceLocation: offer.priceLocation,
     name: offer.name,
     unitPriceZar: round22(effectivePrice),
     lineTotalZar: round22(effectivePrice * qty),
@@ -1295,6 +1301,8 @@ async function auditCart(client, rawText, options = {}) {
         })),
         ...country === "ZA" ? { area } : {},
         ...country !== "ZA" ? { country: country.toLowerCase() } : {},
+        postcode: options.postcode,
+        storeId: options.storeId,
         ...includeDeliveryFees ? { includeDeliveryFees: true } : {}
       },
       { signal: options.signal, clientSource: options.clientSource }
@@ -1304,7 +1312,7 @@ async function auditCart(client, rawText, options = {}) {
       const bestOffer = resolved?.bestOffer ?? null;
       const potentialSavingVsPasted = item.lineTotal !== null && bestOffer ? round22(item.lineTotal - bestOffer.lineTotalZar) : null;
       if (!bestOffer) {
-        warnings.push(`No live match found for "${item.searchQuery}".`);
+        warnings.push(`No match found for "${item.searchQuery}".`);
       }
       return {
         rawName: item.rawName,
@@ -1332,6 +1340,7 @@ async function auditCart(client, rawText, options = {}) {
       optimalSplitBasket: basket.optimalSplitBasket,
       lines: lines2,
       pricedAt: basket.pricedAt,
+      storeSelection: basket.storeSelection,
       errors: basket.errors ?? {},
       notices: basket.notices ?? [],
       warnings,
@@ -1350,6 +1359,8 @@ async function auditCart(client, rawText, options = {}) {
           ...country === "ZA" ? { area } : { country },
           ...needsServerFilter && retailers ? { store: retailers.join(",") } : {},
           limit: 5,
+          postcode: options.postcode,
+          storeId: options.storeId,
           signal: options.signal,
           clientSource: options.clientSource
         })
@@ -1409,7 +1420,7 @@ async function auditCart(client, rawText, options = {}) {
     const inStockOffers = offerList.filter((o) => o.inStock);
     const bestOffer = inStockOffers[0] ?? offerList[0] ?? null;
     if (!bestOffer) {
-      warnings.push(`No live match found for "${item.searchQuery}".`);
+      warnings.push(`No match found for "${item.searchQuery}".`);
     }
     const potentialSavingVsPasted = item.lineTotal !== null && bestOffer ? round22(item.lineTotal - bestOffer.lineTotalZar) : null;
     lines.push({
@@ -1497,6 +1508,7 @@ async function auditCart(client, rawText, options = {}) {
     },
     lines,
     pricedAt: Object.keys(pricedAt).length > 0 ? pricedAt : void 0,
+    storeSelection: compareResults.find((result) => result.storeSelection)?.storeSelection,
     errors: allErrors,
     notices: allNotices,
     warnings,
@@ -1624,7 +1636,7 @@ var GroceryClient = class {
     this.fetchImpl = fetchFn;
   }
   /**
-   * Compare current prices for a product across covered retailers in any of 22 countries (`GET /compare`).
+   * Compare available prices for a product across covered retailers in any of 22 countries (`GET /compare`).
    */
   async compare(query, options = {}) {
     const trimmed = query.trim();
@@ -1686,6 +1698,9 @@ var GroceryClient = class {
     const qs = buildQuery({
       store: trimmedStore,
       id: trimmedId,
+      area: options.area,
+      postcode: options.postcode,
+      store_id: options.storeId,
       include: options.include
     });
     return this.request("GET", `/products${qs}`, void 0, options);
@@ -1732,7 +1747,12 @@ var GroceryClient = class {
         { code: "too_many_items" }
       );
     }
-    const payload = request.country !== void 0 ? { ...request, country: normalizeCountryParam(request.country) } : request;
+    const { storeId, ...basket } = request;
+    const payload = {
+      ...basket,
+      country: normalizeCountryParam(request.country),
+      ...storeId !== void 0 ? { store_id: storeId } : {}
+    };
     return this.request(
       "POST",
       "/optimize-basket",
@@ -2379,6 +2399,42 @@ function getMarketStarters(country = "ZA") {
   return { ...data, chips: [...data.chips], comparisons: [...data.comparisons], basket: [...data.basket] };
 }
 
+// src/priceEvidence.ts
+var sourceLabels = {
+  catalogue: "Retailer catalogue",
+  observation: "Historical observation",
+  promotion: "Advertised promotion",
+  mixed: "Multiple price sources",
+  sample: "Saved example",
+  unknown: "Source unknown"
+};
+function priceSourceLabel(kind) {
+  return kind && Object.hasOwn(sourceLabels, kind) ? sourceLabels[kind] : sourceLabels.unknown;
+}
+function formatPriceEvidence(price) {
+  const parts = [priceSourceLabel(price.sourceKind)];
+  const day = price.observedAt === void 0 ? price.priceObservedAt : price.observedAt;
+  if (day) parts.push(`observed ${day}`);
+  else if (price.sourceKind === "observation") parts.push("observation date unknown");
+  if (price.cacheStatus === "stale" || price.cacheStatus === "cached") {
+    const age = price.cacheAgeSeconds;
+    const label = price.cacheStatus === "stale" ? "STALE cache" : "Cached";
+    parts.push(typeof age === "number" ? `${label} (${age}s old)` : label);
+  }
+  if (price.fetchedAt) parts.push(`retrieved ${price.fetchedAt}`);
+  if (price.priceLocation) parts.push(price.priceLocation);
+  return parts.join(" \xB7 ");
+}
+function formatPriceLocations(pricedAt, selection) {
+  const applied = selection?.applied ?? {};
+  const defaults = selection?.defaultsUsed ?? {};
+  const locations = { ...pricedAt, ...applied, ...defaults };
+  return Object.entries(locations).map(([store, label]) => {
+    const context = Object.hasOwn(defaults, store) ? " (reference)" : Object.hasOwn(applied, store) ? " (applied)" : "";
+    return `${store}${context}: ${label}`;
+  });
+}
+
 // src/cli.ts
 var CLI_NAME = "azlabs-groceries";
 var CLI_VERSION = "1.0.0";
@@ -2403,6 +2459,8 @@ var UsageError = class extends Error {
 };
 var VALUE_FLAGS = {
   "--area": "area",
+  "--postcode": "postcode",
+  "--store-id": "storeId",
   "--country": "country",
   "--retailers": "retailers",
   "--limit": "limit",
@@ -2478,7 +2536,7 @@ function parseArgs(argv) {
 }
 function helpText() {
   return `${CLI_NAME} ${CLI_VERSION}
-AZ Labs Groceries CLI: live supermarket prices, basket optimization and barcode matching across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRIES.join(", ")}; UK alias accepted for GB).
+AZ Labs Groceries CLI: supermarket prices, basket optimization and barcode matching across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRIES.join(", ")}; UK alias accepted for GB).
 
 Usage:
   ${CLI_NAME} <command> [arguments] [options]
@@ -2490,7 +2548,7 @@ Commands:
   barcode <ean>                    Look up an EAN-8, UPC-A, EAN-13 or GTIN-14 barcode
   basket <item1> [item2 ...]       Optimize a basket (max ${MAX_BASKET_ITEMS} items, "2x Milk 2L" sets quantity)
   parse-cart [--file <path>]       Parse pasted supermarket cart text from --file or stdin (no API key needed)
-  audit-cart [--file <path>]       Parse pasted cart text and compare all items against live store prices
+  audit-cart [--file <path>]       Parse pasted cart text and compare all items against available offers
   product <retailer> <id>          Fetch one product by its retailer product id
   stores                           List retailers and plan coverage (no quota cost)
   openapi                          Show the live OpenAPI 3.1 spec summary (no API key needed)
@@ -2500,6 +2558,8 @@ Options:
                                    ${COUNTRIES.join(", ")}
   --area <slug>                    South Africa only. Province (default: western-cape). One of:
                                    ${AREA_SLUGS.join(", ")}
+  --postcode <code>                Pricing postcode where supported (four digits in ZA)
+  --store-id <id>                  Pick n Pay branch in ZA or BilkaToGo branch in DK
   --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
                                    (compare, search, audit-cart)
   --limit <n>                      Max results per retailer (compare, search)
@@ -2512,7 +2572,8 @@ Options:
   -v, --version                    Show version
 
 Notes:
-  --area is accepted by "product" and "stores" for consistency but the API does not use it there.
+  Location flags apply to compare, search, basket, audit-cart and ZA product lookup.
+  Check each price's source, date and location. A cached price or historical observation may be out of date.
   "search" with several --retailers makes one request per retailer.
 
 Examples:
@@ -2593,6 +2654,7 @@ function productLine(p, indent = "  ", currency = "ZAR") {
   if (typeof p.memberPrice === "number") bits.push(`member ${fmtMoney(p.memberPrice, currency)}`);
   if (p.unitPrice?.label) bits.push(p.unitPrice.label);
   if (p.promotions?.length) bits.push(`promo: ${p.promotions.join("; ")}`);
+  bits.push(formatPriceEvidence(p));
   return bits.join("  ");
 }
 function rateLimitLine(rl) {
@@ -2617,6 +2679,8 @@ function footer(res, includeArea = true) {
     for (const n of res.notices) lines.push(`  ${n.code}: ${n.message}`);
   }
   const quota = rateLimitLine(res.rateLimit);
+  const locations = formatPriceLocations(res.pricedAt, res.storeSelection);
+  if (locations.length) lines.push("", "Retailer pricing locations:", ...locations.map((line) => `  ${line}`));
   if (includeArea && res.area || quota) lines.push("");
   if (includeArea && res.area) lines.push(`Area: ${res.area}`);
   if (quota) lines.push(quota);
@@ -2677,7 +2741,7 @@ function formatBarcode(res) {
 `;
 }
 function basketOfferLine(o, currency) {
-  return `${pad(o.storeName || o.store, 12)} ${pad(fmtMoney(o.lineTotalZar, currency), 9)} (${fmtMoney(o.unitPriceZar, currency)} each)  ${o.name}`;
+  return `${pad(o.storeName || o.store, 12)} ${pad(fmtMoney(o.lineTotalZar, currency), 9)} (${fmtMoney(o.unitPriceZar, currency)} each)  ${o.name}  ${formatPriceEvidence(o)}`;
 }
 function formatBasket(res, currency = "ZAR") {
   const lines = ["Basket", ""];
@@ -2713,7 +2777,8 @@ function formatProduct(res) {
     `  Retailer:  ${p.storeName || p.store}`,
     `  Product id: ${p.productId}`,
     `  Price:     ${p.priceFormatted ?? fmtMoney(p.price, currency)}${typeof p.memberPrice === "number" ? ` (member ${fmtMoney(p.memberPrice, currency)})` : ""}`,
-    `  Stock:     ${stockLabel(p)}`
+    `  Stock:     ${stockLabel(p)}`,
+    `  Source:    ${formatPriceEvidence(p)}`
   ];
   if (p.size) lines.push(`  Size:      ${p.size}`);
   if (p.unitPrice?.label) lines.push(`  Unit price: ${p.unitPrice.label}`);
@@ -2730,6 +2795,7 @@ function formatStores(res) {
   for (const r of res.retailers) {
     const f = r.features;
     const flags = [
+      priceSourceLabel(r.sourceKind),
       f.liveStock ? "live stock" : "no stock data",
       f.promotions ? "promos" : null,
       `barcodes: ${f.barcodes}`
@@ -2810,13 +2876,13 @@ function formatCartAudit(audit) {
     const qtyTag = `${line.qty}x${line.qtyInferred ? "*" : ""}`;
     const pastedStr = line.pastedLineTotal !== null ? fmtMoney(line.pastedLineTotal, cur) : "n/a";
     if (!line.bestOffer) {
-      lines.push(`  ${pad(qtyTag, 4)} ${line.rawName}  [pasted: ${pastedStr}] -> no live match`);
+      lines.push(`  ${pad(qtyTag, 4)} ${line.rawName}  [pasted: ${pastedStr}] -> no match`);
       continue;
     }
     const delta = line.potentialSavingVsPasted;
     const deltaStr = delta === null ? "" : delta > 0 ? `  (save ${fmtMoney(delta, cur)})` : delta < 0 ? `  (+${fmtMoney(Math.abs(delta), cur)})` : "  (same)";
     lines.push(
-      `  ${pad(qtyTag, 4)} ${pad(line.rawName.slice(0, 38), 39)} pasted ${pad(pastedStr, 8)} -> ${pad(line.bestOffer.storeName || line.bestOffer.store, 12)} ${fmtMoney(line.bestOffer.lineTotalZar, cur)}${deltaStr}`
+      `  ${pad(qtyTag, 4)} ${pad(line.rawName.slice(0, 38), 39)} pasted ${pad(pastedStr, 8)} -> ${pad(line.bestOffer.storeName || line.bestOffer.store, 12)} ${fmtMoney(line.bestOffer.lineTotalZar, cur)}${deltaStr}  ${formatPriceEvidence(line.bestOffer)}`
     );
   }
   lines.push("", "Single-store totals vs pasted cart:");
@@ -2835,7 +2901,7 @@ function formatCartAudit(audit) {
     "",
     `Optimal split: ${fmtMoney(split.totalZar, cur)} across ${split.storesUsed.join(", ") || "no stores"} (${split.itemsFound}/${split.itemsRequested} items, ${splitLabel})`
   );
-  lines.push(...footer({ area: audit.area, errors: audit.errors, notices: audit.notices, rateLimit: audit.rateLimit }));
+  lines.push(...footer(audit, audit.country === "ZA"));
   return `${lines.join("\n")}
 `;
 }
@@ -3017,6 +3083,10 @@ async function runCli(argv, ioOverrides = {}) {
   try {
     const baseUrl = (args.baseUrl ?? io.env.GROCERY_API_BASE_URL ?? DEFAULT_BASE_URL).trim();
     const area = parseArea(args.area);
+    const location = { postcode: args.postcode, storeId: args.storeId };
+    if ((args.postcode || args.storeId) && !["compare", "search", "product", "basket", "audit-cart"].includes(command)) {
+      throw new UsageError("--postcode and --store-id apply to compare, search, product, basket and audit-cart.");
+    }
     const country = parseCountry(args.country);
     const currency = COUNTRY_CURRENCIES[country ?? "ZA"];
     const emit = (value, formatted) => io.stdout(args.json ? json(value) : formatted());
@@ -3087,6 +3157,7 @@ Get a free key at ${DASHBOARD_URL}
       case "audit-cart": {
         const res = await auditCart(client, rawCartText, {
           clientSource: "cli",
+          ...location,
           ...area ? { area } : {},
           ...country ? { country } : {},
           ...retailers ? { retailers } : {},
@@ -3099,6 +3170,7 @@ Get a free key at ${DASHBOARD_URL}
         const needsServerFilter = Boolean(country) || Boolean(retailers?.some((slug) => slug.startsWith("za_")));
         let res = await client.compare(query, {
           clientSource: "cli",
+          ...location,
           area,
           limit,
           ...country ? { country } : {},
@@ -3111,18 +3183,21 @@ Get a free key at ${DASHBOARD_URL}
       case "search": {
         let res;
         if (retailers && retailers.length > 1) {
-          const parts = await Promise.all(retailers.map((store) => client.search(query, { clientSource: "cli", store, area, limit, country })));
+          const parts = await Promise.all(retailers.map((store) => client.search(query, { clientSource: "cli", store, area, limit, country, ...location })));
           const first = parts[0];
           res = {
             ...first,
             stores: parts.flatMap((p) => p.stores),
             products: parts.flatMap((p) => p.products),
+            pricedAt: Object.assign({}, ...parts.map((p) => p.pricedAt)),
+            locations: Object.assign({}, ...parts.map((p) => p.locations)),
+            storeSelection: parts.find((p) => p.storeSelection)?.storeSelection,
             errors: Object.assign({}, ...parts.map((p) => p.errors)),
             notices: parts.flatMap((p) => p.notices ?? []),
             rateLimit: parts[parts.length - 1].rateLimit
           };
         } else {
-          res = await client.search(query, { clientSource: "cli", store: retailers?.[0] ?? "all", area, limit, country });
+          res = await client.search(query, { clientSource: "cli", store: retailers?.[0] ?? "all", area, limit, country, ...location });
         }
         emit(res, () => formatSearch(res, currency));
         return 0;
@@ -3135,6 +3210,7 @@ Get a free key at ${DASHBOARD_URL}
       case "basket": {
         const res = await client.optimizeBasket({
           items: args.positionals.map(parseBasketItem),
+          ...location,
           ...area ? { area } : {},
           ...country ? { country: country.toLowerCase() } : {},
           ...args.delivery ? { includeDeliveryFees: true } : {}
@@ -3143,7 +3219,7 @@ Get a free key at ${DASHBOARD_URL}
         return 0;
       }
       case "product": {
-        const res = await client.getProduct(args.positionals[0], args.positionals.slice(1).join(" "), { clientSource: "cli" });
+        const res = await client.getProduct(args.positionals[0], args.positionals.slice(1).join(" "), { clientSource: "cli", area, ...location });
         emit(res, () => formatProduct(res));
         return 0;
       }

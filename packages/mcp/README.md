@@ -1,10 +1,16 @@
 # `@azlabsai/groceries-mcp`
 
-Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: live supermarket prices, promotions, barcode matching and basket optimization across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
+Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: catalogue prices, advertised promotions, historical observations, barcode matching and basket optimization across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
 
 > Want the lowest token overhead? Use the **CLI + Agent Skill** first (`npx skills add AZLabsAI/groceries-sdk`, then `azlabs-groceries compare "2L Coke"`). Use this MCP server when your tool works best with MCP. See the [repo README](https://github.com/AZLabsAI/groceries-sdk#readme).
 
 Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://azlabs.ai/account).
+
+## Reading prices
+
+Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
+
+The compare, search, product, basket and cart audit tools accept `postcode` and `storeId` where supported. For example, request `"postcode": "7806", "storeId": "WC21"` for Pick n Pay Constantia.
 
 ## Tools & Resources
 
@@ -12,7 +18,7 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 
 | Tool | Description |
 | --- | --- |
-| `compare_grocery_prices` | Compare live prices across covered retailers in any of 22 countries (`cheapestStores` vs `lowestPriceStores`, savings, `pricedAt`, buy links). |
+| `compare_grocery_prices` | Compare prices across covered retailers in any of 22 countries (`cheapestStores` vs `lowestPriceStores`, savings, `pricedAt`, buy links). |
 | `search_grocery_products` | Search products at one store (e.g. `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`) or `all` across 22 countries. |
 | `lookup_grocery_barcode` | Verify an EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across South African retailers with full `lookup.retailers` provenance. |
 | `optimize_grocery_basket` | Optimize 1–15 shopping list or recipe items with single-store totals and optimal multi-store split savings in any of 22 countries. |
@@ -20,7 +26,7 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 | `list_grocery_stores` | Inspect supported retailers, pricing/stock/barcode capabilities, and plan coverage for any country (0 quota cost). |
 | `get_grocery_starters` | Offline sample search, compare and basket queries for any of the 22 markets (no key or quota); examples are not prices or availability. |
 | `parse_grocery_cart` | Deterministically parse raw pasted supermarket cart webpage text with zero API key or quota cost. |
-| `audit_grocery_cart` | Parse pasted cart webpage text and compare all items side-by-side against live store prices. |
+| `audit_grocery_cart` | Parse pasted cart webpage text and compare all items side-by-side against available offers. |
 
 ### 2 MCP Resources
 

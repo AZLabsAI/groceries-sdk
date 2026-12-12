@@ -403,6 +403,9 @@ class GroceryClient(_BaseGroceryClient):
         product_id: str,
         *,
         include: IncludeOption | str | None = None,
+        area: AreaSlug | str | None = None,
+        postcode: str | None = None,
+        store_id: str | None = None,
     ) -> ProductResponse:
         trimmed_store = store.strip().lower()
         trimmed_id = product_id.strip()
@@ -415,7 +418,10 @@ class GroceryClient(_BaseGroceryClient):
         data, rate_limit = self._request(
             "GET",
             "/products",
-            params={"store": trimmed_store, "id": trimmed_id, "include": include},
+            params={
+                "store": trimmed_store, "id": trimmed_id, "include": include,
+                "area": area, "postcode": postcode, "store_id": store_id,
+            },
         )
         return ProductResponse.from_dict(data, rate_limit)
 
@@ -454,6 +460,8 @@ class GroceryClient(_BaseGroceryClient):
         area: AreaSlug | str | None = None,
         include: IncludeOption | str | None = None,
         include_delivery_fees: bool = False,
+        postcode: str | None = None,
+        store_id: str | None = None,
         by_store_by_item: Mapping[str, Mapping[str, Sequence[Mapping[str, Any]]]] | None = None,
     ) -> OptimizeBasketResponse:
         body: dict[str, Any] = {
@@ -467,6 +475,10 @@ class GroceryClient(_BaseGroceryClient):
             body["area"] = area
         if include is not None:
             body["include"] = include
+        if postcode is not None:
+            body["postcode"] = postcode
+        if store_id is not None:
+            body["store_id"] = store_id
         if by_store_by_item is not None:
             body["byStoreByItem"] = by_store_by_item
         data, rate_limit = self._request("POST", "/optimize-basket", json_body=body)
@@ -654,6 +666,9 @@ class AsyncGroceryClient(_BaseGroceryClient):
         product_id: str,
         *,
         include: IncludeOption | str | None = None,
+        area: AreaSlug | str | None = None,
+        postcode: str | None = None,
+        store_id: str | None = None,
     ) -> ProductResponse:
         trimmed_store = store.strip().lower()
         trimmed_id = product_id.strip()
@@ -666,7 +681,10 @@ class AsyncGroceryClient(_BaseGroceryClient):
         data, rate_limit = await self._request(
             "GET",
             "/products",
-            params={"store": trimmed_store, "id": trimmed_id, "include": include},
+            params={
+                "store": trimmed_store, "id": trimmed_id, "include": include,
+                "area": area, "postcode": postcode, "store_id": store_id,
+            },
         )
         return ProductResponse.from_dict(data, rate_limit)
 
@@ -705,6 +723,8 @@ class AsyncGroceryClient(_BaseGroceryClient):
         area: AreaSlug | str | None = None,
         include: IncludeOption | str | None = None,
         include_delivery_fees: bool = False,
+        postcode: str | None = None,
+        store_id: str | None = None,
         by_store_by_item: Mapping[str, Mapping[str, Sequence[Mapping[str, Any]]]] | None = None,
     ) -> OptimizeBasketResponse:
         body: dict[str, Any] = {
@@ -718,6 +738,10 @@ class AsyncGroceryClient(_BaseGroceryClient):
             body["area"] = area
         if include is not None:
             body["include"] = include
+        if postcode is not None:
+            body["postcode"] = postcode
+        if store_id is not None:
+            body["store_id"] = store_id
         if by_store_by_item is not None:
             body["byStoreByItem"] = by_store_by_item
         data, rate_limit = await self._request("POST", "/optimize-basket", json_body=body)

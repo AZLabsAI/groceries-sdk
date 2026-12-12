@@ -19,10 +19,13 @@ import type {
   RateLimitInfo,
   RequestOptions,
   SingleStoreBasketSummary,
+  StoreSelection,
   WithRateLimit,
 } from "./types";
 
 export interface AuditCartOptions extends RequestOptions {
+  postcode?: string;
+  storeId?: string;
   area?: AreaSlug;
   country?: string;
   retailers?: readonly string[];
@@ -55,6 +58,7 @@ export interface CartAuditResult {
   optimalSplitBasket: OptimalSplitBasketSummary;
   lines: CartAuditLine[];
   pricedAt?: Record<string, string>;
+  storeSelection?: StoreSelection;
   errors: Record<string, string>;
   notices: Notice[];
   warnings: string[];
@@ -78,6 +82,12 @@ function toBasketLineOffer(
     store: offer.store,
     storeName: offer.storeName || STORE_NAMES[offer.store as StoreSlug] || offer.store,
     productId: offer.productId,
+    sourceKind: offer.sourceKind,
+    observedAt: offer.observedAt === undefined ? offer.priceObservedAt : offer.observedAt,
+    fetchedAt: offer.fetchedAt,
+    cacheStatus: offer.cacheStatus,
+    cacheAgeSeconds: offer.cacheAgeSeconds,
+    priceLocation: offer.priceLocation,
     name: offer.name,
     unitPriceZar: round2(effectivePrice),
     lineTotalZar: round2(effectivePrice * qty),
@@ -91,7 +101,7 @@ function toBasketLineOffer(
 }
 
 /**
- * Parse raw webpage cart text and audit every line item against live retailer prices.
+ * Parse raw webpage cart text and audit every line item against available offers.
  * Uses `/optimize-basket` for standard baskets (<= 15 items without custom retailer filters)
  * or batched parallel `/compare` calls when `--retailers` is passed or > 15 items are present.
  */
@@ -127,6 +137,8 @@ export async function auditCart(
         })),
         ...(country === "ZA" ? { area } : {}),
         ...(country !== "ZA" ? { country: country.toLowerCase() } : {}),
+        postcode: options.postcode,
+        storeId: options.storeId,
         ...(includeDeliveryFees ? { includeDeliveryFees: true } : {}),
       },
       { signal: options.signal, clientSource: options.clientSource },
@@ -138,7 +150,7 @@ export async function auditCart(
       const potentialSavingVsPasted =
         item.lineTotal !== null && bestOffer ? round2(item.lineTotal - bestOffer.lineTotalZar) : null;
       if (!bestOffer) {
-        warnings.push(`No live match found for "${item.searchQuery}".`);
+        warnings.push(`No match found for "${item.searchQuery}".`);
       }
       return {
         rawName: item.rawName,
@@ -167,6 +179,7 @@ export async function auditCart(
       optimalSplitBasket: basket.optimalSplitBasket,
       lines,
       pricedAt: basket.pricedAt,
+      storeSelection: basket.storeSelection,
       errors: basket.errors ?? {},
       notices: basket.notices ?? [],
       warnings,
@@ -189,6 +202,8 @@ export async function auditCart(
           ...(country === "ZA" ? { area } : { country }),
           ...(needsServerFilter && retailers ? { store: retailers.join(",") } : {}),
           limit: 5,
+          postcode: options.postcode,
+          storeId: options.storeId,
           signal: options.signal,
           clientSource: options.clientSource,
         }),
@@ -260,7 +275,7 @@ export async function auditCart(
     const bestOffer = inStockOffers[0] ?? offerList[0] ?? null;
 
     if (!bestOffer) {
-      warnings.push(`No live match found for "${item.searchQuery}".`);
+      warnings.push(`No match found for "${item.searchQuery}".`);
     }
 
     const potentialSavingVsPasted =
@@ -368,6 +383,7 @@ export async function auditCart(
     },
     lines,
     pricedAt: Object.keys(pricedAt).length > 0 ? pricedAt : undefined,
+    storeSelection: compareResults.find((result) => result.storeSelection)?.storeSelection,
     errors: allErrors,
     notices: allNotices,
     warnings,

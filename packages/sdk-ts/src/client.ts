@@ -183,7 +183,7 @@ export class GroceryClient {
   }
 
   /**
-   * Compare current prices for a product across covered retailers in any of 22 countries (`GET /compare`).
+   * Compare available prices for a product across covered retailers in any of 22 countries (`GET /compare`).
    */
   async compare(
     query: string,
@@ -257,6 +257,9 @@ export class GroceryClient {
     const qs = buildQuery({
       store: trimmedStore,
       id: trimmedId,
+      area: options.area,
+      postcode: options.postcode,
+      store_id: options.storeId,
       include: options.include,
     });
     return this.request<ProductResponse>("GET", `/products${qs}`, undefined, options);
@@ -312,10 +315,12 @@ export class GroceryClient {
         { code: "too_many_items" },
       );
     }
-    const payload =
-      request.country !== undefined
-        ? { ...request, country: normalizeCountryParam(request.country) }
-        : request;
+    const { storeId, ...basket } = request;
+    const payload = {
+      ...basket,
+      country: normalizeCountryParam(request.country),
+      ...(storeId !== undefined ? { store_id: storeId } : {}),
+    };
     return this.request<OptimizeBasketResponse>(
       "POST",
       "/optimize-basket",
