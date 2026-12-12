@@ -36,6 +36,17 @@ from .errors import (
     AzLabsRateLimitError,
     AzLabsValidationError,
 )
+from .insights import (
+    DeleteWatchlistResponse,
+    GroceryWatchlist,
+    PriceHistoryPoint,
+    PriceHistoryResponse,
+    WatchSelection,
+    WatchlistItem,
+    WatchlistLimits,
+    WatchlistResponse,
+    WatchlistsResponse,
+)
 from .models import (
     BarcodeLookup,
     BarcodeResponse,
@@ -69,6 +80,15 @@ from .models import (
 __version__ = "1.0.0"
 
 __all__ = [
+    "DeleteWatchlistResponse",
+    "GroceryWatchlist",
+    "PriceHistoryPoint",
+    "PriceHistoryResponse",
+    "WatchSelection",
+    "WatchlistItem",
+    "WatchlistLimits",
+    "WatchlistResponse",
+    "WatchlistsResponse",
     "ALL_STORES",
     "AREA_SLUGS",
     "AreaSlug",

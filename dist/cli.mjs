@@ -1777,6 +1777,43 @@ var GroceryClient = class {
       options
     );
   }
+  /** Dated records from authenticated searches and public basket editions. */
+  async getPriceHistory(options) {
+    const q = options.q?.trim();
+    const productId = options.productId?.trim();
+    if (Boolean(q) === Boolean(productId) || q && (q.length < 2 || q.length > 100) || productId && productId.length > 256) {
+      throw new AzLabsValidationError("Specify either q (2\u2013100 characters) or an exact productId (up to 256 characters).", {
+        code: "invalid_history_filter"
+      });
+    }
+    const qs = buildQuery({
+      q,
+      productId,
+      country: normalizeCountryCode(options.country) ?? options.country,
+      store: options.store,
+      area: options.area,
+      priceLocation: options.priceLocation,
+      size: options.size,
+      from: options.from,
+      to: options.to,
+      limit: options.limit
+    });
+    return this.request("GET", `/price-history${qs}`, void 0, options);
+  }
+  async listWatchlists(options = {}) {
+    return this.request("GET", "/watchlists", void 0, options);
+  }
+  async createWatchlist(input, options = {}) {
+    return this.request("POST", "/watchlists", input, options);
+  }
+  /** Omitted fields are preserved. Replacing items removes alerts for dropped products. */
+  async updateWatchlist(input, options = {}) {
+    return this.request("PATCH", "/watchlists", input, options);
+  }
+  /** Delete the selected list, its products and associated alerts. */
+  async deleteWatchlist(input, options = {}) {
+    return this.request("DELETE", "/watchlists", input, options);
+  }
   async request(method, path, body, { signal: callerSignal, clientSource }) {
     const url = `${this.baseUrl}${path}`;
     const headers = {
@@ -1793,7 +1830,8 @@ var GroceryClient = class {
       serializedBody = JSON.stringify(body);
     }
     let lastError;
-    for (let attempt = 0; attempt <= this.maxRetries; attempt += 1) {
+    const retries = path === "/watchlists" && method !== "GET" ? 0 : this.maxRetries;
+    for (let attempt = 0; attempt <= retries; attempt += 1) {
       if (callerSignal?.aborted) {
         throw new AzLabsError("Request was aborted by caller.", {
           status: 0,
@@ -1832,7 +1870,7 @@ var GroceryClient = class {
           return Object.assign({}, payload, { rateLimit });
         }
         const errorObj = this.buildHttpError(response, payload, rateLimit);
-        if (response.status >= 500 && attempt < this.maxRetries) {
+        if (response.status >= 500 && attempt < retries) {
           lastError = errorObj;
           await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
           continue;
@@ -1860,7 +1898,7 @@ var GroceryClient = class {
           }
         );
         lastError = wrapped;
-        if (attempt < this.maxRetries) {
+        if (attempt < retries) {
           await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
           continue;
         }
@@ -2434,6 +2472,32 @@ function formatPriceLocations(pricedAt, selection) {
     return `${store}${context}: ${label}`;
   });
 }
+function formatPriceHistory(history) {
+  const lines = [
+    `Price history \xB7 ${history.country} \xB7 ${history.from} to ${history.to}`,
+    "Stored prices only. Missing dates have no record. Stock refers to the recorded listing."
+  ];
+  if (history.truncated) lines.push("Results truncated. Narrow the date range or product filters.");
+  if (!history.points.length) lines.push("No stored prices match these filters.");
+  for (const point of history.points) {
+    const tags = [
+      point.date,
+      point.store,
+      point.productId,
+      point.name,
+      point.size,
+      point.area,
+      `${point.currency} ${point.price}`,
+      point.memberPrice === null ? void 0 : `member ${point.currency} ${point.memberPrice}`,
+      point.promotions.join(", "),
+      point.stockState,
+      point.origin === "basket" ? "Public basket edition" : "Account capture",
+      formatPriceEvidence(point)
+    ];
+    lines.push(tags.filter(Boolean).join(" \xB7 "));
+  }
+  return lines.join("\n");
+}
 
 // src/cli.ts
 var CLI_NAME = "azlabs-groceries";
@@ -2442,6 +2506,7 @@ var DASHBOARD_URL = "https://azlabs.ai/account";
 var COMMANDS = [
   "starters",
   "compare",
+  "history",
   "search",
   "barcode",
   "basket",
@@ -2461,6 +2526,11 @@ var VALUE_FLAGS = {
   "--area": "area",
   "--postcode": "postcode",
   "--store-id": "storeId",
+  "--product-id": "productId",
+  "--price-location": "priceLocation",
+  "--size": "size",
+  "--from": "from",
+  "--to": "to",
   "--country": "country",
   "--retailers": "retailers",
   "--limit": "limit",
@@ -2544,6 +2614,7 @@ Usage:
 Commands:
   starters                         Show offline sample queries for a country (no API key needed)
   compare <query>                  Compare one product across retailers
+  history <query>                  Read dated prices by name or use --product-id <id> instead
   search <query>                   Search products at one or all retailers
   barcode <ean>                    Look up an EAN-8, UPC-A, EAN-13 or GTIN-14 barcode
   basket <item1> [item2 ...]       Optimize a basket (max ${MAX_BASKET_ITEMS} items, "2x Milk 2L" sets quantity)
@@ -2561,8 +2632,11 @@ Options:
   --postcode <code>                Pricing postcode where supported (four digits in ZA)
   --store-id <id>                  Pick n Pay branch in ZA or BilkaToGo branch in DK
   --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
-                                   (compare, search, audit-cart)
-  --limit <n>                      Max results per retailer (compare, search)
+                                   (compare, search, history, audit-cart)
+  --limit <n>                      Per retailer for compare/search, total for history (1\u2013500)
+  --from <date> --to <date>        Inclusive YYYY-MM-DD history window (default 90 days, max 366)
+  --price-location <label>         Exact history location returned with an offer
+  --size <size>                    Filter history by pack size
   --file <path>                    Read pasted cart text from file instead of stdin (parse-cart, audit-cart)
   --delivery                       Include delivery fees (basket, audit-cart)
   --json                           Print raw JSON instead of formatted text
@@ -2572,7 +2646,8 @@ Options:
   -v, --version                    Show version
 
 Notes:
-  Location flags apply to compare, search, basket, audit-cart and ZA product lookup.
+  --postcode and --store-id apply to compare, search, basket, audit-cart and ZA product lookup.
+  History costs one API credit and can include public basket records. Missing days have no record.
   Check each price's source, date and location. A cached price or historical observation may be out of date.
   "search" with several --retailers makes one request per retailer.
 
@@ -3088,6 +3163,9 @@ async function runCli(argv, ioOverrides = {}) {
       throw new UsageError("--postcode and --store-id apply to compare, search, product, basket and audit-cart.");
     }
     const country = parseCountry(args.country);
+    if (command !== "history" && [args.productId, args.priceLocation, args.size, args.from, args.to].some((v) => v !== void 0)) {
+      throw new UsageError("--product-id, --price-location, --size, --from and --to are history filters.");
+    }
     const currency = COUNTRY_CURRENCIES[country ?? "ZA"];
     const emit = (value, formatted) => io.stdout(args.json ? json(value) : formatted());
     if (command === "starters") {
@@ -3128,6 +3206,14 @@ Basket: ${starters.basket.join(", ")}
     const retailers = parseRetailers(args.retailers, country ?? parsedCartCountry);
     const limit = parseLimit(args.limit);
     let query = "";
+    if (command === "history") {
+      query = args.positionals.join(" ").trim();
+      if (Boolean(query) === Boolean(args.productId?.trim()) || query && (query.length < 2 || query.length > 100) || args.productId && args.productId.trim().length > 256) {
+        throw new UsageError("history requires either a name (2\u2013100 characters) or --product-id <id>.");
+      }
+      if (limit && limit > 500) throw new UsageError("history --limit must be between 1 and 500.");
+      if (area && country && country !== "ZA") throw new UsageError("history --area applies to South Africa only.");
+    }
     if (command === "compare" || command === "search") query = requireText("<query>", args.positionals);
     if (command === "barcode") {
       const ean = args.positionals[0]?.trim() ?? "";
@@ -3154,6 +3240,22 @@ Get a free key at ${DASHBOARD_URL}
     }
     const client = createGroceryClient({ apiKey, baseUrl, ...io.fetch ? { fetch: io.fetch } : {} });
     switch (command) {
+      case "history": {
+        const res = await client.getPriceHistory({
+          ...query ? { q: query } : { productId: args.productId },
+          clientSource: "cli",
+          country,
+          area,
+          store: retailers?.join(","),
+          limit,
+          size: args.size,
+          priceLocation: args.priceLocation,
+          from: args.from,
+          to: args.to
+        });
+        emit(res, () => [formatPriceHistory(res), ...footer(res)].join("\n") + "\n");
+        return 0;
+      }
       case "audit-cart": {
         const res = await auditCart(client, rawCartText, {
           clientSource: "cli",

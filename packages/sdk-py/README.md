@@ -76,6 +76,17 @@ Read `source_kind` on each product, offer or basket line. Label promotions and h
 
 Both clients accept `postcode="7806", store_id="WC21"` on search, compare, South African product lookup and basket optimization. Where available, `store_selection.applied` and `store_selection.defaults_used` distinguish selected locations from reference prices. Check notices when your plan uses defaults.
 
+## Stored prices and watchlists
+
+Both clients support `get_price_history(q="milk", store="pnp", limit=10)`. Pass either `q` or `product_id`. Optional filters include `country`, `area`, `size`, `price_location`, `from_date` and `to_date`. The inclusive range defaults to 90 days and allows 366. A successful request costs one credit. Narrow the filters when `truncated` is true. A point with `origin == "basket"` comes from a public edition.
+
+- `list_watchlists()` returns lists, `monitoring_enabled`, limits and the verified webhook origin. Scheduled checks use a separate allowance.
+- `create_watchlist(name, items=selections)` starts paused by default. Use `WatchSelection(store, product_id)` from this account's authenticated catalogue searches in the past 30 days. The server checks each new selection.
+- `update_watchlist(watchlist_id, expected_updated_at=updated_at, enabled=False)` pauses a list. Omit `items` to preserve products. Sending an array replaces them and removes alerts for dropped products.
+- `delete_watchlist(watchlist_id, expected_updated_at=updated_at)` removes the list and associated alerts.
+
+Before opting into webhook delivery, confirm the current `webhook_origin` and pass its `webhook_revision` with `webhook_enabled=True`. On updates also send the latest `expected_updated_at`. The SDK never retries watchlist writes automatically.
+
 ## Links
 
 - Documentation & Pricing: [https://azlabs.ai/products/grocery-api](https://azlabs.ai/products/grocery-api)

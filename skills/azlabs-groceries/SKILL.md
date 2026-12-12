@@ -64,6 +64,7 @@ git check-ignore -q .env && echo ".env is ignored by git"
 ```bash
 azlabs-groceries starters --country DE --json              # offline search, compare and basket examples; no key needed
 azlabs-groceries stores --country NO                      # retailers and plan coverage (no quota cost)
+azlabs-groceries history "milk" --retailers pnp --limit 10  # dated prices, one credit
 azlabs-groceries compare "2L Coke" --area gauteng         # one product across retailers (South Africa)
 azlabs-groceries compare "Vollmilch" --country DE         # any of 22 countries (UK alias accepted for GB)
 azlabs-groceries search "bread" --country ZA --retailers za_spar   # SPAR SA
@@ -81,6 +82,10 @@ For a shopper's market, use `starters` to find local sample queries: `chips` for
 Exit codes: `0` ok, `1` API or network error, `2` usage error.
 
 Add `--json` when you need to parse results. Errors then arrive on stderr as `{"error":{"code","message","status"}}`.
+
+### Reading stored prices
+
+Use `history` with a name fragment or `--product-id`. Narrow by `--retailers`, `--size`, `--price-location`, `--from` and `--to` (inclusive YYYY-MM-DD). Check `truncated`. A missing day has no record. Report the observation day when known and identify records from public basket editions separately. A history record does not prove a purchase or watchlist eligibility. Neither the CLI nor MCP can edit watchlists.
 
 ### Auditing a pasted webpage cart (Paste-a-Cart)
 
@@ -112,7 +117,7 @@ node packages/mcp/dist/cli.js install claude-code
 
 Other clients include `cursor`, `vscode`, `codex`, `claude-desktop` and `windsurf`. Merge the printed output into the client config without overwriting other servers. Never include a key in shared configuration. Call `get_grocery_starters` for DE to test offline. [Client settings](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) and [n8n, Make and Zapier templates](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations).
 
-Tools: `get_grocery_starters`, `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
+Tools: `get_grocery_starters`, `get_grocery_price_history`, `compare_grocery_prices`, `search_grocery_products`, `lookup_grocery_barcode`, `optimize_grocery_basket`, `get_grocery_product`, `list_grocery_stores`, `parse_grocery_cart`, `audit_grocery_cart`.
 Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 
 ## 6. SDKs

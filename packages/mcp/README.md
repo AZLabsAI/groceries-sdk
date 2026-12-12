@@ -14,10 +14,13 @@ The compare, search, product, basket and cart audit tools accept `postcode` and 
 
 ## Tools & Resources
 
-### 9 MCP Tools
+### 10 MCP tools
+
+For historical prices, pass either `query` or `productId` with optional `country`, `store`, `area`, `size`, `priceLocation`, `from`, `to` and `limit`. Missing days have no record. Keep public basket editions separate from account captures. History is read-only and costs one credit per successful call. This server has no watchlist tools.
 
 | Tool | Description |
 | --- | --- |
+| `get_grocery_price_history` | Read dated prices from account captures and public basket editions. |
 | `compare_grocery_prices` | Compare prices across covered retailers in any of 22 countries (`cheapestStores` vs `lowestPriceStores`, savings, `pricedAt`, buy links). |
 | `search_grocery_products` | Search products at one store (e.g. `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`) or `all` across 22 countries. |
 | `lookup_grocery_barcode` | Verify an EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across South African retailers with full `lookup.retailers` provenance. |

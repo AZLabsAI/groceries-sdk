@@ -8,6 +8,7 @@ import {
   COUNTRY_COUNT,
   GroceryClient,
   getMarketStarters,
+  formatPriceHistory,
   normalizeCountryCode,
   parseCartText,
   TOTAL_STORE_COUNT,
@@ -56,6 +57,7 @@ Catalogue prices, advertised promotions and historical observations across **${T
 Supported currencies (14): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`, \`NZD\`, \`CHF\`, \`SGD\`, \`SEK\`, \`AED\`, \`NOK\`, \`DKK\`, \`ILS\`.
 
 ## Tool Selection
+- **\`get_grocery_price_history\`**: Read dated prices from this account and public basket editions. Filter by retailer, product ID, size and location before comparing dates. Gaps mean no record. Public basket points do not establish an account capture or watchlist eligibility. One API credit per successful request.
 - **\`get_grocery_starters\`**: Get offline sample search, comparison and basket queries for a country. These are examples, not prices or availability.
 - **\`parse_grocery_cart\`**: Parse raw pasted supermarket cart webpage text (Pick n Pay, Checkers, Woolworths, SPAR, Makro, Shoprite, or international stores) into clean items, metadata, and reconciled quantities with zero API quota or key required.
 - **\`audit_grocery_cart\`**: Parse pasted supermarket cart text AND compare all items side-by-side against available offers across retailers (showing savings vs the pasted cart subtotal and any inferred-quantity warnings).
@@ -212,6 +214,40 @@ export function createGroceriesMcpServer(
     });
     return cachedClient;
   }
+
+  server.registerTool(
+    "get_grocery_price_history",
+    {
+      title: "Read Grocery Price History",
+      description: "Read stored account prices and public basket editions. Supply either query or productId. Dates are inclusive, default 90 days, maximum 366. One API credit per successful request. Missing dates have no record.",
+      inputSchema: {
+        query: z.string().trim().min(2).max(100).optional().describe("Literal product name fragment."),
+        productId: z.string().trim().min(1).max(256).optional().describe("Exact retailer product ID."),
+        country: COUNTRY_ENUM.optional(),
+        store: z.string().min(1).optional().describe("Comma-separated retailer IDs."),
+        area: AREA_ENUM.optional().describe("South Africa only."),
+        size: z.string().min(1).max(100).optional(),
+        priceLocation: z.string().min(1).max(256).optional(),
+        from: z.string().date().optional(),
+        to: z.string().date().optional(),
+        limit: z.number().int().min(1).max(500).optional(),
+      },
+      annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true },
+    },
+    async ({ query, productId, ...filters }) => {
+      if (Boolean(query) === Boolean(productId)) {
+        return { isError: true, content: [{ type: "text", text: "Supply either query or productId." }] };
+      }
+      try {
+        const result = await getClient().getPriceHistory({
+          ...filters, clientSource: "mcp", ...(query ? { q: query } : { productId: productId! }),
+        });
+        return { content: [{ type: "text", text: formatPriceHistory(result) }], structuredContent: { ...result } };
+      } catch (err) {
+        return formatToolError(err);
+      }
+    },
+  );
 
   // Tool 1: compare_grocery_prices
   server.registerTool(

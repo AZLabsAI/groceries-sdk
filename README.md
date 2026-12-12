@@ -22,7 +22,7 @@ Catalogue prices, advertised promotions and historical observations, basket opti
 | **Agent Skill `azlabs-groceries`** | [`skills/azlabs-groceries`](./skills/azlabs-groceries/SKILL.md) | Any coding agent | Teaches agents the CLI, safe key handling and answer rules |
 | **`@azlabsai/groceries`** | [`packages/sdk-ts`](./packages/sdk-ts) | Node 18+, Edge, Workers, Browser | Zero-dependency TypeScript SDK (ESM + CJS + `.d.ts`) |
 | **`azlabs-groceries`** (Python) | [`packages/sdk-py`](./packages/sdk-py) | Python 3.10+ (`httpx>=0.27`) | Sync and async typed Python SDK |
-| **`@azlabsai/groceries-mcp`** | [`packages/mcp`](./packages/mcp) | Node 18+ | Optional MCP server (9 tools, 2 resources) |
+| **`@azlabsai/groceries-mcp`** | [`packages/mcp`](./packages/mcp) | Node 18+ | Optional MCP server (10 tools, 2 resources) |
 | **OpenAPI 3.1.0 spec** | [`openapi/grocery-api-v1.openapi.json`](./openapi/grocery-api-v1.openapi.json) | Any codegen tool | Synced from the live spec URL above |
 
 The CLI, SDKs and MCP server identify their requests with the `X-AZLabs-Client` header. Its only values are `cli`, `sdk` and `mcp`. It contains no user or device identifier. The TypeScript SDK omits it on cross-origin browser requests to preserve existing CORS settings.
@@ -34,6 +34,14 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 A retailer with `sourceKind: mixed` can return offers from different feeds. A `catalogue` offer may include a discount. Treat `sample` as an example and `unknown` as unverified, including caller-supplied prices. A cache miss gives no guarantee about the age of the original price. Basket totals can combine sources and dates.
 
 For example, run `azlabs-groceries compare "Milk 2L" --postcode 7806 --store-id WC21`. The TypeScript SDK and MCP tools use `postcode` and `storeId`. Python and the HTTP API use `postcode` and `store_id`. Supported calls are search, compare, South African product lookup and basket optimization, plus CLI and MCP cart audits. A branch can supply a reference price even when it cannot deliver to the requested postcode.
+
+## Price history and watchlists
+
+Run `azlabs-groceries history "milk" --country ZA --retailers pnp --limit 10` to read stored records. Use `--product-id` in place of the query for one retailer ID. The SDK equivalents are `getPriceHistory({ q: "milk", store: "pnp" })` and `get_price_history(q="milk", store="pnp")`. MCP exposes `get_grocery_price_history` with `query` or `productId`. Each successful history request costs one credit.
+
+Check the origin of every record. History combines account captures with public basket editions. A missing day means there is no record for that day. Compare like sizes and locations, and narrow the filters when `truncated` is true.
+
+The [TypeScript](./packages/sdk-ts/README.md) and [Python](./packages/sdk-py/README.md) clients can list, create, update and delete watchlists. The server checks new products against the account's authenticated catalogue searches from the past 30 days. Examples and public basket prices cannot establish eligibility. New lists default to paused. The CLI and MCP server have no watchlist tools.
 
 ## Retailer coverage
 

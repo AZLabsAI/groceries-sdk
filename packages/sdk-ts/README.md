@@ -98,6 +98,19 @@ console.log("Found:", barcode.found, "Per retailer:", barcode.lookup.retailers);
 | `listStores(options?)` | `GET /stores` | List retailers, pricing/stock capabilities, and plan coverage (0 quota cost). |
 | `optimizeBasket(request, options?)` | `POST /optimize-basket` | Rank single-store totals and optimal multi-store split for up to 15 items (live or BYO-payload). |
 | `comparePayload(request, options?)` | `POST /compare-payload` | Normalize pack sizes, compute unit prices, and match caller-supplied store payloads. |
+| `getPriceHistory(filters)` | `GET /price-history` | Read dated records for either `q` or `productId` (one credit). |
+| `listWatchlists()` | `GET /watchlists` | Read lists, monitoring status, limits and verified webhook origin. |
+| `createWatchlist(input)` | `POST /watchlists` | Create a named list, paused by default. |
+| `updateWatchlist(input)` | `PATCH /watchlists` | Send `id` and the fields to change. |
+| `deleteWatchlist(input)` | `DELETE /watchlists` | Remove the list, its products and associated alerts. |
+
+### Stored prices and monitoring
+
+`await groceries.getPriceHistory({ q: "milk", store: "pnp", limit: 10 })` reads up to ten records. Filter by `country`, `area`, `size`, `priceLocation`, `from` and `to`. The inclusive window defaults to 90 days and allows 366. If `truncated` is true, narrow the filters. A public basket record (`origin: "basket"`) does not establish an account search.
+
+For a watchlist, supply `name` and optionally `items` containing the exact `store` and `productId` from an authenticated catalogue search in the last 30 days. The server verifies every new selection. Inspect `monitoringEnabled`, `limits` and the list's `enabled` flag before expecting checks. Watchlist checks have a separate allowance.
+
+Pass the latest `updatedAt` as `expectedUpdatedAt` on edits and deletions. Omit `items` to preserve products. An array replaces the entire list and removes alerts for dropped products. To enable webhook delivery, confirm the current `webhookOrigin` before passing its `webhookRevision` with `webhookEnabled: true`. Updates also require `expectedUpdatedAt` for this change. The SDK never retries watchlist mutations automatically.
 
 ## Countries (22 countries, 251 stores)
 
