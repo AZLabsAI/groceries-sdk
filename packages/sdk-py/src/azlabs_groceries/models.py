@@ -20,6 +20,8 @@ class RateLimitInfo:
     credits_charged: int | None = None
     credit_status: str | None = None
     refund_pending: bool = False
+    credits_returned: int | None = None
+    retry_after_seconds: int | None = None
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,7 @@ class Product:
     price_location: str | None = None
     location_status: str | None = None
     offer_terms: dict[str, Any] | None = None
+    source_attribution: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> Product:
@@ -155,6 +158,7 @@ class Product:
             price_location=data.get("priceLocation"),
             location_status=data.get("locationStatus"),
             offer_terms=data.get("offerTerms"),
+            source_attribution=data.get("sourceAttribution"),
         )
 
 
@@ -215,6 +219,49 @@ def _parse_notices(raw: Any) -> tuple[Notice, ...]:
     return tuple(Notice.from_dict(n) for n in raw if isinstance(n, Mapping))
 
 
+def _products(raw: Any) -> tuple[Product, ...]:
+    return tuple(Product.from_dict(item) for item in (raw or []) if isinstance(item, Mapping))
+
+
+@dataclass(frozen=True)
+class RecoveryAlternatives:
+    """Independent retailer results, kept separate from requested matches."""
+
+    country: str
+    currency: str
+    stores: tuple[str, ...]
+    products: tuple[Product, ...]
+    priced_at: dict[str, str]
+    location_status: dict[str, str]
+    preview: bool = False
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> RecoveryAlternatives:
+        return cls(
+            country=str(data.get("country", "")), currency=str(data.get("currency", "")),
+            stores=tuple(data.get("stores") or ()), products=_products(data.get("products")),
+            priced_at=dict(data.get("pricedAt") or {}), location_status=dict(data.get("locationStatus") or {}),
+            preview=data.get("preview") is True,
+        )
+
+
+@dataclass(frozen=True)
+class GroceryRecovery:
+    reason: str
+    message: str
+    alternatives: RecoveryAlternatives | None = None
+
+    @classmethod
+    def from_dict(cls, data: Any) -> GroceryRecovery | None:
+        if not isinstance(data, Mapping):
+            return None
+        other = data.get("alternatives")
+        return cls(
+            reason=str(data.get("reason", "")), message=str(data.get("message", "")),
+            alternatives=RecoveryAlternatives.from_dict(other) if isinstance(other, Mapping) else None,
+        )
+
+
 @dataclass(frozen=True)
 class CompareResponse:
     query: str
@@ -233,6 +280,9 @@ class CompareResponse:
     country: str | None = None
     currency: str | None = None
     location_status: dict[str, str] = field(default_factory=dict)
+    recovery: GroceryRecovery | None = None
+    last_known_prices: tuple[Product, ...] = ()
+    stores: tuple[str, ...] = ()
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], rate_limit: RateLimitInfo) -> CompareResponse:
@@ -241,6 +291,9 @@ class CompareResponse:
             country=data.get("country"),
             currency=data.get("currency"),
             location_status=dict(data.get("locationStatus") or {}),
+            recovery=GroceryRecovery.from_dict(data.get("recovery")),
+            last_known_prices=_products(data.get("lastKnownPrices")),
+            stores=tuple(data.get("stores") or ()),
             query=str(data.get("query", "")),
             matches=tuple(CompareMatch.from_dict(m) for m in (data.get("matches") or [])),
             unmatched=_parse_unmatched(data.get("unmatched")),
@@ -273,6 +326,8 @@ class SearchResponse:
     country: str | None = None
     currency: str | None = None
     location_status: dict[str, str] = field(default_factory=dict)
+    recovery: GroceryRecovery | None = None
+    last_known_prices: tuple[Product, ...] = ()
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], rate_limit: RateLimitInfo) -> SearchResponse:
@@ -281,6 +336,8 @@ class SearchResponse:
             country=data.get("country"),
             currency=data.get("currency"),
             location_status=dict(data.get("locationStatus") or {}),
+            recovery=GroceryRecovery.from_dict(data.get("recovery")),
+            last_known_prices=_products(data.get("lastKnownPrices")),
             query=str(data.get("query", "")),
             stores=tuple(str(s) for s in (data.get("stores") or [])),
             products=tuple(Product.from_dict(p) for p in (data.get("products") or [])),
@@ -301,6 +358,7 @@ class ProductResponse:
     product: Product
     notices: tuple[Notice, ...] = ()
     rate_limit: RateLimitInfo = field(default_factory=RateLimitInfo)
+    recovery: GroceryRecovery | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], rate_limit: RateLimitInfo) -> ProductResponse:
@@ -310,6 +368,7 @@ class ProductResponse:
         return cls(
             store=str(data.get("store", "")),
             product=Product.from_dict(raw_product),
+            recovery=GroceryRecovery.from_dict(data.get("recovery")),
             notices=_parse_notices(data.get("notices")),
             rate_limit=rate_limit,
         )
@@ -381,6 +440,7 @@ class BarcodeResponse:
     locations: dict[str, RetailerLocation] = field(default_factory=dict)
     notices: tuple[Notice, ...] = ()
     rate_limit: RateLimitInfo = field(default_factory=RateLimitInfo)
+    recovery: GroceryRecovery | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any], rate_limit: RateLimitInfo) -> BarcodeResponse:
@@ -388,6 +448,7 @@ class BarcodeResponse:
         return cls(
             query=str(data.get("query", "")),
             barcode=str(data.get("barcode", "")),
+            recovery=GroceryRecovery.from_dict(data.get("recovery")),
             format=str(data.get("format", "")),
             found=bool(data.get("found", False)),
             matches=tuple(CompareMatch.from_dict(m) for m in (data.get("matches") or [])),
@@ -443,6 +504,63 @@ class RetailerFeatures:
 
 
 @dataclass(frozen=True)
+class CoverageSample:
+    distinct_products: int
+    oldest_observed_at: str | None
+    newest_observed_at: str | None
+    newest_observation_age_days: int | None
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> CoverageSample:
+        return cls(
+            distinct_products=int(data.get("distinctProducts", 0)),
+            oldest_observed_at=data.get("oldestObservedAt"),
+            newest_observed_at=data.get("newestObservedAt"),
+            newest_observation_age_days=data.get("newestObservationAgeDays"),
+        )
+
+
+@dataclass(frozen=True)
+class FeedSample(CoverageSample):
+    provider: str
+    fetched_at: str
+    observation_window_days: int
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> FeedSample:
+        return cls(
+            **vars(CoverageSample.from_dict(data)), provider=str(data.get("provider", "")),
+            fetched_at=str(data.get("fetchedAt", "")),
+            observation_window_days=int(data.get("observationWindowDays", 0)),
+        )
+
+
+@dataclass(frozen=True)
+class RetailerCoverage:
+    readiness: str
+    checked_at: str | None
+    probe: str | None
+    passed_probes: tuple[str, ...]
+    complete_catalogue: bool
+    search_sample: CoverageSample | None
+    feed_samples: tuple[FeedSample, ...]
+
+    @classmethod
+    def from_dict(cls, data: Any) -> RetailerCoverage | None:
+        if not isinstance(data, Mapping):
+            return None
+        sample = data.get("searchSample")
+        return cls(
+            readiness=str(data.get("readiness", "unchecked")), checked_at=data.get("checkedAt"),
+            probe=data.get("probe"), passed_probes=tuple(data.get("passedProbes") or ()),
+            complete_catalogue=data.get("completeCatalogue") is True,
+            search_sample=CoverageSample.from_dict(sample) if isinstance(sample, Mapping) else None,
+            feed_samples=tuple(FeedSample.from_dict(row) for row in (data.get("feedSamples") or ())
+                               if isinstance(row, Mapping)),
+        )
+
+
+@dataclass(frozen=True)
 class RetailerInfo:
     id: str
     name: str
@@ -455,6 +573,7 @@ class RetailerInfo:
     features: RetailerFeatures
     included_in_plan: bool | None = None
     source_kind: str | None = None
+    coverage: RetailerCoverage | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> RetailerInfo:
@@ -476,6 +595,7 @@ class RetailerInfo:
             if isinstance(raw_features, Mapping)
             else RetailerFeatures(False, False, False, False, "no"),
             included_in_plan=data.get("includedInPlan"),
+            coverage=RetailerCoverage.from_dict(data.get("coverage")),
             source_kind=data.get("sourceKind"),
         )
 
@@ -542,6 +662,7 @@ class BasketLineOffer:
     offer_terms: dict[str, Any] | None = None
     price_status: str | None = None
     member_price: float | None = None
+    source_attribution: str | None = None
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> BasketLineOffer:
@@ -563,6 +684,7 @@ class BasketLineOffer:
             price_location=data.get("priceLocation"),
             location_status=data.get("locationStatus"),
             offer_terms=data.get("offerTerms"),
+            source_attribution=data.get("sourceAttribution"),
             in_stock=bool(data.get("inStock", False)),
             promotions=tuple(str(p) for p in (data.get("promotions") or [])),
             stock_state=data.get("stockState"),
@@ -709,6 +831,7 @@ class OptimizeBasketResponse:
     country: str | None = None
     currency: str | None = None
     location_status: dict[str, str] = field(default_factory=dict)
+    recovery: GroceryRecovery | None = None
 
     @classmethod
     def from_dict(
@@ -722,6 +845,7 @@ class OptimizeBasketResponse:
             country=data.get("country"),
             currency=data.get("currency"),
             location_status=dict(data.get("locationStatus") or {}),
+            recovery=GroceryRecovery.from_dict(data.get("recovery")),
             mode=str(data.get("mode", "live-compute")),
             items=tuple(
                 BasketItemResolution.from_dict(i)

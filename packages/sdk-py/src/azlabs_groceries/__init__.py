@@ -57,6 +57,9 @@ from .models import (
     BasketLineOffer,
     CompareMatch,
     CompareResponse,
+    CoverageSample,
+    FeedSample,
+    GroceryRecovery,
     Notice,
     Offer,
     OptimalSplitBasketSummary,
@@ -65,6 +68,8 @@ from .models import (
     Product,
     ProductResponse,
     RateLimitInfo,
+    RecoveryAlternatives,
+    RetailerCoverage,
     RetailerBarcodeResult,
     RetailerFeatures,
     RetailerInfo,
@@ -77,7 +82,7 @@ from .models import (
     UnitPrice,
 )
 
-__version__ = "1.0.1"
+__version__ = "1.0.2"
 
 __all__ = [
     "DeleteWatchlistResponse",
@@ -114,6 +119,9 @@ __all__ = [
     "CURRENCY_SYMBOLS",
     "CompareMatch",
     "CompareResponse",
+    "CoverageSample",
+    "FeedSample",
+    "GroceryRecovery",
     "CountryCode",
     "CountrySlug",
     "DEFAULT_AREA",
@@ -135,6 +143,8 @@ __all__ = [
     "Product",
     "ProductResponse",
     "RateLimitInfo",
+    "RecoveryAlternatives",
+    "RetailerCoverage",
     "RetailerBarcodeResult",
     "RetailerBarcodeStatus",
     "RetailerFeatures",

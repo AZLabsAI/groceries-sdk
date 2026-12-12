@@ -13,6 +13,12 @@ Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azl
 
 ## Install
 
+Use the 1.0.2 source installation below for recovery and retailer coverage. PyPI 1.0.1 reads the original response fields but ignores this new metadata.
+
+`compare` and `search` return optional `recovery` with `reason`, `message` and, when available, `alternatives`. Keep `alternatives.products` under their own stores and label previews. `last_known_prices` are historical only. Preserve each price's `source_attribution`. Pass `recovery=False` to omit both groups. The original reason and billing remain unchanged.
+
+An empty live lookup costs zero after settlement. Live baskets charge only priced lines. `rate_limit.credits_refunded` may indicate a partial refund. Read `credits_returned` and `credits_charged` separately. For HTTP 429, including `attempt_limit_reached`, wait for `retry_after_seconds` before another request.
+
 Use version 1.0.1 or the source installation below for history, watchlists and price filters. Read `verified_savings_vs_best_single_store_zar` for confirmed comparisons. When it is `None`, the legacy numeric field returns zero for compatibility.
 
 ```bash

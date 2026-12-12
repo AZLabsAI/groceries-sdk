@@ -8,6 +8,10 @@ Get a free API key (`sk-azl-live-...`) at [https://azlabs.ai/account](https://az
 
 ## Reading prices
 
+Use the source build below for recovery and history tools. The npm 1.0.0 server predates these features. Search and compare support `recovery: false` to omit other retailers and last-known prices. Keep previews separate, preserve `sourceAttribution` and treat historical stock as unknown. A listing under `recovery.alternatives` belongs to its own retailer. It cannot establish a match at a requested store.
+
+Empty live price lookups cost zero credits after settlement. A basket charges only priced lines, so check both charged and returned counts. HTTP 429 can indicate a short-term attempt limit. Respect the displayed retry delay.
+
 Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
 
 The compare, search, product, basket and cart audit tools accept `postcode` and `storeId` where supported. For example, request `"postcode": "7806", "storeId": "WC21"` for Pick n Pay Constantia.
@@ -54,7 +58,7 @@ npm ci && npm run build
 node packages/mcp/dist/cli.js install cursor
 ```
 
-Replace `cursor` with `claude-code`, `claude-desktop`, `codex`, `vscode` or `windsurf`. For the npm release, run `npx -y @azlabsai/groceries-mcp@1.1.0 install cursor --npx` to generate a configuration pinned to that release. Run `azlabs-groceries-mcp` with no arguments to start a stdio server.
+Replace `cursor` with `claude-code`, `claude-desktop`, `codex`, `vscode` or `windsurf`. Run `node packages/mcp/dist/cli.js` with no arguments to start a stdio server.
 
 Compare accepts 1–10 products per retailer and search accepts 1–20. Use a comma-separated `store` for both. Search, compare, product lookup, basket optimization and cart audits accept `requireExact`, `maxObservationAgeDays` (0–365) and `maxCacheAgeSeconds` (0–86400). Barcode lookup accepts both age limits. Check `locationStatus`, `offerTerms`, `priceStatus` and `errors` before quoting prices. Cart audits compare complete product subtotals before delivery and exclude substitutes, unconfirmed stock and member-only prices.
 

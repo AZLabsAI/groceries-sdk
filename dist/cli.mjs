@@ -1195,6 +1195,7 @@ var AzLabsError = class extends Error {
   code;
   rateLimit;
   details;
+  recovery;
   constructor(message, options) {
     super(message, options.cause !== void 0 ? { cause: options.cause } : void 0);
     this.name = "AzLabsError";
@@ -1202,6 +1203,7 @@ var AzLabsError = class extends Error {
     this.code = options.code;
     this.rateLimit = options.rateLimit;
     this.details = options.details;
+    this.recovery = options.details?.recovery;
     Object.setPrototypeOf(this, new.target.prototype);
   }
 };
@@ -1266,6 +1268,7 @@ function toBasketLineOffer(offer, qty) {
     storeName: offer.storeName || STORE_NAMES[offer.store] || offer.store,
     productId: offer.productId,
     sourceKind: offer.sourceKind,
+    sourceAttribution: offer.sourceAttribution,
     observedAt: offer.observedAt === void 0 ? offer.priceObservedAt : offer.observedAt,
     fetchedAt: offer.fetchedAt,
     cacheStatus: offer.cacheStatus,
@@ -1354,7 +1357,8 @@ async function auditCart(client, rawText, options = {}) {
           ...location,
           ...request,
           store: retailers?.join(","),
-          limit: 5
+          limit: 5,
+          recovery: false
         }));
       }));
     }
@@ -1484,7 +1488,8 @@ async function auditCart(client, rawText, options = {}) {
   const rateLimit = { ...responses[responses.length - 1].rateLimit };
   if (responses.length > 1) {
     rateLimit.creditsCharged = responses.every((res) => res.rateLimit.creditsCharged != null) ? responses.reduce((total, res) => total + res.rateLimit.creditsCharged, 0) : null;
-    rateLimit.creditsRefunded = responses.every((res) => res.rateLimit.creditsRefunded);
+    rateLimit.creditsRefunded = responses.some((res) => res.rateLimit.creditsRefunded);
+    rateLimit.creditsReturned = responses.some((res) => res.rateLimit.creditsReturned != null) && responses.every((res) => !res.rateLimit.creditsRefunded || res.rateLimit.creditsReturned != null) ? responses.reduce((total, res) => total + (res.rateLimit.creditsReturned ?? 0), 0) : void 0;
     rateLimit.refundPending = responses.some((res) => res.rateLimit.refundPending);
     if (!responses.every((res) => res.rateLimit.creditStatus === rateLimit.creditStatus)) delete rateLimit.creditStatus;
   }
@@ -1544,6 +1549,8 @@ function parseRateLimitHeaders(headers) {
     monthlyReset: monthlyReset && monthlyReset.trim() ? monthlyReset.trim() : null,
     creditsRefunded,
     creditsCharged,
+    creditsReturned: parseHeaderInt(headers, "x-azl-credits-returned") ?? void 0,
+    retryAfterSeconds: parseRetryAfterSeconds(headers) ?? void 0,
     creditStatus: headers.get("x-azl-credit-status") ?? void 0,
     refundPending: headers.has("x-azl-refund-pending") ? headers.get("x-azl-refund-pending") === "1" : void 0
   };
@@ -1674,6 +1681,7 @@ var GroceryClient = class {
       country: targetCountry(options),
       store: options.store,
       limit: checkedInt("limit", options.limit, 1, MAX_COMPARE_LIMIT),
+      recovery: options.recovery,
       ...priceFilters(options),
       include: options.include,
       postcode: options.postcode,
@@ -1697,6 +1705,7 @@ var GroceryClient = class {
       area: options.area,
       country: targetCountry(options),
       limit: checkedInt("limit", options.limit, 1, MAX_SEARCH_LIMIT),
+      recovery: options.recovery,
       ...priceFilters(options),
       include: options.include,
       postcode: options.postcode,
@@ -1741,7 +1750,7 @@ var GroceryClient = class {
         code: "invalid_barcode"
       });
     }
-    const qs = buildQuery({ area: options.area, ...priceFilters(options) });
+    const qs = buildQuery({ area: options.area, store: options.store, ...priceFilters(options) });
     return this.request(
       "GET",
       `/barcode/${encodeURIComponent(trimmed)}${qs}`,
@@ -1980,7 +1989,7 @@ var GroceryClient = class {
         code,
         rateLimit,
         details,
-        retryAfterSeconds: parseRetryAfterSeconds(response.headers),
+        retryAfterSeconds: rateLimit.retryAfterSeconds ?? null,
         resetsAt: body.error?.resets_at ?? body.resets_at,
         upgradeUrl: body.error?.upgrade_url ?? body.upgrade_url,
         planUrl: body.error?.plan_url ?? body.plan_url
@@ -2502,7 +2511,47 @@ function formatPriceEvidence(price) {
   if (terms?.validFrom) parts.push(`from ${terms.validFrom}`);
   if (terms?.validTo) parts.push(`until ${terms.validTo}`);
   if (terms?.conditions?.length) parts.push(...terms.conditions);
+  if (price.sourceAttribution) parts.push(price.sourceAttribution);
   return parts.join(" \xB7 ");
+}
+function formatRecovery(result, currency) {
+  const { recovery, lastKnownPrices } = result;
+  const lines = [];
+  if (recovery && !result.notices?.some((notice) => notice.code === recovery.reason)) {
+    lines.push(`${recovery.reason}: ${recovery.message}`);
+  }
+  const row = (p, unit, historical) => {
+    const price = p.price == null ? "price unavailable" : `${unit} ${p.price.toFixed(2)}`;
+    const stock = historical ? "current stock unknown" : p.stockState ?? (p.inStock ? "in_stock" : "unknown");
+    return `- ${p.storeName} (${p.store}) \xB7 ${p.name} \xB7 ${price} \xB7 ${stock} \xB7 ${formatPriceEvidence(p)}`;
+  };
+  const other = recovery?.alternatives;
+  if (other?.products?.length) {
+    lines.push("", `Alternative retailers (${other.country}, separate from requested results)${other.preview ? " \xB7 preview only" : ""}`);
+    for (const product of other.products) {
+      lines.push(row({
+        ...product,
+        priceLocation: product.priceLocation ?? other.pricedAt?.[product.store],
+        locationStatus: product.locationStatus ?? other.locationStatus?.[product.store]
+      }, other.currency, false));
+    }
+  }
+  if (lastKnownPrices?.length) {
+    lines.push("", "Last-known prices (historical only, excluded from current comparisons)");
+    for (const product of lastKnownPrices) lines.push(row(product, currency, true));
+  }
+  return lines;
+}
+function formatCreditStatus(rate) {
+  if (!rate) return [];
+  const parts = [];
+  const pending = rate.refundPending || rate.creditStatus === "refund_pending" || rate.creditStatus === "charge_pending";
+  const count = (value) => `${value} ${value === 1 ? "credit" : "credits"}`;
+  if (rate.creditsCharged != null) parts.push(`${count(rate.creditsCharged)} ${pending ? "reserved" : "charged"}`);
+  if (rate.creditsReturned != null) parts.push(`${count(rate.creditsReturned)} returned`);
+  else if (rate.creditsRefunded) parts.push("refund confirmed");
+  if (pending) parts.push(rate.creditStatus === "charge_pending" ? "charge pending" : "refund pending");
+  return parts;
 }
 function formatPriceLocations(pricedAt, selection) {
   const applied = selection?.applied ?? {};
@@ -2622,6 +2671,10 @@ function parseArgs(argv) {
       out.requireExact = true;
       continue;
     }
+    if (token === "--no-recovery") {
+      out.recovery = false;
+      continue;
+    }
     if (token.startsWith("--")) {
       const eq = token.indexOf("=");
       const name = eq === -1 ? token : token.slice(0, eq);
@@ -2679,7 +2732,8 @@ Options:
   --postcode <code>                Pricing postcode where supported (four digits in ZA)
   --store-id <id>                  Pick n Pay branch in ZA or BilkaToGo branch in DK
   --retailers <a,b,...>            Limit to retailers (ZA ids; other countries: see "stores --country XX"): ${ALL_STORES.join(", ")}, ${ZA_EXTRA_STORES.join(", ")}
-                                   (compare, search, history, audit-cart)
+                                   (compare, search, history, barcode, audit-cart)
+  --no-recovery                    Omit other retailers and historical prices (compare, search)
   --limit <n>                      Compare 1\u201310, search 1\u201320 per retailer, history 1\u2013500 total
   --require-exact                  Exclude reference locations (compare, search, product, basket, audit-cart)
   --max-observation-age-days <n>   Historical observation age cap (0\u2013365 days)
@@ -2789,9 +2843,7 @@ function rateLimitLine(rl) {
   if (rl.monthlyRemaining !== null) {
     parts.push(`${rl.monthlyRemaining}${rl.monthlyLimit !== null ? `/${rl.monthlyLimit}` : ""} left this month`);
   }
-  if (rl.creditsRefunded) parts.push("credits refunded");
-  if (rl.refundPending) parts.push("refund pending");
-  if (rl.creditsCharged != null) parts.push(`${rl.creditsCharged} credits charged or reserved`);
+  parts.push(...formatCreditStatus(rl));
   return parts.length ? `Quota: ${parts.join(", ")}` : null;
 }
 function footer(res, includeArea = true) {
@@ -2834,30 +2886,33 @@ function formatMatches(matches, currency = "ZAR") {
   return lines;
 }
 function formatCompare(res, currency = "ZAR") {
+  currency = res.currency ?? currency;
   const lines = [`Compare: ${res.query}`, "", ...formatMatches(res.matches, currency)];
   const unmatched = Object.entries(res.unmatched ?? {}).filter(([, items]) => items.length > 0);
   if (unmatched.length) {
-    lines.push("", "Only at one retailer:");
+    lines.push("", "Unmatched listings:");
     for (const [, items] of unmatched) {
       for (const p of items.slice(0, 3)) lines.push(`${productLine(p, "  ", currency)}  ${p.name}`);
     }
   }
-  lines.push(...footer(res, currency === "ZAR"));
+  lines.push(...formatRecovery(res, currency), ...footer(res, currency === "ZAR"));
   return `${lines.join("\n")}
 `;
 }
 function formatSearch(res, currency = "ZAR") {
+  currency = res.currency ?? currency;
   const lines = [`Search: ${res.query} (${res.stores.join(", ") || "no retailers"})`, ""];
   if (res.products.length === 0) lines.push("No products found.");
   for (const p of res.products) {
     lines.push(`${productLine(p, "", currency)}  ${p.name}${p.size ? ` (${p.size})` : ""}  [${p.productId}]`);
   }
-  lines.push(...footer(res, currency === "ZAR"));
+  lines.push(...formatRecovery(res, currency), ...footer(res, currency === "ZAR"));
   return `${lines.join("\n")}
 `;
 }
 function formatBarcode(res) {
   const lines = [`Barcode: ${res.barcode} (${res.format})  found: ${res.found ? "yes" : "no"}`, ""];
+  lines.push(...formatRecovery(res, "ZAR"));
   if (res.found) lines.push(...formatMatches(res.matches), "");
   lines.push("Per retailer:");
   for (const [store, r] of Object.entries(res.lookup?.retailers ?? {})) {
@@ -2871,11 +2926,18 @@ function basketOfferLine(o, currency) {
   return `${pad(o.storeName || o.store, 12)} ${pad(fmtMoney(o.lineTotalZar, currency), 9)} (${fmtMoney(o.unitPriceZar, currency)} each)  ${o.name}  ${formatPriceEvidence(o)}`;
 }
 function formatBasket(res, currency = "ZAR") {
+  currency = res.currency ?? currency;
   const lines = ["Basket", ""];
+  const split = res.optimalSplitBasket;
+  lines.push(...formatRecovery(res, res.currency ?? currency));
+  if (split.itemsFound < split.itemsRequested) {
+    lines.push(split.itemsFound === 0 ? "No lines priced. Basket total unavailable." : "Partial basket. Subtotals exclude unpriced lines.");
+  }
   for (const item of res.items) {
     lines.push(`${item.quantity}x ${item.query}${item.matchedName ? ` -> ${item.matchedName}` : " -> no match"}`);
     if (item.bestOffer) lines.push(`    best: ${basketOfferLine(item.bestOffer, currency)}`);
   }
+  if (split.itemsFound === 0) return [...lines, ...footer(res, currency === "ZAR"), ""].join("\n");
   lines.push("", "Single-store totals:");
   for (const s of res.singleStoreOptions) {
     const missing = s.missingItems.length ? `  missing: ${s.missingItems.join(", ")}` : "";
@@ -2883,8 +2945,7 @@ function formatBasket(res, currency = "ZAR") {
       `  ${pad(s.storeName || s.store, 12)} ${pad(fmtMoney(s.totalZar, currency), 10)} ${s.itemsFound}/${s.itemsRequested} items${s.deliveryFeeZar ? `  incl. delivery ${fmtMoney(s.deliveryFeeZar, currency)}` : ""}  ${basketPriceStatus(s)}${missing}`
     );
   }
-  const split = res.optimalSplitBasket;
-  lines.push("", `Optimal split: ${fmtMoney(split.totalZar, currency)} across ${split.storesUsed.join(", ") || "no stores"}`);
+  lines.push("", `${split.itemsFound < split.itemsRequested ? "Partial split" : "Optimal split"}: ${fmtMoney(split.totalZar, currency)} across ${split.storesUsed.join(", ") || "no stores"}`);
   lines.push(`  items ${split.itemsFound}/${split.itemsRequested}, subtotal ${fmtMoney(split.subtotalZar, currency)}${currency === "ZAR" ? `, delivery ${fmtMoney(split.deliveryFeesZar, currency)}` : ", delivery excluded"}`);
   if (basketPriceStatus(split) === "confirmed" && split.verifiedSavingsVsBestSingleStoreZar != null && res.singleStoreOptions.some((s) => basketPriceStatus(s) === "confirmed")) {
     lines.push(`  saving vs best single store: ${fmtMoney(split.verifiedSavingsVsBestSingleStoreZar, currency)}`);
@@ -2915,6 +2976,7 @@ function formatProduct(res) {
   if (p.barcodes?.length) lines.push(`  Barcodes:  ${p.barcodes.join(", ")}`);
   const link = p.url ?? p.retailerUrl;
   if (link) lines.push(`  Link:      ${link}`);
+  lines.push(...formatRecovery(res, currency));
   lines.push(...footer(res));
   return `${lines.join("\n")}
 `;
@@ -2925,6 +2987,7 @@ function formatStores(res) {
     const f = r.features;
     const flags = [
       priceSourceLabel(r.sourceKind),
+      r.coverage ? `coverage: ${r.coverage.readiness} (sample only)` : null,
       f.liveStock ? "live stock" : "no stock data",
       f.promotions ? "promos" : null,
       `barcodes: ${f.barcodes}`
@@ -3128,10 +3191,21 @@ function reportError(err, wantJson, io) {
   }
   if (err instanceof AzLabsError) {
     if (wantJson) {
-      io.stderr(json({ error: { code: err.code, message: err.message, status: err.status } }));
+      io.stderr(json({
+        error: {
+          code: err.code,
+          message: err.message,
+          status: err.status,
+          retryAfterSeconds: err instanceof AzLabsRateLimitError ? err.retryAfterSeconds : void 0
+        },
+        recovery: err.recovery,
+        rateLimit: err.rateLimit
+      }));
       return 1;
     }
     const lines = [`Error${err.code ? ` [${err.code}]` : ""}: ${err.message}`];
+    if (err.recovery && err.recovery.message !== err.message) lines.push(err.recovery.message);
+    lines.push(...formatCreditStatus(err.rateLimit));
     if (err instanceof AzLabsAuthError) {
       lines.push(`Check your API key at ${DASHBOARD_URL}`);
       if (err.requiredPlan) lines.push(`Required plan: ${err.requiredPlan}`);
@@ -3140,7 +3214,7 @@ function reportError(err, wantJson, io) {
       if (err.retryAfterSeconds !== null && err.retryAfterSeconds !== void 0) {
         lines.push(`Retry after ${err.retryAfterSeconds}s`);
       }
-      if (err.upgradeUrl) lines.push(`Upgrade: ${err.upgradeUrl}`);
+      if (err.upgradeUrl && err.code !== "attempt_limit_reached") lines.push(`Upgrade: ${err.upgradeUrl}`);
     }
     io.stderr(`${lines.join("\n")}
 `);
@@ -3227,6 +3301,10 @@ async function runCli(argv, ioOverrides = {}) {
       if (command !== "barcode" && (args.maxObservationAgeDays || args.maxCacheAgeSeconds)) throw new UsageError("Freshness filters require a price lookup.");
     }
     const country = parseCountry(args.country);
+    if (args.recovery === false && command !== "compare" && command !== "search") {
+      throw new UsageError("--no-recovery applies to compare and search.");
+    }
+    if (command === "barcode" && country && country !== "ZA") throw new UsageError("Barcode lookup supports South Africa only.");
     if (command !== "history" && [args.productId, args.priceLocation, args.size, args.from, args.to].some((v) => v !== void 0)) {
       throw new UsageError("--product-id, --price-location, --size, --from and --to are history filters.");
     }
@@ -3336,6 +3414,7 @@ Get a free key at ${DASHBOARD_URL}
       }
       case "compare": {
         let res = await client.compare(query, {
+          recovery: args.recovery,
           clientSource: "cli",
           ...location,
           area,
@@ -3349,6 +3428,7 @@ Get a free key at ${DASHBOARD_URL}
       }
       case "search": {
         const res = await client.search(query, {
+          recovery: args.recovery,
           clientSource: "cli",
           store: retailers?.join(",") ?? "all",
           area,
@@ -3360,7 +3440,7 @@ Get a free key at ${DASHBOARD_URL}
         return 0;
       }
       case "barcode": {
-        const res = await client.lookupBarcode(query, { clientSource: "cli", area, ...freshness });
+        const res = await client.lookupBarcode(query, { clientSource: "cli", area, store: retailers?.join(","), ...freshness });
         emit(res, () => formatBarcode(res));
         return 0;
       }

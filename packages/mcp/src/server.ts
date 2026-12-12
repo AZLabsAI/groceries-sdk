@@ -11,6 +11,7 @@ import {
   MAX_SEARCH_LIMIT,
   getMarketStarters,
   formatPriceHistory,
+  formatCreditStatus,
   normalizeCountryCode,
   parseCartText,
   TOTAL_STORE_COUNT,
@@ -56,6 +57,7 @@ const LOCATION_INPUT = {
   postcode: z.string().min(1).max(20).optional().describe("Pricing postcode where supported. Four digits in ZA."),
   storeId: z.string().min(1).max(20).optional().describe("ZA Pick n Pay branch (WC18 or WC21) or numeric DK BilkaToGo branch. Check returned location and notices."),
 };
+const RECOVERY_INPUT = z.boolean().optional().describe("Set false to omit alternative retailers and last-known prices. Requested results and billing stay the same.");
 const COUNTRY_LIST_DESC = `${COUNTRIES.join(", ")} (UK accepted as alias for GB)`;
 
 export const AGENT_GUIDE_MARKDOWN = `# AZ Labs Grocery Data API: Agent Guide
@@ -89,7 +91,8 @@ Supported currencies (14): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`,
    - Statuses \`not_searched\` and \`not_in_plan\` mean the retailer was not checked, not that the item is absent.
 5. **Send shoppers to buy via \`url\`**: Include the product's \`url\` buy link when present. This API never places orders. Some retailers publish no product links, so \`url\` can be \`null\`.
 6. Read \`sourceKind\` on each offer. Label advertised promotions, historical observations, saved examples and unknown sources explicitly. Quote \`observedAt\` when available. \`fetchedAt\` is the retrieval time only. Warn about stale results using \`cacheStatus\` and \`cacheAgeSeconds\`. A fresh request can return an old price. Treat mixed-source basket totals as estimates.
-7. **Quota & refunds**: Only a confirmed refund restores credits (\`X-AZL-Credits-Refunded: 1\`). Live baskets cost 1 request per item.
+7. **Quota & refunds**: Empty live price lookups cost zero after settlement. A usable unmatched listing can still be charged. Live baskets reserve one credit per line and charge only priced lines. Check creditsCharged and creditsReturned separately. On HTTP 429 wait for Retry-After. An attempt limit is separate from plan credits.
+   Keep recovery.alternatives separate and label previews. Preserve sourceAttribution. Last-known prices are historical only, with unknown current stock. Neither belongs in the requested rankings. A missing price does not prove absence.
 8. **Countries (\`country\`)**: ${COUNTRY_LIST_DESC} (default \`ZA\`).
 9. **South Africa provinces (\`area\`, ZA only)**: \`western-cape\` (default), \`gauteng\`, \`kwazulu-natal\`, \`eastern-cape\`, \`free-state\`, \`limpopo\`, \`mpumalanga\`, \`north-west\`, \`northern-cape\`.
 
@@ -146,25 +149,25 @@ function formatToolError(err: unknown): {
   if (err instanceof AzLabsRateLimitError) {
     const retryText =
       err.retryAfterSeconds !== null ? ` Retry after ${err.retryAfterSeconds}s.` : "";
-    const upgradeText = err.upgradeUrl ? ` Upgrade plans: ${err.upgradeUrl}` : "";
+    const upgradeText = err.upgradeUrl && err.code !== "attempt_limit_reached" ? ` Upgrade plans: ${err.upgradeUrl}` : "";
     return {
       isError: true,
       content: [
         {
           type: "text",
-          text: `Rate limit reached (${err.code}): ${err.message}${retryText}${upgradeText}`,
+          text: [`Rate limit reached (${err.code}): ${err.message}${retryText}${upgradeText}`, ...formatCreditStatus(err.rateLimit)].join("\n"),
         },
       ],
     };
   }
   if (err instanceof AzLabsError) {
-    const refunded = err.rateLimit?.creditsRefunded ? " (Request credits were refunded.)" : "";
+    const explanation = err.recovery && err.recovery.message !== err.message ? [err.recovery.message] : [];
     return {
       isError: true,
       content: [
         {
           type: "text",
-          text: `AZ Labs Grocery API error (${err.status} ${err.code}): ${err.message}${refunded}`,
+          text: [`AZ Labs Grocery API error (${err.status} ${err.code}): ${err.message}`, ...explanation, ...formatCreditStatus(err.rateLimit)].join("\n"),
         },
       ],
     };
@@ -287,6 +290,7 @@ export function createGroceriesMcpServer(
           .max(MAX_COMPARE_LIMIT)
           .optional()
           .describe("Maximum products to evaluate per retailer (1–10, default 5)."),
+        recovery: RECOVERY_INPUT,
         includeBarcodes: z
           .boolean()
           .optional()
@@ -338,6 +342,7 @@ export function createGroceriesMcpServer(
           .describe('Filter to one or more comma-separated retailer ids (e.g. "pnp", "checkers", "za_spar", "de_rewe", "no_meny") or "all" (default). Call list_grocery_stores for a country\'s retailer ids.'),
         area: AREA_ENUM.optional().describe("South African province slug (ZA only; defaults to western-cape)."),
         limit: z.number().int().min(1).max(MAX_SEARCH_LIMIT).optional().describe("Products per retailer (1–20, default 5)."),
+        recovery: RECOVERY_INPUT,
         includeBarcodes: z
           .boolean()
           .optional()
@@ -376,6 +381,7 @@ export function createGroceriesMcpServer(
         "Find an exact product across South African retailers using its EAN-8, UPC-A (12-digit), EAN-13, or GTIN-14 barcode. Always inspect lookup.retailers before claiming a store does not stock the product.",
       inputSchema: {
         ...FRESHNESS_INPUT,
+        store: z.string().min(1).optional().describe("Comma-separated South African retailer IDs."),
         ean: z
           .string()
           .regex(/^[0-9]{8}$|^[0-9]{12,14}$/, "Must be an 8, 12, 13, or 14 digit barcode")
@@ -406,7 +412,7 @@ export function createGroceriesMcpServer(
     "optimize_grocery_basket",
     {
       title: "Optimize Multi-Item Grocery Basket",
-      description: `Optimize a shopping list or recipe (1–15 items) across retailers in any of ${COUNTRY_COUNT} countries (${COUNTRY_LIST_DESC}; default ZA). Ranks single-store totals and calculates the optimal multi-store split basket. Note: a live basket uses 1 request credit per item.`,
+      description: `Optimize a shopping list or recipe (1–15 items) across retailers in any of ${COUNTRY_COUNT} countries (${COUNTRY_LIST_DESC}; default ZA). Live baskets reserve one credit per line and charge only priced lines. Partial totals exclude unpriced lines.`,
       inputSchema: {
         items: z
           .array(

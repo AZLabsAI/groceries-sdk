@@ -1,5 +1,7 @@
 import {
   CURRENCY_SYMBOLS,
+  formatCreditStatus,
+  formatRecovery,
   basketPriceStatus,
   pastedCartDifference,
   formatPriceEvidence,
@@ -69,13 +71,7 @@ function formatRateLimitLine(rateLimit?: RateLimitInfo): string | null {
   if (rateLimit.monthlyRemaining !== null) {
     parts.push(`monthly remaining ${rateLimit.monthlyRemaining}`);
   }
-  if (rateLimit.creditsCharged !== null) {
-    parts.push(`credits charged ${rateLimit.creditsCharged}`);
-  }
-  if (rateLimit.refundPending) parts.push("refund pending");
-  if (rateLimit.creditsRefunded) {
-    parts.push("credits refunded (0 charged)");
-  }
+  parts.push(...formatCreditStatus(rateLimit));
   return parts.length > 0 ? `_Quota: ${parts.join(" | ")}_` : null;
 }
 
@@ -153,7 +149,7 @@ export function formatCompareResult(result: WithRateLimit<CompareResponse>, coun
     lines.push(`\n**Unmatched retailer listings:** ${summary}`);
   }
 
-  lines.push(...formatNoticesAndErrors(result.notices, result.errors));
+  lines.push(...formatRecovery(result, currency), ...formatNoticesAndErrors(result.notices, result.errors));
   const quotaLine = formatRateLimitLine(result.rateLimit);
   if (quotaLine) lines.push(quotaLine);
 
@@ -178,7 +174,7 @@ export function formatSearchResult(result: WithRateLimit<SearchResponse>, countr
     }
   }
 
-  lines.push(...formatNoticesAndErrors(result.notices, result.errors));
+  lines.push(...formatRecovery(result, currency), ...formatNoticesAndErrors(result.notices, result.errors));
   const quotaLine = formatRateLimitLine(result.rateLimit);
   if (quotaLine) lines.push(quotaLine);
 
@@ -242,7 +238,7 @@ export function formatBarcodeResult(result: WithRateLimit<BarcodeResponse>): str
     }
   }
 
-  lines.push(...formatNoticesAndErrors(result.notices, result.errors));
+  lines.push(...formatRecovery(result, "ZAR"), ...formatNoticesAndErrors(result.notices, result.errors));
   const quotaLine = formatRateLimitLine(result.rateLimit);
   if (quotaLine) lines.push(quotaLine);
 
@@ -259,6 +255,15 @@ export function formatBasketResult(result: WithRateLimit<OptimizeBasketResponse>
 
   lines.push(...formatPricedAt(result.pricedAt, result.storeSelection));
 
+  lines.push(...formatRecovery(result, currency));
+  if (split.itemsFound === 0) {
+    lines.push("No lines priced. Basket total unavailable.", ...formatNoticesAndErrors(result.notices, result.errors));
+    const quota = formatRateLimitLine(result.rateLimit);
+    if (quota) lines.push(quota);
+    return withJsonBlock(lines, result);
+  }
+  const partial = split.itemsFound < split.itemsRequested;
+  if (partial) lines.push("Partial basket. Subtotals exclude unpriced lines.");
   lines.push("### Single-Store Rankings");
   if (result.singleStoreOptions.length === 0) {
     lines.push("No single store fulfilled items in this basket.");
@@ -275,7 +280,7 @@ export function formatBasketResult(result: WithRateLimit<OptimizeBasketResponse>
 
   const comparable = basketPriceStatus(split) === "confirmed" && split.verifiedSavingsVsBestSingleStoreZar != null
     && result.singleStoreOptions.some((s) => basketPriceStatus(s) === "confirmed");
-  lines.push("### Optimal Split Basket");
+  lines.push(partial ? "### Partial Split Basket" : "### Optimal Split Basket");
   lines.push(
     `- **Stores used:** ${split.storesUsed.join(", ") || "none"} (${split.itemsFound}/${split.itemsRequested} items found)`,
   );
@@ -325,7 +330,7 @@ export function formatProductResult(result: WithRateLimit<ProductResponse>): str
   }
   lines.push(`- **Price source:** ${formatPriceEvidence(p)}`);
 
-  lines.push(...formatNoticesAndErrors(result.notices));
+  lines.push(...formatRecovery(result, currency), ...formatNoticesAndErrors(result.notices));
   const quotaLine = formatRateLimitLine(result.rateLimit);
   if (quotaLine) lines.push(quotaLine);
 
@@ -348,6 +353,7 @@ export function formatStoresResult(result: WithRateLimit<StoresResponse>): strin
     lines.push(
       `- **${retailer.name}** (\`${retailer.id}\`)${planFlag}: ${priceSourceLabel(retailer.sourceKind)} | pricing: \`${retailer.pricing}\`, liveStock: \`${retailer.features.liveStock}\`, barcodes: \`${retailer.features.barcodes}\`. ${retailer.pricingNote}`,
     );
+    if (retailer.coverage) lines.push(`  Coverage: ${retailer.coverage.readiness} (sample only).`);
   }
 
   return withJsonBlock(lines, result);

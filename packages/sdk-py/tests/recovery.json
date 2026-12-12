@@ -1,0 +1,33 @@
+{
+  "country": "FR",
+  "currency": "EUR",
+  "query": "milk",
+  "stores": ["fr_requested"],
+  "products": [],
+  "matches": [],
+  "unmatched": {},
+  "errors": {"fr_requested": "timeout"},
+  "recovery": {
+    "reason": "search_unavailable",
+    "message": "Requested store unavailable.",
+    "alternatives": {
+      "country": "FR",
+      "currency": "EUR",
+      "stores": ["fr_other"],
+      "pricedAt": {"fr_other": "Reference branch"},
+      "locationStatus": {"fr_other": "reference"},
+      "preview": true,
+      "products": [{
+        "store": "fr_other", "storeName": "Alternative", "productId": "a",
+        "name": "Alternative milk 1L", "price": 2, "inStock": true, "promotions": [],
+        "sourceKind": "catalogue", "sourceAttribution": "Example source credit"
+      }]
+    }
+  },
+  "lastKnownPrices": [{
+    "store": "fr_requested", "storeName": "Requested", "productId": "b",
+    "name": "Previous milk 1L", "price": 1, "inStock": false, "promotions": [],
+    "stockState": "unknown", "sourceKind": "catalogue", "cacheStatus": "stale",
+    "fetchedAt": "2026-01-01T09:10:00Z", "priceLocation": "Original branch"
+  }]
+}

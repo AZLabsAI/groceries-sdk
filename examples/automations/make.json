@@ -44,6 +44,14 @@
         "scope": "roundtrip",
         "variables": [
           {
+            "name": "recovery",
+            "value": "{{1.data.recovery}}"
+          },
+          {
+            "name": "lastKnownPrices",
+            "value": "{{1.data.lastKnownPrices}}"
+          },
+          {
             "name": "country",
             "value": "{{1.data.country}}"
           },
