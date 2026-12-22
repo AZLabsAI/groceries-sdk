@@ -31,7 +31,7 @@ Check it works: `azlabs-groceries --version`
 
 If the command is not found on macOS/Linux, run `export PATH="$HOME/.local/bin:$PATH"`.
 
-To install the skill alone, run `npx skills add AZLabsAI/groceries-sdk`. For the basic CLI, run `npm install -g @azlabsai/groceries`. The commands below use the standalone CLI from the installers above. npm 1.0.0 lacks `history`, location and age filters, `--no-recovery` and returned credit counts. Its multi-retailer search makes one request per retailer.
+To install the skill alone, run `npx skills add AZLabsAI/groceries-sdk`. For the CLI via npm (`1.1.0`), run `npm install -g @azlabsai/groceries`. It includes `history`, location and age filters, `--no-recovery` and returned credit counts.
 
 ## 2. Handle the API key safely
 
@@ -110,7 +110,7 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 
 ## 5. Optional: MCP server
 
-For the nine published tools, print a client configuration with `npx -y @azlabsai/groceries-mcp@1.0.0 install claude-code --npx`. For the tenth tool (`get_grocery_price_history`), price filters, recovery and partial refund details, build the server with Node 22+.
+For all ten published tools (including `get_grocery_price_history`), price filters, recovery and partial refund details, print a client configuration with `npx -y @azlabsai/groceries-mcp@1.1.1 install claude-code --npx`. Or build from source with Node 22+:
 
 ```bash
 git clone https://github.com/AZLabsAI/groceries-sdk.git
@@ -125,7 +125,7 @@ Resources: `azlabs://grocery/openapi`, `azlabs://grocery/guide`.
 
 ## 6. SDKs
 
-Install the TypeScript SDK with `npm install @azlabsai/groceries@1.0.0`. Keep the key on the server. For history, watchlists, price filters, typed recovery and returned credit counts, use the Node 22+ source build above. Run `npm pack ./packages/sdk-ts` and install the resulting archive in your project.
+Install the TypeScript SDK with `npm install @azlabsai/groceries@1.1.0`. Keep the key on the server. It includes history, watchlists, price filters, typed recovery and returned credit counts.
 
 ```ts
 import { createGroceryClient } from "@azlabsai/groceries";
@@ -138,7 +138,7 @@ console.log(res.matches[0]?.cheapestStores, res.rateLimit.remaining);
 Python 3.10+ supports history, watchlists, price filters, recovery and partial refund details with the PyPI release.
 
 ```bash
-python -m pip install azlabs-groceries==1.0.2
+python -m pip install azlabs-groceries==1.0.3
 ```
 
 ```python

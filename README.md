@@ -27,11 +27,11 @@ Choose the command for your project. Use Node 18+ for npm or Python 3.10+ in a v
 | What you need | Command |
 | --- | --- |
 | [TypeScript or JavaScript SDK](https://www.npmjs.com/package/@azlabsai/groceries) | `npm install @azlabsai/groceries@1.1.0` |
-| [Python SDK](https://pypi.org/project/azlabs-groceries/) | `python -m pip install azlabs-groceries==1.0.2` |
+| [Python SDK](https://pypi.org/project/azlabs-groceries/) | `python -m pip install azlabs-groceries==1.0.3` |
 | CLI only | `npm install -g @azlabsai/groceries` |
-| [MCP server](https://www.npmjs.com/package/@azlabsai/groceries-mcp) configuration for Cursor | `npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx` |
+| [MCP server](https://www.npmjs.com/package/@azlabsai/groceries-mcp) configuration for Cursor | `npx -y @azlabsai/groceries-mcp@1.1.1 install cursor --npx` |
 
-PyPI **1.0.2** includes price history, watchlists, price filters, recovery and partial refund details. The npm **1.0.0** packages support comparisons, searches, baskets and offline examples. For the newer features in Node, use the [standalone CLI and skill](#1-cli--agent-skill-start-here) or the [TypeScript](./packages/sdk-ts#install) and [MCP](./examples/mcp) source builds. Only the SDKs manage watchlists.
+PyPI **1.0.3**, npm **`@azlabsai/groceries@1.1.0`** and npm **`@azlabsai/groceries-mcp@1.1.1`** include price history, price filters, recovery and partial refund details (PyPI 1.0.3 also raises the default timeout to 45 seconds and stops replaying possibly charged requests). Only the TypeScript and Python SDKs manage watchlists.
 
 ## Packages in This Monorepo
 
@@ -48,7 +48,7 @@ The CLI, SDKs and MCP server identify their requests with the `X-AZLabs-Client` 
 
 ## Missing prices and returned credits
 
-The examples below use the standalone CLI, Python 1.0.2 or the Node source builds. In npm 1.0.0, `rateLimit.creditsRefunded` can mean a full or partial refund. Read `creditsCharged` for the charge. For the returned count, use Python's `rate_limit.credits_returned`, the TypeScript source build's `rateLimit.creditsReturned` or the HTTP header `X-AZL-Credits-Returned`.
+Read `rateLimit.creditsCharged` for the charge and `rateLimit.creditsReturned` (Python `rate_limit.credits_returned`, or HTTP header `X-AZL-Credits-Returned`) for the returned count. A partial refund can have both `creditsCharged` and `creditsReturned`.
 
 Search and compare can return `recovery.reason`, `recovery.message` and `recovery.alternatives` from other retailers in the same country. A preview does not grant access to that retailer. Keep `lastKnownPrices` separate as historical evidence with unknown current stock. Preserve the original retailer, date, location and `sourceAttribution`. Neither group enters the requested results, rankings or charges. To omit both groups, use `--no-recovery`, `recovery: false` in TypeScript or MCP, `recovery=False` in Python, or `recovery=false` in HTTP.
 
@@ -76,7 +76,7 @@ Search, compare, product lookup, basket optimization and cart audits accept all 
 
 ## Price history and watchlists
 
-Use Python 1.0.2 from PyPI or build the TypeScript SDK and MCP server from source. For CLI history use the standalone installer below.
+Available in PyPI **1.0.3**, npm **`@azlabsai/groceries@1.1.0`**, npm **`@azlabsai/groceries-mcp@1.1.1`**, and the standalone CLI (`azlabs-groceries history`).
 
 Run `azlabs-groceries history "milk" --country ZA --retailers pnp --limit 10` to read stored records. Use `--product-id` in place of the query for one retailer ID. The SDK equivalents are `getPriceHistory({ q: "milk", store: "pnp" })` and `get_price_history(q="milk", store="pnp")`. MCP exposes `get_grocery_price_history` with `query` or `productId`. Each successful history request costs one credit.
 
@@ -206,7 +206,7 @@ console.log("Quota remaining today:", basket.rateLimit.remaining);
 ## 3. Python SDK (`azlabs-groceries`)
 
 ```bash
-python -m pip install azlabs-groceries==1.0.2
+python -m pip install azlabs-groceries==1.0.3
 ```
 
 ```python
@@ -238,12 +238,12 @@ Async usage is identical with `async with AsyncGroceryClient(api_key=...) as cli
 Print a configuration for any of `cursor`, `claude-code`, `claude-desktop`, `codex`, `vscode` and `windsurf`.
 
 ```bash
-npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx
+npx -y @azlabsai/groceries-mcp@1.1.1 install cursor --npx
 ```
 
 Merge the output into your client settings. See [MCP setup](./examples/mcp) for the file locations, a pinned npm launcher and example prompts. Call `get_grocery_starters` with country `DE` to test offline. For live requests set `AZLABS_API_KEY` in the server's environment.
 
-The [MCP server](./packages/mcp) on npm exposes nine tools and two resources. The source build adds `get_grocery_price_history` as a tenth tool. For a workflow with no agent, use the [n8n, Make and Zapier examples](./examples/automations).
+The [MCP server](./packages/mcp) on npm exposes all ten tools (including `get_grocery_price_history`) and two resources. For a workflow with no agent, use the [n8n, Make and Zapier examples](./examples/automations).
 
 ### Lovable and Bolt
 
@@ -253,7 +253,7 @@ Install `@azlabsai/groceries` in your backend or Edge routes, store `AZLABS_API_
 
 ## API Endpoints Covered
 
-This table covers Python 1.0.2 and the repository builds. The npm 1.0.0 packages cover the first seven rows.
+This table covers PyPI 1.0.3, npm `@azlabsai/groceries@1.1.0`, npm `@azlabsai/groceries-mcp@1.1.1` and the repository builds.
 
 | Endpoint | CLI | TS SDK | Python SDK | MCP Tool |
 | --- | --- | --- | --- | --- |

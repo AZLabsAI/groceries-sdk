@@ -94,7 +94,7 @@ When you leave `max_retries` unset, a request that spends credits is retried (up
 
 Your own settings are used as given. Setting `max_retries` retries every timeout, network error and `5xx` up to that number, and **each attempt may be charged**. Use `max_retries=0` to disable retries. A `timeout` below 20 seconds can abandon requests that are still charged. If you pass your own `http_client`, its timeout applies instead (httpx defaults to 5 seconds), so set it to 45 seconds.
 
-**Changelog (unreleased, source build):** the default timeout rose from 15 to 45 seconds, and default retries no longer replay requests that may have been charged. Published releases up to 1.0.2 keep the old behavior; pass `timeout=45, max_retries=0` with them.
+**Changelog (1.0.3):** the default timeout rose from 15 to 45 seconds, and default retries no longer replay requests that may have been charged. Published releases up to 1.0.2 keep the old behavior; pass `timeout=45, max_retries=0` with them.
 
 ## Where a price came from
 

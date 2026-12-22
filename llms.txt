@@ -21,14 +21,14 @@ The standalone CLI `history` command and source MCP `get_grocery_price_history` 
 
 ## Reading prices
 
-Use PyPI 1.0.2, the standalone CLI or Node source builds for history, price filters, recovery and returned credit counts. The npm 1.0.0 SDK reports `creditsCharged` and `creditsRefunded`. A refund can be partial. Keep `recovery.alternatives` and `lastKnownPrices` out of requested matches, preserve `sourceAttribution`, and label the actual store, sample previews and historical dates. Opt out with `recovery=false` or `--no-recovery` for compare and search. Empty live lookups settle at zero. Check both charged and returned credits on partial baskets. Respect Retry-After on HTTP 429.
+PyPI 1.0.3, npm `@azlabsai/groceries@1.1.0`, npm `@azlabsai/groceries-mcp@1.1.1` and the standalone CLI all support history, price filters, recovery and returned credit counts. Keep `recovery.alternatives` and `lastKnownPrices` out of requested matches, preserve `sourceAttribution`, and label the actual store, sample previews and historical dates. Opt out with `recovery=false` or `--no-recovery` for compare and search. Empty live lookups settle at zero. Check both charged and returned credits on partial baskets. Respect Retry-After on HTTP 429.
 
 Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
 
 ## Official Packages
-- [TypeScript / JavaScript SDK](https://www.npmjs.com/package/@azlabsai/groceries) (Node 18+): `npm install @azlabsai/groceries@1.0.0`.
-- [Python SDK](https://pypi.org/project/azlabs-groceries/) (sync and async, Python 3.10+): `python -m pip install azlabs-groceries==1.0.2`.
-- [Optional MCP server](https://www.npmjs.com/package/@azlabsai/groceries-mcp): `npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx`.
+- [TypeScript / JavaScript SDK](https://www.npmjs.com/package/@azlabsai/groceries) (Node 18+): `npm install @azlabsai/groceries@1.1.0`.
+- [Python SDK](https://pypi.org/project/azlabs-groceries/) (sync and async, Python 3.10+): `python -m pip install azlabs-groceries==1.0.3`.
+- [Optional MCP server](https://www.npmjs.com/package/@azlabsai/groceries-mcp): `npx -y @azlabsai/groceries-mcp@1.1.1 install cursor --npx`.
 
 - [MCP client setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) for Cursor, Claude Code, Claude Desktop, Codex, VS Code and Windsurf. For a source build run `npm ci && npm run build` from the repository root with Node 22+, then `node packages/mcp/dist/cli.js install cursor`.
 - [Automation examples](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations) for n8n, Make and Zapier.

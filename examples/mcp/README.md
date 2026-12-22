@@ -3,10 +3,10 @@
 The server runs locally over stdio. With Node 18+, print a configuration that launches the published npm package.
 
 ```sh
-npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx
+npx -y @azlabsai/groceries-mcp@1.1.1 install cursor --npx
 ```
 
-For price history, recovery, price filters and partial refund details, build from source with Node 22+ instead.
+For the latest unreleased repository changes, build from source with Node 22+ instead.
 
 ```sh
 git clone https://github.com/AZLabsAI/groceries-sdk.git
@@ -30,7 +30,7 @@ Change `cursor` to the name in the first column. Merge the output into your exis
 For example, print the Codex configuration for the npm release with this command.
 
 ```sh
-npx -y @azlabsai/groceries-mcp@1.0.0 install codex --npx
+npx -y @azlabsai/groceries-mcp@1.1.1 install codex --npx
 ```
 
 ## Check the connection
