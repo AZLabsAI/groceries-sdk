@@ -16,10 +16,10 @@ Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azl
 In a Python 3.10+ virtual environment, install the [PyPI package](https://pypi.org/project/azlabs-groceries/).
 
 ```bash
-python -m pip install azlabs-groceries==1.0.2
+python -m pip install azlabs-groceries==1.0.3
 ```
 
-Version 1.0.2 includes history, watchlists, price filters, recovery and partial refund details.
+Version 1.0.3 no longer repeats a request that may already have been charged, and waits 45 seconds by default.
 
 Get a [free API key](https://azlabs.ai/account) and set `AZLABS_API_KEY` privately for the examples below. See the [country tutorials](https://azlabs.ai/guides/grocery-api-integration) and [automation examples](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations).
 
