@@ -16,11 +16,11 @@ Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ L
 Install the [npm package](https://www.npmjs.com/package/@azlabsai/groceries) locally for your project or globally for the CLI.
 
 ```bash
-npm install @azlabsai/groceries@1.0.0      # SDK
+npm install @azlabsai/groceries@1.1.0      # SDK
 npm install -g @azlabsai/groceries         # also puts the `azlabs-groceries` CLI on your PATH
 ```
 
-The Quickstart works with npm 1.0.0. For history, watchlists, price filters, typed recovery and returned credit counts, build the SDK with Node 22+ and install the resulting archive in your project.
+Version 1.1.0 includes history, watchlists, price filters, typed recovery and returned credit counts. To build from source instead, use Node 22+:
 
 ```bash
 git clone https://github.com/AZLabsAI/groceries-sdk.git
@@ -51,7 +51,7 @@ Add `--json` for raw JSON. Exit codes: `0` ok, `1` API or network error, `2` usa
 
 Install the matching Agent Skill with `npx skills add AZLabsAI/groceries-sdk`.
 
-These additional commands use the source build from the repository root. They also work with the standalone CLI from the [installers](https://github.com/AZLabsAI/groceries-sdk#1-cli--agent-skill-start-here).
+These additional commands are shown from a source build at the repository root. They also work with the standalone CLI from the [installers](https://github.com/AZLabsAI/groceries-sdk#1-cli--agent-skill-start-here).
 
 ```bash
 node packages/sdk-ts/dist/cli.js history "milk" --retailers pnp --limit 10
@@ -106,7 +106,7 @@ console.log("Found:", barcode.found, "Per retailer:", barcode.lookup.retailers);
 
 ## API Methods
 
-The first seven methods ship in npm 1.0.0. History and watchlist methods require the source build.
+All of these methods ship in npm 1.1.0.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
@@ -143,7 +143,7 @@ Currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`
 
 `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`.
 
-## Where a price came from (source build)
+## Where a price came from
 
 Keep search and compare `recovery.alternatives.products` under their own retailer names. The optional `preview` flag limits the result to a sample and gives no additional store access. Treat `lastKnownPrices` as historical only. Keep each listing's `sourceAttribution`, original date and location. Use `{ recovery: false }` or CLI `--no-recovery` to omit these extra results. The reason and charge stay the same.
 
@@ -169,7 +169,7 @@ Your own settings are used as given. Setting `maxRetries` retries every timeout,
 
 ## Rate Limits & Errors
 
-Every response includes `rateLimit`. In npm 1.0.0, `creditsRefunded` can indicate a partial refund. Check `creditsCharged` for the amount charged. For returned counts and settlement status, use the source build, which adds the optional fields below.
+Every response includes `rateLimit`. `creditsRefunded` can indicate a partial refund, so check `creditsCharged` for the amount charged. The optional fields below give the returned count and settlement status.
 
 ```ts
 {
