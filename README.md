@@ -1,6 +1,6 @@
 <p>
   <a href="https://azlabs.ai/products/grocery-api">
-    <img src="https://azlabs.ai/brand/cobalt/full-round-312.png" alt="AZ Labs" width="72" height="72" />
+    <img src="https://azlabs.ai/brand/cobalt/symbol-round-512.png" alt="AZ Labs" width="96" height="96" />
   </a>
 </p>
 
@@ -26,7 +26,7 @@ Choose the command for your project. Use Node 18+ for npm or Python 3.10+ in a v
 
 | What you need | Command |
 | --- | --- |
-| [TypeScript or JavaScript SDK](https://www.npmjs.com/package/@azlabsai/groceries) | `npm install @azlabsai/groceries@1.0.0` |
+| [TypeScript or JavaScript SDK](https://www.npmjs.com/package/@azlabsai/groceries) | `npm install @azlabsai/groceries@1.1.0` |
 | [Python SDK](https://pypi.org/project/azlabs-groceries/) | `python -m pip install azlabs-groceries==1.0.2` |
 | CLI only | `npm install -g @azlabsai/groceries` |
 | [MCP server](https://www.npmjs.com/package/@azlabsai/groceries-mcp) configuration for Cursor | `npx -y @azlabsai/groceries-mcp@1.0.0 install cursor --npx` |
@@ -176,7 +176,7 @@ For live requests, read AZLABS_API_KEY from my environment. If missing, point me
 Install the published SDK for the example below.
 
 ```bash
-npm install @azlabsai/groceries@1.0.0
+npm install @azlabsai/groceries@1.1.0
 ```
 
 ```ts

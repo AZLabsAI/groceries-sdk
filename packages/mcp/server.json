@@ -6,9 +6,9 @@
   "websiteUrl": "https://azlabs.ai/products/grocery-api",
   "icons": [
     {
-      "src": "https://azlabs.ai/brand/cobalt/full-round-312.png",
+      "src": "https://azlabs.ai/brand/cobalt/symbol-round-512.png",
       "mimeType": "image/png",
-      "sizes": ["312x312"]
+      "sizes": ["512x512"]
     }
   ],
   "repository": {
