@@ -11,6 +11,10 @@ on:
         description: "Release azlabs-groceries on PyPI"
         type: boolean
         default: false
+      publish_mcp:
+        description: "Publish io.github.AZLabsAI/groceries to the Official MCP Registry"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -124,3 +128,23 @@ jobs:
         with:
           packages-dir: release/python/
           password: ${{ secrets.PYPI_API_TOKEN }}
+
+  publish-mcp:
+    needs: verify
+    if: inputs.publish_mcp
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install mcp-publisher
+        run: |
+          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar -xz -C /usr/local/bin mcp-publisher
+          mcp-publisher --version
+      - name: Validate and publish to Official MCP Registry
+        working-directory: packages/mcp
+        run: |
+          mcp-publisher validate
+          mcp-publisher login github-oidc
+          mcp-publisher publish
