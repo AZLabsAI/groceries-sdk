@@ -13,7 +13,7 @@ Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries AP
 Use Node 18+ to print a client configuration for the [published server](https://www.npmjs.com/package/@azlabsai/groceries-mcp). Merge the output into your settings and restart the client. Replace `cursor` with `claude-code`, `claude-desktop`, `codex`, `vscode` or `windsurf` as needed.
 
 ```bash
-npx -y @azlabsai/groceries-mcp@1.1.0 install cursor --npx
+npx -y @azlabsai/groceries-mcp@1.1.1 install cursor --npx
 ```
 
 To use the CLI instead, install it with `npm install -g @azlabsai/groceries` and add the skill with `npx skills add AZLabsAI/groceries-sdk`. See the [repo README](https://github.com/AZLabsAI/groceries-sdk#readme).

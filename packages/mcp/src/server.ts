@@ -32,7 +32,7 @@ import {
 
 export const MCP_SERVER_NAME = "@azlabsai/groceries-mcp";
 export const MCP_SERVER_TITLE = "AZ Labs Groceries";
-export const MCP_SERVER_VERSION = "1.1.0";
+export const MCP_SERVER_VERSION = "1.1.1";
 export const MCP_SERVER_ICON_URL = "https://azlabs.ai/brand/cobalt/full-round-312.png";
 export const MCP_SERVER_WEBSITE_URL = "https://azlabs.ai/products/grocery-api";
 
