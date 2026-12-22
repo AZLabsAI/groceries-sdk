@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   verify:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (inputs.publish_npm || inputs.publish_pypi || !inputs.publish_mcp)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -130,14 +130,32 @@ jobs:
           password: ${{ secrets.PYPI_API_TOKEN }}
 
   publish-mcp:
-    needs: verify
-    if: inputs.publish_mcp
+    if: github.ref == 'refs/heads/main' && inputs.publish_mcp
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify server.json matches package.json and live npm release
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const { execFileSync } = require("node:child_process");
+            const pkg = JSON.parse(fs.readFileSync("packages/mcp/package.json", "utf8"));
+            const srv = JSON.parse(fs.readFileSync("packages/mcp/server.json", "utf8"));
+            if (srv.version !== pkg.version || srv.packages[0].version !== pkg.version) {
+              throw new Error(`Version mismatch: package.json=${pkg.version}, server.json=${srv.version}, pkgEntry=${srv.packages[0].version}`);
+            }
+            const live = execFileSync("npm", ["view", `${pkg.name}@${pkg.version}`, "version"], { encoding: "utf8" }).trim();
+            if (live !== pkg.version) {
+              throw new Error(`Live npm mismatch: expected ${pkg.version}, got ${live}`);
+            }
+            console.log(`Verified ${srv.name}@${srv.version} matches ${pkg.name}@${live} on npm`);
+          '
       - name: Install mcp-publisher
         run: |
           curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_linux_amd64.tar.gz" | tar -xz -C /usr/local/bin mcp-publisher
