@@ -9,7 +9,7 @@ Official Python SDK (sync & async) for the **[AZ Labs Groceries API](https://azl
 - Strongly typed frozen dataclasses + `py.typed` PEP 561 marker
 - Parsed `RateLimitInfo` on every response (including `credits_refunded`)
 - Typed exceptions (`AzLabsError`, `AzLabsAuthError`, `AzLabsRateLimitError`, `AzLabsValidationError`, `AzLabsNotFoundError`)
-- Bounded exponential backoff retries on `5xx` and transient network errors (never retries `4xx` or `429`)
+- Bounded exponential backoff retries that avoid charging twice (never retries `4xx` or `429`); see [Timeouts and retries](#timeouts-and-retries)
 
 ## Install
 
@@ -79,6 +79,16 @@ async def main() -> None:
 
 asyncio.run(main())
 ```
+
+## Timeouts and retries
+
+The default timeout is 45 seconds. The server can take 20 seconds on a search or compare, and a request you stop waiting for can still be charged.
+
+When you leave `max_retries` unset, a request that spends credits is retried (up to twice) only when the failed attempt was not charged: the connection was never established, or a `5xx` response reports `X-AZL-Credits-Charged: 0`. Read timeouts, dropped connections, pending refunds and `5xx` responses without that header are raised to you. Store and watchlist reads are free and are still retried. Watchlist writes are never retried.
+
+Your own settings are used as given. Setting `max_retries` retries every timeout, network error and `5xx` up to that number, and **each attempt may be charged**. Use `max_retries=0` to disable retries. A `timeout` below 20 seconds can abandon requests that are still charged. If you pass your own `http_client`, its timeout applies instead (httpx defaults to 5 seconds), so set it to 45 seconds.
+
+**Changelog (unreleased, source build):** the default timeout rose from 15 to 45 seconds, and default retries no longer replay requests that may have been charged. Published releases up to 1.0.2 keep the old behavior; pass `timeout=45, max_retries=0` with them.
 
 ## Where a price came from
 

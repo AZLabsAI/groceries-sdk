@@ -590,9 +590,13 @@ export interface GroceryClientConfig {
   apiKey: string;
   /** Override base URL (defaults to `https://azlabs.ai/api/v1/grocery`). */
   baseUrl?: string;
-  /** Per-attempt request timeout in milliseconds (defaults to 15000). */
+  /** Per-attempt request timeout in milliseconds (defaults to 45000; the server can take 20s). */
   timeoutMs?: number;
-  /** Maximum retries for transient 5xx/network errors (defaults to 2). Never retries 4xx. */
+  /**
+   * Maximum retries for transient 5xx/network errors (defaults to 2). Never retries 4xx.
+   * When omitted, requests that spend credits are retried only if the failed attempt was not charged.
+   * Setting a value opts in to retrying timeouts and other ambiguous failures, each of which may be charged.
+   */
   maxRetries?: number;
   /** Initial retry backoff delay in milliseconds (defaults to 300). */
   retryDelayMs?: number;

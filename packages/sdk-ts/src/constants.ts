@@ -1,5 +1,6 @@
 export const DEFAULT_BASE_URL = "https://azlabs.ai/api/v1/grocery";
-export const DEFAULT_TIMEOUT_MS = 15_000;
+// The server spends up to 20s on a search or compare. Waiting less abandons requests that are still charged.
+export const DEFAULT_TIMEOUT_MS = 45_000;
 export const DEFAULT_MAX_RETRIES = 2;
 export const DEFAULT_RETRY_DELAY_MS = 300;
 export const MAX_RETRY_DELAY_MS = 8_000;

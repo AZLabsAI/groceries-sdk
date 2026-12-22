@@ -251,6 +251,10 @@ def _serialize_basket_items(
     return serialized
 
 
+# Raised before a connection exists, so the request never reached the server.
+_UNSENT_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout, httpx.PoolTimeout)
+
+
 class _BaseGroceryClient:
     def __init__(
         self,
@@ -258,7 +262,7 @@ class _BaseGroceryClient:
         *,
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
-        max_retries: int = DEFAULT_MAX_RETRIES,
+        max_retries: int | None = None,
         retry_delay: float = DEFAULT_RETRY_DELAY_SECONDS,
     ) -> None:
         if not isinstance(api_key, str) or not api_key.strip():
@@ -269,9 +273,15 @@ class _BaseGroceryClient:
         self._api_key = api_key.strip()
         self._base_url = base_url.rstrip("/")
         self._timeout = timeout
-        self._max_retries = max(0, int(max_retries))
+        self._explicit_retries = max_retries is not None
+        self._max_retries = DEFAULT_MAX_RETRIES if max_retries is None else max(0, int(max_retries))
         self._retry_delay = max(0.0, float(retry_delay))
         self.last_rate_limit: RateLimitInfo | None = None
+
+    def _may_replay_charge(self, path: str) -> bool:
+        # Everything except store and watchlist reads spends credits. Unless the caller set
+        # max_retries, replay those only when the failed attempt demonstrably cost nothing.
+        return self._explicit_retries or path in ("/stores", "/watchlists")
 
     def _headers(self) -> dict[str, str]:
         return {
@@ -290,7 +300,7 @@ class GroceryClient(_BaseGroceryClient):
         *,
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
-        max_retries: int = DEFAULT_MAX_RETRIES,
+        max_retries: int | None = None,
         retry_delay: float = DEFAULT_RETRY_DELAY_SECONDS,
         transport: httpx.BaseTransport | None = None,
         http_client: httpx.Client | None = None,
@@ -333,6 +343,7 @@ class GroceryClient(_BaseGroceryClient):
 
         # A write may have committed even when its response is lost.
         retries = 0 if path == "/watchlists" and method != "GET" else self._max_retries
+        may_replay_charge = self._may_replay_charge(path)
         for attempt in range(retries + 1):
             try:
                 response = self._client.request(
@@ -348,7 +359,7 @@ class GroceryClient(_BaseGroceryClient):
                     status=0,
                     code="timeout" if isinstance(exc, httpx.TimeoutException) else "network_error",
                 )
-                if attempt < retries:
+                if attempt < retries and (may_replay_charge or isinstance(exc, _UNSENT_ERRORS)):
                     delay = _compute_backoff(self._retry_delay, attempt)
                     if delay > 0:
                         time.sleep(delay)
@@ -363,7 +374,9 @@ class GroceryClient(_BaseGroceryClient):
                 return payload, rate_limit
 
             err = _build_http_error(response, payload, rate_limit)
-            if response.status_code >= 500 and attempt < retries:
+            # A missing or non-zero charge header (gateway timeout, pending refund) is not proof of no charge.
+            if (response.status_code >= 500 and attempt < retries
+                    and (may_replay_charge or rate_limit.credits_charged == 0)):
                 last_error = err
                 delay = _compute_backoff(self._retry_delay, attempt)
                 if delay > 0:
@@ -635,7 +648,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
         *,
         base_url: str = DEFAULT_BASE_URL,
         timeout: float = DEFAULT_TIMEOUT_SECONDS,
-        max_retries: int = DEFAULT_MAX_RETRIES,
+        max_retries: int | None = None,
         retry_delay: float = DEFAULT_RETRY_DELAY_SECONDS,
         transport: httpx.AsyncBaseTransport | None = None,
         http_client: httpx.AsyncClient | None = None,
@@ -678,6 +691,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
 
         # A write may have committed even when its response is lost.
         retries = 0 if path == "/watchlists" and method != "GET" else self._max_retries
+        may_replay_charge = self._may_replay_charge(path)
         for attempt in range(retries + 1):
             try:
                 response = await self._client.request(
@@ -693,7 +707,7 @@ class AsyncGroceryClient(_BaseGroceryClient):
                     status=0,
                     code="timeout" if isinstance(exc, httpx.TimeoutException) else "network_error",
                 )
-                if attempt < retries:
+                if attempt < retries and (may_replay_charge or isinstance(exc, _UNSENT_ERRORS)):
                     delay = _compute_backoff(self._retry_delay, attempt)
                     if delay > 0:
                         await asyncio.sleep(delay)
@@ -708,7 +722,9 @@ class AsyncGroceryClient(_BaseGroceryClient):
                 return payload, rate_limit
 
             err = _build_http_error(response, payload, rate_limit)
-            if response.status_code >= 500 and attempt < retries:
+            # A missing or non-zero charge header (gateway timeout, pending refund) is not proof of no charge.
+            if (response.status_code >= 500 and attempt < retries
+                    and (may_replay_charge or rate_limit.credits_charged == 0)):
                 last_error = err
                 delay = _compute_backoff(self._retry_delay, attempt)
                 if delay > 0:

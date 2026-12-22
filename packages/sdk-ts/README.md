@@ -9,7 +9,7 @@ Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ L
 - Dual ESM + CJS builds with full TypeScript declarations
 - Typed errors (`AzLabsError`, `AzLabsAuthError`, `AzLabsRateLimitError`, `AzLabsValidationError`, `AzLabsNotFoundError`)
 - Parsed rate-limit & credit-refund metadata on every response (`rateLimit`)
-- Bounded exponential backoff retries on transient `5xx` and network errors (never retries `4xx` or `429`)
+- Bounded exponential backoff retries that avoid charging twice (never retries `4xx` or `429`); see [Timeouts and retries](#timeouts-and-retries)
 
 ## Install
 
@@ -156,6 +156,16 @@ Use the response `currency` even for basket amounts ending in `Zar`. Inspect `of
 Use `formatPriceEvidence(offer)` to display the source, observation date, retrieval time, cache information and location. Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local.
 
 Pass `{ postcode: "7806", storeId: "WC21" }` to search, compare, product lookup or basket optimization where supported. The CLI accepts `--postcode 7806 --store-id WC21`.
+
+## Timeouts and retries
+
+The default timeout is 45 seconds per attempt. The server can take 20 seconds on a search or compare, and a request you stop waiting for can still be charged.
+
+When you leave `maxRetries` unset, a request that spends credits is retried (up to twice) only when the failed attempt was not charged: the connection was never established, or a `5xx` response reports `X-AZL-Credits-Charged: 0`. Timeouts, dropped connections, pending refunds and `5xx` responses without that header are returned to you. Store and watchlist reads are free and are still retried. Watchlist writes are never retried.
+
+Your own settings are used as given. Setting `maxRetries` retries every timeout, network error and `5xx` up to that number, and **each attempt may be charged**. Use `maxRetries: 0` to disable retries. A `timeoutMs` below 20000 can abandon requests that are still charged.
+
+**Changelog (unreleased, source build):** the default timeout rose from 15 to 45 seconds, and default retries no longer replay requests that may have been charged. Published releases up to 1.1.0 keep the old behavior; pass `timeoutMs: 45000, maxRetries: 0` with them.
 
 ## Rate Limits & Errors
 
