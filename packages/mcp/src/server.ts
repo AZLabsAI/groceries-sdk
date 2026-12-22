@@ -31,7 +31,10 @@ import {
 } from "./formatters";
 
 export const MCP_SERVER_NAME = "@azlabsai/groceries-mcp";
+export const MCP_SERVER_TITLE = "AZ Labs Groceries";
 export const MCP_SERVER_VERSION = "1.1.0";
+export const MCP_SERVER_ICON_URL = "https://azlabs.ai/brand/cobalt/full-round-312.png";
+export const MCP_SERVER_WEBSITE_URL = "https://azlabs.ai/products/grocery-api";
 
 const AREA_ENUM = z.enum([
   "western-cape",
@@ -185,7 +188,17 @@ export function createGroceriesMcpServer(
   const server = new McpServer(
     {
       name: MCP_SERVER_NAME,
+      title: MCP_SERVER_TITLE,
       version: MCP_SERVER_VERSION,
+      description: `Compare live supermarket prices, track price history, optimize baskets, and audit carts across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries.`,
+      websiteUrl: MCP_SERVER_WEBSITE_URL,
+      icons: [
+        {
+          src: MCP_SERVER_ICON_URL,
+          mimeType: "image/png",
+          sizes: ["312x312"],
+        },
+      ],
     },
     {
       capabilities: {

@@ -1,3 +1,9 @@
+<p>
+  <a href="https://azlabs.ai/products/grocery-api">
+    <img src="https://azlabs.ai/brand/cobalt/full-round-312.png" alt="AZ Labs" width="72" height="72" />
+  </a>
+</p>
+
 # `@azlabsai/groceries`
 
 [Country tutorials](https://azlabs.ai/guides/grocery-api-integration) · [MCP setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) · [n8n, Make and Zapier](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations)

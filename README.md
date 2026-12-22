@@ -1,3 +1,9 @@
+<p>
+  <a href="https://azlabs.ai/products/grocery-api">
+    <img src="https://azlabs.ai/brand/cobalt/full-round-312.png" alt="AZ Labs" width="72" height="72" />
+  </a>
+</p>
+
 # AZ Labs Groceries API: CLI, Agent Skill, TypeScript & Python SDKs, and optional MCP Server
 
 Catalogue prices, advertised promotions and historical observations, basket optimization and barcode matching across **251 stores in 22 countries**: `ZA` (9, incl. SPAR SA), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), and `IL` (8), across **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`). Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.

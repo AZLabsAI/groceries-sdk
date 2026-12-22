@@ -1,7 +1,16 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.AZLabsAI/groceries",
+  "title": "AZ Labs Groceries",
   "description": "Compare grocery offers in 22 countries, check stock and build baskets in local currency.",
+  "websiteUrl": "https://azlabs.ai/products/grocery-api",
+  "icons": [
+    {
+      "src": "https://azlabs.ai/brand/cobalt/full-round-312.png",
+      "mimeType": "image/png",
+      "sizes": ["312x312"]
+    }
+  ],
   "repository": {
     "url": "https://github.com/AZLabsAI/groceries-sdk",
     "source": "github",
