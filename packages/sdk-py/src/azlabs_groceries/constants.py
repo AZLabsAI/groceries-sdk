@@ -3,7 +3,8 @@ from __future__ import annotations
 from typing import Literal
 
 DEFAULT_BASE_URL = "https://azlabs.ai/api/v1/grocery"
-DEFAULT_TIMEOUT_SECONDS = 15.0
+# The server spends up to 20s on a search or compare. Waiting less abandons requests that are still charged.
+DEFAULT_TIMEOUT_SECONDS = 45.0
 DEFAULT_MAX_RETRIES = 2
 DEFAULT_RETRY_DELAY_SECONDS = 0.3
 MAX_RETRY_DELAY_SECONDS = 8.0

@@ -124,6 +124,16 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
+// Node error codes raised before a connection exists, so the request never reached the server.
+const UNSENT_ERROR_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"]);
+
+function wasNeverSent(error: unknown): boolean {
+  const cause = (error as { cause?: { code?: string; errors?: { code?: string }[] } } | null)?.cause;
+  // Dual-stack connection failures arrive as an AggregateError with one entry per address.
+  const failures = cause?.errors?.length ? cause.errors : [cause];
+  return failures.every((failure) => UNSENT_ERROR_CODES.has(failure?.code ?? ""));
+}
+
 function normalizeCountryParam(country: string | undefined): string | undefined {
   if (country === undefined) return undefined;
   const trimmed = country.trim();
@@ -179,6 +189,7 @@ export class GroceryClient {
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
   private readonly retryDelayMs: number;
+  private readonly explicitRetries: boolean;
   private readonly fetchImpl: typeof globalThis.fetch;
 
   /** Rate-limit metadata parsed from the most recent HTTP response. */
@@ -206,10 +217,8 @@ export class GroceryClient {
       typeof config.timeoutMs === "number" && config.timeoutMs > 0
         ? config.timeoutMs
         : DEFAULT_TIMEOUT_MS;
-    this.maxRetries =
-      typeof config.maxRetries === "number" && config.maxRetries >= 0
-        ? Math.floor(config.maxRetries)
-        : DEFAULT_MAX_RETRIES;
+    this.explicitRetries = typeof config.maxRetries === "number" && config.maxRetries >= 0;
+    this.maxRetries = this.explicitRetries ? Math.floor(config.maxRetries!) : DEFAULT_MAX_RETRIES;
     this.retryDelayMs =
       typeof config.retryDelayMs === "number" && config.retryDelayMs >= 0
         ? config.retryDelayMs
@@ -459,6 +468,10 @@ export class GroceryClient {
 
     // A failed response can follow a committed write. Never replay a watchlist mutation.
     const retries = path === "/watchlists" && method !== "GET" ? 0 : this.maxRetries;
+    // Everything except store and watchlist reads spends credits. Unless the caller set
+    // maxRetries, replay those only when the failed attempt demonstrably cost nothing.
+    const mayReplayCharge =
+      this.explicitRetries || path === "/watchlists" || path === "/stores" || path.startsWith("/stores?");
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       if (callerSignal?.aborted) {
         throw new AzLabsError("Request was aborted by caller.", {
@@ -517,7 +530,8 @@ export class GroceryClient {
         const errorObj = this.buildHttpError(response, payload, rateLimit);
 
         // Retry only transient 5xx responses; never retry 4xx (400/401/403/404/429).
-        if (response.status >= 500 && attempt < retries) {
+        // A missing or non-zero charge header (gateway timeout, pending refund) is not proof of no charge.
+        if (response.status >= 500 && attempt < retries && (mayReplayCharge || rateLimit.creditsCharged === 0)) {
           lastError = errorObj;
           await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
           continue;
@@ -554,7 +568,7 @@ export class GroceryClient {
         );
 
         lastError = wrapped;
-        if (attempt < retries) {
+        if (attempt < retries && (mayReplayCharge || (!timedOut && wasNeverSent(err)))) {
           await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
           continue;
         }

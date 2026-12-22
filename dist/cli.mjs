@@ -5,7 +5,7 @@ import { readFile as fsReadFile } from "fs/promises";
 
 // src/constants.ts
 var DEFAULT_BASE_URL = "https://azlabs.ai/api/v1/grocery";
-var DEFAULT_TIMEOUT_MS = 15e3;
+var DEFAULT_TIMEOUT_MS = 45e3;
 var DEFAULT_MAX_RETRIES = 2;
 var DEFAULT_RETRY_DELAY_MS = 300;
 var MAX_RETRY_DELAY_MS = 8e3;
@@ -1592,6 +1592,12 @@ function sleep(ms, signal) {
     signal?.addEventListener("abort", onAbort, { once: true });
   });
 }
+var UNSENT_ERROR_CODES = /* @__PURE__ */ new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "UND_ERR_CONNECT_TIMEOUT"]);
+function wasNeverSent(error) {
+  const cause = error?.cause;
+  const failures = cause?.errors?.length ? cause.errors : [cause];
+  return failures.every((failure) => UNSENT_ERROR_CODES.has(failure?.code ?? ""));
+}
 function normalizeCountryParam(country) {
   if (country === void 0) return void 0;
   const trimmed = country.trim();
@@ -1641,6 +1647,7 @@ var GroceryClient = class {
   timeoutMs;
   maxRetries;
   retryDelayMs;
+  explicitRetries;
   fetchImpl;
   /** Rate-limit metadata parsed from the most recent HTTP response. */
   lastRateLimit = null;
@@ -1661,7 +1668,8 @@ var GroceryClient = class {
     this.apiKey = config.apiKey.trim();
     this.baseUrl = (config.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
     this.timeoutMs = typeof config.timeoutMs === "number" && config.timeoutMs > 0 ? config.timeoutMs : DEFAULT_TIMEOUT_MS;
-    this.maxRetries = typeof config.maxRetries === "number" && config.maxRetries >= 0 ? Math.floor(config.maxRetries) : DEFAULT_MAX_RETRIES;
+    this.explicitRetries = typeof config.maxRetries === "number" && config.maxRetries >= 0;
+    this.maxRetries = this.explicitRetries ? Math.floor(config.maxRetries) : DEFAULT_MAX_RETRIES;
     this.retryDelayMs = typeof config.retryDelayMs === "number" && config.retryDelayMs >= 0 ? config.retryDelayMs : DEFAULT_RETRY_DELAY_MS;
     this.fetchImpl = fetchFn;
   }
@@ -1867,6 +1875,7 @@ var GroceryClient = class {
     }
     let lastError;
     const retries = path === "/watchlists" && method !== "GET" ? 0 : this.maxRetries;
+    const mayReplayCharge = this.explicitRetries || path === "/watchlists" || path === "/stores" || path.startsWith("/stores?");
     for (let attempt = 0; attempt <= retries; attempt += 1) {
       if (callerSignal?.aborted) {
         throw new AzLabsError("Request was aborted by caller.", {
@@ -1913,7 +1922,7 @@ var GroceryClient = class {
           return Object.assign({}, payload, { rateLimit });
         }
         const errorObj = this.buildHttpError(response, payload, rateLimit);
-        if (response.status >= 500 && attempt < retries) {
+        if (response.status >= 500 && attempt < retries && (mayReplayCharge || rateLimit.creditsCharged === 0)) {
           lastError = errorObj;
           await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
           continue;
@@ -1941,7 +1950,7 @@ var GroceryClient = class {
           }
         );
         lastError = wrapped;
-        if (attempt < retries) {
+        if (attempt < retries && (mayReplayCharge || !timedOut && wasNeverSent(err))) {
           await sleep(computeBackoffMs(this.retryDelayMs, attempt), callerSignal);
           continue;
         }
