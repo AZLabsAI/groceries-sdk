@@ -6,7 +6,7 @@
 
 # `@azlabsai/groceries-mcp`
 
-Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: catalogue prices, advertised promotions, historical observations, barcode matching and basket optimization across **251 stores in 22 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`) and **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`).
+Optional **Model Context Protocol (MCP)** server for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: catalogue prices, advertised promotions, historical observations, barcode matching and basket optimization across **340 stores in 32 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`, `CZ`, `PL`, `HU`, `RU`, `JP`, `TW`, `HK`, `TH`, `PH`, `MX`) and **24 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`, `CZK`, `PLN`, `HUF`, `RUB`, `JPY`, `TWD`, `HKD`, `THB`, `PHP`, `MXN`).
 
 ## Connect with npm
 
@@ -39,13 +39,13 @@ For historical prices, pass either `query` or `productId` with optional `country
 | Tool | Description |
 | --- | --- |
 | `get_grocery_price_history`  | Read dated prices from account captures and public basket editions. |
-| `compare_grocery_prices` | Compare prices across covered retailers in any of 22 countries (`cheapestStores` vs `lowestPriceStores`, savings, `pricedAt`, buy links). |
-| `search_grocery_products` | Search products at one store (e.g. `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`) or `all` across 22 countries. |
+| `compare_grocery_prices` | Compare prices across covered retailers in any of 32 countries (`cheapestStores` vs `lowestPriceStores`, savings, `pricedAt`, buy links). |
+| `search_grocery_products` | Search products at one store (e.g. `pnp`, `checkers`, `za_spar`, `de_rewe`, `no_meny`) or `all` across 32 countries. |
 | `lookup_grocery_barcode` | Verify an EAN-8, UPC-A, EAN-13, or GTIN-14 barcode across South African retailers with full `lookup.retailers` provenance. |
-| `optimize_grocery_basket` | Optimize 1–15 shopping list or recipe items with single-store totals and optimal multi-store split savings in any of 22 countries. |
+| `optimize_grocery_basket` | Optimize 1–15 shopping list or recipe items with single-store totals and optimal multi-store split savings in any of 32 countries. |
 | `get_grocery_product` | Look up one product by its retailer `productId`. |
 | `list_grocery_stores` | Inspect supported retailers, pricing/stock/barcode capabilities, and plan coverage for any country (0 quota cost). |
-| `get_grocery_starters` | Offline sample search, compare and basket queries for any of the 22 markets (no key or quota); examples are not prices or availability. |
+| `get_grocery_starters` | Offline sample search, compare and basket queries for any of the 32 markets (no key or quota); examples are not prices or availability. |
 | `parse_grocery_cart` | Deterministically parse raw pasted supermarket cart webpage text with zero API key or quota cost. |
 | `audit_grocery_cart` | Parse pasted cart webpage text and compare all items side-by-side against available offers. |
 

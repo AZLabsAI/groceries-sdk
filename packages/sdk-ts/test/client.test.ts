@@ -499,11 +499,11 @@ describe("@azlabsai/groceries GroceryClient", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
-  it("exposes all 22 countries, 251 total stores, and normalizes UK alias to gb", async () => {
-    expect(COUNTRIES).toHaveLength(22);
+  it("exposes all 32 countries, 340 total stores, and normalizes UK alias to gb", async () => {
+    expect(COUNTRIES).toHaveLength(32);
     const total = Object.values(COUNTRY_STORE_COUNTS).reduce((sum, n) => sum + n, 0);
-    expect(total).toBe(251);
-    expect(TOTAL_STORE_COUNT).toBe(251);
+    expect(total).toBe(340);
+    expect(TOTAL_STORE_COUNT).toBe(340);
     expect(normalizeCountryCode("uk")).toBe("GB");
     expect(normalizeCountryCode("NO")).toBe("NO");
     expect(normalizeCountryCode("il")).toBe("IL");

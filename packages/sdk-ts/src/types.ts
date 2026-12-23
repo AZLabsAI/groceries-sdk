@@ -382,7 +382,7 @@ export interface OptimizeBasketRequest extends FreshnessOptions {
   /** 1 to 15 item queries (plain strings or `{ query, quantity }` objects). */
   items: Array<string | BasketItemInput>;
   area?: AreaSlug;
-  /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
+  /** ISO country (32 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX. */
   country?: CountryCode | (string & {});
   include?: IncludeOption;
   includeDeliveryFees?: boolean;
@@ -538,7 +538,7 @@ export type WatchlistResponse = { watchlist: GroceryWatchlist };
 export type DeleteWatchlistResponse = { deleted: true };
 
 export interface ListStoresOptions extends RequestOptions {
-  /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
+  /** ISO country (32 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX. */
   country?: CountryCode | (string & {});
 }
 
@@ -547,7 +547,7 @@ export interface CompareOptions extends RequestOptions, FreshnessOptions {
   recovery?: boolean;
   requireExact?: boolean;
   area?: AreaSlug;
-  /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
+  /** ISO country (32 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX. */
   country?: CountryCode | (string & {});
   /** Comma-separated retailer ids when a country is set (for example "za_spar" or "fr_leclerc"). */
   store?: string;
@@ -564,7 +564,7 @@ export interface SearchOptions extends RequestOptions, FreshnessOptions {
   requireExact?: boolean;
   store?: SearchStoreFilter;
   area?: AreaSlug;
-  /** ISO country (22 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL. */
+  /** ISO country (32 supported): ZA (default), US, CA, FR, GB (or UK), AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX. */
   country?: CountryCode | (string & {});
   limit?: number;
   include?: IncludeOption;

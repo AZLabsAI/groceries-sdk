@@ -176,8 +176,8 @@ describe("runCli basics", () => {
     expect(await runCli(["--help"], h.io)).toBe(0);
     const text = h.out();
     expect(text).toContain(CLI_NAME);
-    expect(text).toContain("251 stores in 22 countries");
-    expect(text).toContain("NO, DK, FI, IL");
+    expect(text).toContain("340 stores in 32 countries");
+    expect(text).toContain("NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX");
     expect(text).toContain("AZLABS_API_KEY");
     expect(text).toContain("GROCERY_API_KEY");
     expect(text).toContain("AZLABS_GROCERY_API_KEY");
@@ -206,7 +206,7 @@ describe("runCli basics", () => {
     }
   });
 
-  it("accepts all 22 countries and normalizes UK alias to gb", async () => {
+  it("accepts all 32 countries and normalizes UK alias to gb", async () => {
     for (const [input, expected] of [
       ["ZA", "za"],
       ["US", "us"],

@@ -1,13 +1,13 @@
 ---
 name: azlabs-groceries
-description: Supermarket prices, basket optimization and barcode matching via the AZ Labs Groceries CLI across 251 stores in 22 countries (ZA incl. SPAR SA, US, CA, FR, GB/UK, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL). Use when the user asks where a grocery item is cheapest, wants a shopping list or recipe costed, or needs a barcode (EAN/UPC/GTIN) checked across retailers.
+description: Supermarket prices, basket optimization and barcode matching via the AZ Labs Groceries CLI across 340 stores in 32 countries (ZA incl. SPAR SA, US, CA, FR, GB/UK, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX). Use when the user asks where a grocery item is cheapest, wants a shopping list or recipe costed, or needs a barcode (EAN/UPC/GTIN) checked across retailers.
 ---
 
 # AZ Labs Groceries
 
-Catalogue prices, advertised promotions and historical observations, basket optimization and barcode matching across **251 stores in 22 countries**: `ZA` (9 stores incl. **SPAR SA**), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), and `IL` (8), across **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`). Pick a country with `--country <code>` (`ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL`; `UK` accepted for `GB`; default `ZA`). South Africa also takes 9 `--area` province slugs: `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`. South African retailer ids: `pnp`, `checkers`, `shoprite`, `woolworths`, `makro`, `za_spar`, `za_takealot`, `za_dischem`, `za_clicks`; run `azlabs-groceries stores --country XX` for any country's ids.
+Catalogue prices, advertised promotions and historical observations, basket optimization and barcode matching across **340 stores in 32 countries**: `ZA` (9 stores incl. **SPAR SA**), `US` (39), `CA` (33), `FR` (10), `GB`/`UK` (10), `AU` (10), `DE` (9), `NL` (8), `ES` (8), `IE` (9), `NZ` (7), `CH` (8), `SG` (7), `SE` (9), `IT` (9), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8), `CZ` (10), `PL` (9), `HU` (10), `RU` (4), `JP` (7), `TW` (5), `HK` (15), `TH` (9), `PH` (11), `MX` (11), across **24 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`, `CZK`, `PLN`, `HUF`, `RUB`, `JPY`, `TWD`, `HKD`, `THB`, `PHP`, `MXN`). Pick a country with `--country <code>` (`ZA, US, CA, FR, GB, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX`; `UK` accepted for `GB`; default `ZA`). South Africa also takes 9 `--area` province slugs: `western-cape` (default), `gauteng`, `kwazulu-natal`, `eastern-cape`, `free-state`, `limpopo`, `mpumalanga`, `north-west`, `northern-cape`. South African retailer ids: `pnp`, `checkers`, `shoprite`, `woolworths`, `makro`, `za_spar`, `za_takealot`, `za_dischem`, `za_clicks`; run `azlabs-groceries stores --country XX` for any country's ids.
 
-Plans: South Africa Free 3 stores, Starter 6 (incl. SPAR), Pro all 9 plus all 22 countries. International: Free 3 flagship stores, Starter up to 8, Pro all stores.
+Plans: South Africa Free 3 stores, Starter 6 (incl. SPAR), Pro all 9 plus all 32 countries. International: Free 3 flagship stores, Starter up to 8, Pro all stores.
 
 Use the CLI first. It needs no tool schemas in context, so it costs far fewer tokens than an MCP server.
 
@@ -66,7 +66,7 @@ azlabs-groceries starters --country DE --json              # offline search, com
 azlabs-groceries stores --country NO                      # retailers and plan coverage (no quota cost)
 azlabs-groceries history "milk" --retailers pnp --limit 10  # dated prices, one credit
 azlabs-groceries compare "2L Coke" --area gauteng         # one product across retailers (South Africa)
-azlabs-groceries compare "Vollmilch" --country DE         # any of 22 countries (UK alias accepted for GB)
+azlabs-groceries compare "Vollmilch" --country DE         # any of 32 countries (UK alias accepted for GB)
 azlabs-groceries search "bread" --country ZA --retailers za_spar   # SPAR SA
 azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
 azlabs-groceries barcode 5449000009067                    # EAN-8, UPC-A, EAN-13, GTIN-14
@@ -99,7 +99,7 @@ When the user pastes raw text copied from Pick n Pay, Checkers, Woolworths, SPAR
 
 Read `sourceKind` on each offer. A `promotion` is an advertised price. An `observation` is historical, even if the request just ran. Quote `observedAt` when available. `fetchedAt` only records retrieval. Flag `cacheStatus: stale` and include `cacheAgeSeconds` when present. Use `priceLocation` before the retailer summary in `pricedAt`. Check `storeSelection.applied`, `storeSelection.defaultsUsed` and notices before calling a price local. Treat `sample` as an example and `unknown` as unverified. Quote basket totals as estimates if price sources or dates differ.
 
-- Quote prices in the country's currency (for example `R29.99`, `$4.99`, `£2.50`, `€2.49`, `kr 29.90`, `₪12.90`; 14 supported currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`) and mention the area or postcode the prices are for. `barcode` is South Africa only.
+- Quote prices in the country's currency (for example `R29.99`, `$4.99`, `£2.50`, `€2.49`, `kr 29.90`, `₪12.90`, `¥198`, `MX$35.00`; 24 supported currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`, `CZK`, `PLN`, `HUF`, `RUB`, `JPY`, `TWD`, `HKD`, `THB`, `PHP`, `MXN`) and mention the area or postcode the prices are for. `barcode` is South Africa only.
 - `cheapestStores` means lowest price among confirmed in-stock offers. `lowestPriceStores` also includes stores with unknown stock (Woolworths and Shoprite do not publish stock). Say which one you mean.
 - For barcodes, read `lookup.retailers` before saying a store does not carry an item. `unverifiable`, `not_searched` and `not_in_plan` do not mean out of range.
 - Link to the retailer product page from `url`. The API never takes orders.
