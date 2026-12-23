@@ -50,7 +50,7 @@ import type {
 } from "./index";
 
 export const CLI_NAME = "azlabs-groceries";
-export const CLI_VERSION = "1.1.0";
+export const CLI_VERSION = "1.1.2";
 export const DASHBOARD_URL = "https://azlabs.ai/account";
 
 export interface CliIO {

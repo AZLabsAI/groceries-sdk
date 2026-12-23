@@ -2840,7 +2840,7 @@ function formatPriceHistory(history) {
 
 // src/cli.ts
 var CLI_NAME = "azlabs-groceries";
-var CLI_VERSION = "1.1.0";
+var CLI_VERSION = "1.1.2";
 var DASHBOARD_URL = "https://azlabs.ai/account";
 var COMMANDS = [
   "starters",
