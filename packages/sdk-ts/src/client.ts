@@ -227,7 +227,7 @@ export class GroceryClient {
   }
 
   /**
-   * Compare available prices for a product across covered retailers in any of 22 countries (`GET /compare`).
+   * Compare available prices for a product across covered retailers in any of 32 countries (`GET /compare`).
    */
   async compare(
     query: string,
@@ -255,7 +255,7 @@ export class GroceryClient {
   }
 
   /**
-   * Search products at one retailer or all covered retailers across 22 countries (`GET /search`).
+   * Search products at one retailer or all covered retailers across 32 countries (`GET /search`).
    */
   async search(
     query: string,
@@ -337,7 +337,7 @@ export class GroceryClient {
   }
 
   /**
-   * List supported retailers (South Africa by default, or any of 22 countries / 251 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
+   * List supported retailers (South Africa by default, or any of 32 countries / 340 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
    * Does not consume quota.
    */
   async listStores(options: ListStoresOptions = {}): Promise<WithRateLimit<StoresResponse>> {

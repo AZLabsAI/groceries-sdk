@@ -16,10 +16,10 @@ var ALL_STORES = ["pnp", "checkers", "shoprite", "woolworths", "makro"];
 var COUNTRIES = [
   "ZA",
   "US",
-  "CA",
-  "FR",
   "GB",
+  "CA",
   "AU",
+  "FR",
   "DE",
   "NL",
   "ES",
@@ -35,17 +35,27 @@ var COUNTRIES = [
   "NO",
   "DK",
   "FI",
-  "IL"
+  "IL",
+  "CZ",
+  "PL",
+  "HU",
+  "RU",
+  "JP",
+  "TW",
+  "HK",
+  "TH",
+  "PH",
+  "MX"
 ];
-var TOTAL_STORE_COUNT = 251;
+var TOTAL_STORE_COUNT = 340;
 var COUNTRY_COUNT = COUNTRIES.length;
 var COUNTRY_CURRENCIES = {
   ZA: "ZAR",
   US: "USD",
-  CA: "CAD",
-  FR: "EUR",
   GB: "GBP",
+  CA: "CAD",
   AU: "AUD",
+  FR: "EUR",
   DE: "EUR",
   NL: "EUR",
   ES: "EUR",
@@ -61,7 +71,17 @@ var COUNTRY_CURRENCIES = {
   NO: "NOK",
   DK: "DKK",
   FI: "EUR",
-  IL: "ILS"
+  IL: "ILS",
+  CZ: "CZK",
+  PL: "PLN",
+  HU: "HUF",
+  RU: "RUB",
+  JP: "JPY",
+  TW: "TWD",
+  HK: "HKD",
+  TH: "THB",
+  PH: "PHP",
+  MX: "MXN"
 };
 var CURRENCY_SYMBOLS = {
   ZAR: "R",
@@ -77,7 +97,17 @@ var CURRENCY_SYMBOLS = {
   AED: "AED ",
   NOK: "kr ",
   DKK: "kr ",
-  ILS: "\u20AA"
+  ILS: "\u20AA",
+  CZK: "K\u010D ",
+  PLN: "z\u0142 ",
+  HUF: "Ft ",
+  RUB: "\u20BD",
+  JPY: "\xA5",
+  TWD: "NT$",
+  HKD: "HK$",
+  THB: "\u0E3F",
+  PHP: "\u20B1",
+  MXN: "MX$"
 };
 function normalizeCountryCode(value) {
   if (typeof value !== "string") return null;
@@ -1674,7 +1704,7 @@ var GroceryClient = class {
     this.fetchImpl = fetchFn;
   }
   /**
-   * Compare available prices for a product across covered retailers in any of 22 countries (`GET /compare`).
+   * Compare available prices for a product across covered retailers in any of 32 countries (`GET /compare`).
    */
   async compare(query, options = {}) {
     const trimmed = query.trim();
@@ -1698,7 +1728,7 @@ var GroceryClient = class {
     return this.request("GET", `/compare${qs}`, void 0, options);
   }
   /**
-   * Search products at one retailer or all covered retailers across 22 countries (`GET /search`).
+   * Search products at one retailer or all covered retailers across 32 countries (`GET /search`).
    */
   async search(query, options = {}) {
     const trimmed = query.trim();
@@ -1767,7 +1797,7 @@ var GroceryClient = class {
     );
   }
   /**
-   * List supported retailers (South Africa by default, or any of 22 countries / 251 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
+   * List supported retailers (South Africa by default, or any of 32 countries / 340 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
    * Does not consume quota.
    */
   async listStores(options = {}) {
@@ -2478,6 +2508,216 @@ var STARTER_DATA = {
       "\u05D7\u05DC\u05D1 1% 1 \u05DC\u05D9\u05D8\u05E8",
       "\u05D1\u05D9\u05E6\u05D9\u05DD 12 \u05D9\u05D7\u05D9\u05D3\u05D5\u05EA"
     ]
+  },
+  "CZ": {
+    "currency": "CZK",
+    "chips": [
+      "M\xE1slo 250 g",
+      "Ml\xE9ko 1 l",
+      "R\xFD\u017Ee 1 kg",
+      "Mlet\xE1 k\xE1va",
+      "\u0160pagety 500 g",
+      "Olivov\xFD olej"
+    ],
+    "comparisons": [
+      "M\xE1slo 250 g",
+      "Ml\xE9ko 1 l",
+      "R\xFD\u017Ee 1 kg"
+    ],
+    "basket": [
+      "M\xE1slo 250 g",
+      "Ml\xE9ko 1 l",
+      "R\xFD\u017Ee 1 kg"
+    ]
+  },
+  "PL": {
+    "currency": "PLN",
+    "chips": [
+      "Kawa mielona",
+      "Mleko UHT 1 l",
+      "Mas\u0142o",
+      "Ry\u017C",
+      "Makaron spaghetti",
+      "Oliwa z oliwek"
+    ],
+    "comparisons": [
+      "Kawa mielona",
+      "Mleko UHT 1 l",
+      "Mas\u0142o"
+    ],
+    "basket": [
+      "Kawa mielona",
+      "Mleko UHT 1 l",
+      "Mas\u0142o"
+    ]
+  },
+  "HU": {
+    "currency": "HUF",
+    "chips": [
+      "Vaj",
+      "UHT tej 1 l",
+      "Toj\xE1s",
+      "Rizs 1 kg",
+      "\u0150r\xF6lt k\xE1v\xE9",
+      "Spagetti"
+    ],
+    "comparisons": [
+      "Vaj",
+      "UHT tej 1 l",
+      "Toj\xE1s"
+    ],
+    "basket": [
+      "Vaj",
+      "UHT tej 1 l",
+      "Toj\xE1s"
+    ]
+  },
+  "RU": {
+    "currency": "RUB",
+    "chips": [
+      "\u042F\u0439\u0446\u0430",
+      "\u041C\u043E\u043B\u043E\u043A\u043E 1 \u043B",
+      "\u0425\u043B\u0435\u0431",
+      "\u041C\u0430\u0441\u043B\u043E \u0441\u043B\u0438\u0432\u043E\u0447\u043D\u043E\u0435",
+      "\u0420\u0438\u0441",
+      "\u041A\u043E\u0444\u0435 \u043C\u043E\u043B\u043E\u0442\u044B\u0439"
+    ],
+    "comparisons": [
+      "\u042F\u0439\u0446\u0430",
+      "\u041C\u043E\u043B\u043E\u043A\u043E 1 \u043B",
+      "\u0425\u043B\u0435\u0431"
+    ],
+    "basket": [
+      "\u042F\u0439\u0446\u0430",
+      "\u041C\u043E\u043B\u043E\u043A\u043E 1 \u043B",
+      "\u0425\u043B\u0435\u0431"
+    ]
+  },
+  "JP": {
+    "currency": "JPY",
+    "chips": [
+      "\u725B\u4E73",
+      "\u5375",
+      "\u30D0\u30BF\u30FC",
+      "\u7C73",
+      "\u30B3\u30FC\u30D2\u30FC",
+      "\u30B9\u30D1\u30B2\u30C3\u30C6\u30A3"
+    ],
+    "comparisons": [
+      "\u725B\u4E73",
+      "\u5375",
+      "\u30D0\u30BF\u30FC"
+    ],
+    "basket": [
+      "\u725B\u4E73",
+      "\u5375",
+      "\u30D0\u30BF\u30FC"
+    ]
+  },
+  "TW": {
+    "currency": "TWD",
+    "chips": [
+      "\u6A44\u6B16\u6CB9",
+      "\u9BAE\u5976",
+      "\u96DE\u86CB",
+      "\u5410\u53F8",
+      "\u91AC\u6CB9",
+      "\u5496\u5561"
+    ],
+    "comparisons": [
+      "\u6A44\u6B16\u6CB9",
+      "\u9BAE\u5976",
+      "\u96DE\u86CB"
+    ],
+    "basket": [
+      "\u6A44\u6B16\u6CB9",
+      "\u9BAE\u5976",
+      "\u96DE\u86CB"
+    ]
+  },
+  "HK": {
+    "currency": "HKD",
+    "chips": [
+      "Rice",
+      "Milk 1L",
+      "Eggs",
+      "Bread",
+      "Coffee",
+      "Pasta"
+    ],
+    "comparisons": [
+      "Rice",
+      "Milk 1L",
+      "Eggs"
+    ],
+    "basket": [
+      "Rice",
+      "Milk 1L",
+      "Eggs"
+    ]
+  },
+  "TH": {
+    "currency": "THB",
+    "chips": [
+      "\u0E02\u0E49\u0E32\u0E27\u0E2B\u0E2D\u0E21\u0E21\u0E30\u0E25\u0E34",
+      "\u0E19\u0E21",
+      "\u0E44\u0E02\u0E48\u0E44\u0E01\u0E48",
+      "\u0E02\u0E19\u0E21\u0E1B\u0E31\u0E07",
+      "\u0E01\u0E32\u0E41\u0E1F",
+      "\u0E19\u0E49\u0E33\u0E21\u0E31\u0E19\u0E1B\u0E32\u0E25\u0E4C\u0E21"
+    ],
+    "comparisons": [
+      "\u0E02\u0E49\u0E32\u0E27\u0E2B\u0E2D\u0E21\u0E21\u0E30\u0E25\u0E34",
+      "\u0E19\u0E21",
+      "\u0E44\u0E02\u0E48\u0E44\u0E01\u0E48"
+    ],
+    "basket": [
+      "\u0E02\u0E49\u0E32\u0E27\u0E2B\u0E2D\u0E21\u0E21\u0E30\u0E25\u0E34",
+      "\u0E19\u0E21",
+      "\u0E44\u0E02\u0E48\u0E44\u0E01\u0E48"
+    ]
+  },
+  "PH": {
+    "currency": "PHP",
+    "chips": [
+      "Rice 5kg",
+      "Fresh Milk 1L",
+      "Eggs",
+      "Bread",
+      "Coffee",
+      "Corned Beef"
+    ],
+    "comparisons": [
+      "Rice 5kg",
+      "Fresh Milk 1L",
+      "Eggs"
+    ],
+    "basket": [
+      "Rice 5kg",
+      "Fresh Milk 1L",
+      "Eggs"
+    ]
+  },
+  "MX": {
+    "currency": "MXN",
+    "chips": [
+      "Huevo",
+      "Leche",
+      "Arroz",
+      "Aceite",
+      "Caf\xE9 soluble",
+      "Frijol"
+    ],
+    "comparisons": [
+      "Huevo",
+      "Leche",
+      "Arroz"
+    ],
+    "basket": [
+      "Huevo",
+      "Leche",
+      "Arroz"
+    ]
   }
 };
 
@@ -2600,7 +2840,7 @@ function formatPriceHistory(history) {
 
 // src/cli.ts
 var CLI_NAME = "azlabs-groceries";
-var CLI_VERSION = "1.1.0";
+var CLI_VERSION = "1.1.2";
 var DASHBOARD_URL = "https://azlabs.ai/account";
 var COMMANDS = [
   "starters",

@@ -8,7 +8,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const website = resolve(process.env.GROCERY_WEBSITE_ROOT ?? resolve(root, "../../AZ Labs Website"));
 const source = resolve(website, "src/lib/grocery/countries/starters.ts");
 const { getMarketStarters } = await import(pathToFileURL(source).href);
-const countries = ["ZA", "US", "CA", "FR", "GB", "AU", "DE", "NL", "ES", "IE", "NZ", "CH", "SG", "SE", "IT", "AE", "BE", "AT", "NO", "DK", "FI", "IL"];
+const countries = ["ZA", "US", "CA", "FR", "GB", "AU", "DE", "NL", "ES", "IE", "NZ", "CH", "SG", "SE", "IT", "AE", "BE", "AT", "NO", "DK", "FI", "IL", "CZ", "PL", "HU", "RU", "JP", "TW", "HK", "TH", "PH", "MX"];
 const entries = Object.fromEntries(countries.map((code) => [code, getMarketStarters(code)]));
 for (const [code, value] of Object.entries(entries)) {
   if (!value || typeof value.currency !== "string" || !value.currency ||

@@ -459,5 +459,215 @@
       "חלב 1% 1 ליטר",
       "ביצים 12 יחידות"
     ]
+  },
+  "CZ": {
+    "currency": "CZK",
+    "chips": [
+      "Máslo 250 g",
+      "Mléko 1 l",
+      "Rýže 1 kg",
+      "Mletá káva",
+      "Špagety 500 g",
+      "Olivový olej"
+    ],
+    "comparisons": [
+      "Máslo 250 g",
+      "Mléko 1 l",
+      "Rýže 1 kg"
+    ],
+    "basket": [
+      "Máslo 250 g",
+      "Mléko 1 l",
+      "Rýže 1 kg"
+    ]
+  },
+  "PL": {
+    "currency": "PLN",
+    "chips": [
+      "Kawa mielona",
+      "Mleko UHT 1 l",
+      "Masło",
+      "Ryż",
+      "Makaron spaghetti",
+      "Oliwa z oliwek"
+    ],
+    "comparisons": [
+      "Kawa mielona",
+      "Mleko UHT 1 l",
+      "Masło"
+    ],
+    "basket": [
+      "Kawa mielona",
+      "Mleko UHT 1 l",
+      "Masło"
+    ]
+  },
+  "HU": {
+    "currency": "HUF",
+    "chips": [
+      "Vaj",
+      "UHT tej 1 l",
+      "Tojás",
+      "Rizs 1 kg",
+      "Őrölt kávé",
+      "Spagetti"
+    ],
+    "comparisons": [
+      "Vaj",
+      "UHT tej 1 l",
+      "Tojás"
+    ],
+    "basket": [
+      "Vaj",
+      "UHT tej 1 l",
+      "Tojás"
+    ]
+  },
+  "RU": {
+    "currency": "RUB",
+    "chips": [
+      "Яйца",
+      "Молоко 1 л",
+      "Хлеб",
+      "Масло сливочное",
+      "Рис",
+      "Кофе молотый"
+    ],
+    "comparisons": [
+      "Яйца",
+      "Молоко 1 л",
+      "Хлеб"
+    ],
+    "basket": [
+      "Яйца",
+      "Молоко 1 л",
+      "Хлеб"
+    ]
+  },
+  "JP": {
+    "currency": "JPY",
+    "chips": [
+      "牛乳",
+      "卵",
+      "バター",
+      "米",
+      "コーヒー",
+      "スパゲッティ"
+    ],
+    "comparisons": [
+      "牛乳",
+      "卵",
+      "バター"
+    ],
+    "basket": [
+      "牛乳",
+      "卵",
+      "バター"
+    ]
+  },
+  "TW": {
+    "currency": "TWD",
+    "chips": [
+      "橄欖油",
+      "鮮奶",
+      "雞蛋",
+      "吐司",
+      "醬油",
+      "咖啡"
+    ],
+    "comparisons": [
+      "橄欖油",
+      "鮮奶",
+      "雞蛋"
+    ],
+    "basket": [
+      "橄欖油",
+      "鮮奶",
+      "雞蛋"
+    ]
+  },
+  "HK": {
+    "currency": "HKD",
+    "chips": [
+      "Rice",
+      "Milk 1L",
+      "Eggs",
+      "Bread",
+      "Coffee",
+      "Pasta"
+    ],
+    "comparisons": [
+      "Rice",
+      "Milk 1L",
+      "Eggs"
+    ],
+    "basket": [
+      "Rice",
+      "Milk 1L",
+      "Eggs"
+    ]
+  },
+  "TH": {
+    "currency": "THB",
+    "chips": [
+      "ข้าวหอมมะลิ",
+      "นม",
+      "ไข่ไก่",
+      "ขนมปัง",
+      "กาแฟ",
+      "น้ำมันปาล์ม"
+    ],
+    "comparisons": [
+      "ข้าวหอมมะลิ",
+      "นม",
+      "ไข่ไก่"
+    ],
+    "basket": [
+      "ข้าวหอมมะลิ",
+      "นม",
+      "ไข่ไก่"
+    ]
+  },
+  "PH": {
+    "currency": "PHP",
+    "chips": [
+      "Rice 5kg",
+      "Fresh Milk 1L",
+      "Eggs",
+      "Bread",
+      "Coffee",
+      "Corned Beef"
+    ],
+    "comparisons": [
+      "Rice 5kg",
+      "Fresh Milk 1L",
+      "Eggs"
+    ],
+    "basket": [
+      "Rice 5kg",
+      "Fresh Milk 1L",
+      "Eggs"
+    ]
+  },
+  "MX": {
+    "currency": "MXN",
+    "chips": [
+      "Huevo",
+      "Leche",
+      "Arroz",
+      "Aceite",
+      "Café soluble",
+      "Frijol"
+    ],
+    "comparisons": [
+      "Huevo",
+      "Leche",
+      "Arroz"
+    ],
+    "basket": [
+      "Huevo",
+      "Leche",
+      "Arroz"
+    ]
   }
 }

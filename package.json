@@ -1,6 +1,6 @@
 {
   "name": "azlabs-groceries-monorepo",
-  "version": "1.1.0",
+  "version": "1.1.2",
   "private": true,
   "description": "AZ Labs Groceries API: CLI, Agent Skill, TypeScript and Python SDKs, optional MCP server and OpenAPI spec",
   "workspaces": [

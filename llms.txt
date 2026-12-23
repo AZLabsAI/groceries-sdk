@@ -1,6 +1,6 @@
 # AZ Labs Groceries API: CLI, Agent Skill, SDKs & MCP Server
 
-> Catalogue prices, promotions and historical observations, basket optimization and barcode matching across 251 stores in 22 countries (ZA 9 incl. SPAR SA, US 36, CA 33, FR 11, GB/UK 10, AU 9, DE 8, NL 8, ES 9, IE 9, NZ 7, CH 8, SG 9, SE 9, IT 10, AE 8, BE 9, AT 7, NO 12, DK 10, FI 12, IL 8) and 14 currencies (ZAR, USD, GBP, CAD, AUD, EUR, NZD, CHF, SGD, SEK, AED, NOK, DKK, ILS). Pick a country with `--country`/`?country=`. Plans: ZA Free 3, Starter 6 incl. SPAR, Pro all 9 + global; international Free 3, Starter up to 8, Pro all.
+> Catalogue prices, promotions and historical observations, basket optimization and barcode matching across 340 stores in 32 countries (ZA 9 incl. SPAR SA, US 39, CA 33, FR 10, GB/UK 8, AU 10, DE 9, NL 8, ES 8, IE 9, NZ 7, CH 8, SG 7, SE 9, IT 9, AE 8, BE 9, AT 7, NO 12, DK 10, FI 12, IL 8, CZ 10, PL 9, HU 10, RU 4, JP 7, TW 5, HK 15, TH 9, PH 11, MX 11) and 24 currencies (ZAR, USD, GBP, CAD, AUD, EUR, NZD, CHF, SGD, SEK, AED, NOK, DKK, ILS). Pick a country with `--country`/`?country=`. Plans: ZA Free 3, Starter 6 incl. SPAR, Pro all 9 + global; international Free 3, Starter up to 8, Pro all.
 
 Offline sample queries: `azlabs-groceries starters --country DE --json`, TS `getMarketStarters("DE")`, Python `get_market_starters("DE")`, MCP `get_grocery_starters`. `chips` are search examples, `comparisons` compare examples, `basket` basket examples. They are not prices, availability, or the paid Starter plan.
 
@@ -39,7 +39,7 @@ Read `sourceKind` on each offer. A `promotion` is an advertised price. An `obser
 - [Repository README](https://gitlab.com/azlabs-ai/groceries-sdk#readme): CLI and Agent Skill install, SDKs, and MCP setup for Claude Code, Claude Desktop, Cursor, Antigravity, Windsurf, VS Code, Lovable, and Bolt.
 
 ## Key Semantics for Agents
-- Quote prices in the country's currency (e.g. `R29.99`, `$4.99`, `£2.50`, `€2.49`, `kr 29.90`, `₪12.90`) and cite `pricedAt`.
+- Quote prices in the country's currency (e.g. `R29.99`, `$4.99`, `£2.50`, `€2.49`, `kr 29.90`, `₪12.90`, `¥198`, `MX$35.00`) and cite `pricedAt`.
 - Distinguish `cheapestStores` (confirmed in-stock) from `lowestPriceStores` (includes unknown-stock stores like Woolworths & Shoprite).
 - For barcodes (`GET /barcode/{ean}`), read `lookup.retailers` before stating a store does not stock an item (`unverifiable`, `not_searched`, and `not_in_plan` do not mean out of range).
 - Send shoppers to retailer product pages via `url`; this API never takes orders.

@@ -6,7 +6,7 @@
 
 # AZ Labs Groceries API: CLI, Agent Skill, TypeScript & Python SDKs, and optional MCP Server
 
-Catalogue prices, advertised promotions and historical observations, basket optimization and barcode matching across **251 stores in 22 countries**: `ZA` (9, incl. SPAR SA), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), and `IL` (8), across **14 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`). Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.
+Catalogue prices, advertised promotions and historical observations, basket optimization and barcode matching across **340 stores in 32 countries**: `ZA` (9, incl. SPAR SA), `US` (39), `CA` (33), `FR` (10), `GB`/`UK` (10), `AU` (10), `DE` (9), `NL` (8), `ES` (8), `IE` (9), `NZ` (7), `CH` (8), `SG` (7), `SE` (9), `IT` (9), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8), `CZ` (10), `PL` (9), `HU` (10), `RU` (4), `JP` (7), `TW` (5), `HK` (15), `TH` (9), `PH` (11), `MX` (11), across **24 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`, `CZK`, `PLN`, `HUF`, `RUB`, `JPY`, `TWD`, `HKD`, `THB`, `PHP`, `MXN`). Use it from the **CLI + Agent Skill** (lowest token overhead), the **TypeScript** and **Python** SDKs, or an optional **MCP server**.
 
 [![OpenAPI 3.1.0](https://img.shields.io/badge/OpenAPI-3.1.0-6BA539?logo=openapiinitiative&logoColor=white)](./openapi/grocery-api-v1.openapi.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
@@ -86,15 +86,15 @@ The [TypeScript](./packages/sdk-ts/README.md) and [Python](./packages/sdk-py/REA
 
 ## Retailer coverage
 
-**251 stores across 22 countries** (pass `--country <code>`, default `ZA`; `UK` accepted as alias for `GB`): `ZA` (9 stores incl. **SPAR SA** `za_spar`), `US` (36), `CA` (33), `FR` (11), `GB`/`UK` (10), `AU` (9), `DE` (8), `NL` (8), `ES` (9), `IE` (9), `NZ` (7), `CH` (8), `SG` (9), `SE` (9), `IT` (10), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8).
+**340 stores across 32 countries** (pass `--country <code>`, default `ZA`; `UK` accepted as alias for `GB`): `ZA` (9 stores incl. **SPAR SA** `za_spar`), `US` (39), `CA` (33), `FR` (10), `GB`/`UK` (10), `AU` (10), `DE` (9), `NL` (8), `ES` (8), `IE` (9), `NZ` (7), `CH` (8), `SG` (7), `SE` (9), `IT` (9), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8), `CZ` (10), `PL` (9), `HU` (10), `RU` (4), `JP` (7), `TW` (5), `HK` (15), `TH` (9), `PH` (11), `MX` (11).
 
-**Currencies (14):** `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`. Run `azlabs-groceries stores --country XX` for each country's retailer ids.
+**Currencies (24):** `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`, `CZK`, `PLN`, `HUF`, `RUB`, `JPY`, `TWD`, `HKD`, `THB`, `PHP`, `MXN`. Run `azlabs-groceries stores --country XX` for each country's retailer ids.
 
-For offline local examples, run `azlabs-groceries starters --country DE --json`. The `chips` list contains search examples, `comparisons` contains compare examples, and `basket` contains basket examples. These are sample queries, not product availability or prices. TypeScript exposes `getMarketStarters("DE")`; Python exposes `get_market_starters("DE")`; MCP exposes `get_grocery_starters`. They cover all 22 markets and accept `UK` as `GB`.
+For offline local examples, run `azlabs-groceries starters --country DE --json`. The `chips` list contains search examples, `comparisons` contains compare examples, and `basket` contains basket examples. These are sample queries, not product availability or prices. TypeScript exposes `getMarketStarters("DE")`; Python exposes `get_market_starters("DE")`; MCP exposes `get_grocery_starters`. They cover all 32 markets and accept `UK` as `GB`.
 
 Maintainers can regenerate the SDK snapshots from the adjacent website checkout with `npm run sync:starters` and verify them with `npm run check:starters`. Set `GROCERY_WEBSITE_ROOT` if the website checkout is elsewhere. This sync requires a Node version supporting TypeScript stripping; published clients do not depend on the website checkout.
 
-**Plans:** South Africa Free 3 stores (`pnp`, `checkers`, `woolworths`), Starter 6 (adds `shoprite`, `makro`, `za_spar`), Pro all 9 (adds `za_takealot`, `za_dischem`, `za_clicks`) plus all 22 countries. International: Free 3 flagship stores, Starter up to 8, Pro all stores.
+**Plans:** South Africa Free 3 stores (`pnp`, `checkers`, `woolworths`), Starter 6 (adds `shoprite`, `makro`, `za_spar`), Pro all 9 (adds `za_takealot`, `za_dischem`, `za_clicks`) plus all 32 countries. International: Free 3 flagship stores, Starter up to 8, Pro all stores.
 
 **South African core retailers (5):**
 - **Pick n Pay** (`pnp`): catalogue price, promotions, stock, EAN barcodes
@@ -146,7 +146,7 @@ export AZLABS_API_KEY
 ```bash
 azlabs-groceries stores --country NO                       # retailers and plan coverage (no quota cost)
 azlabs-groceries compare "2L Coke" --area gauteng          # one product across retailers (South Africa)
-azlabs-groceries compare "Vollmilch" --country DE          # any of 22 countries (UK alias accepted for GB)
+azlabs-groceries compare "Vollmilch" --country DE          # any of 32 countries (UK alias accepted for GB)
 azlabs-groceries search "bread" --country ZA --retailers za_spar   # SPAR SA
 azlabs-groceries search "full cream milk" --retailers pnp,checkers --limit 3
 azlabs-groceries barcode 5449000009067                     # EAN-8, UPC-A, EAN-13, GTIN-14
@@ -164,7 +164,7 @@ Paste this into Aside, Claude Code, Cursor, Codex, Antigravity, OpenCode, Windsu
 ```text
 Detect my OS and confirm Node.js 18+ is installed. Install the AZ Labs Groceries CLI and Agent Skill:
 macOS/Linux: `curl -fsSL https://azlabs.ai/install/groceries.sh | sh`; Windows PowerShell: `irm https://azlabs.ai/install/groceries.ps1 | iex`.
-Also run `npx skills add AZLabsAI/groceries-sdk` for my active agent harness. Coverage is 251 stores across 22 countries (ZA, US, CA, FR, GB/UK, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL) via `--country`.
+Also run `npx skills add AZLabsAI/groceries-sdk` for my active agent harness. Coverage is 340 stores across 32 countries (ZA, US, CA, FR, GB/UK, AU, DE, NL, ES, IE, NZ, CH, SG, SE, IT, AE, BE, AT, NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX) via `--country`.
 Run `azlabs-groceries starters --country DE --json` to verify the install offline.
 For live requests, read AZLABS_API_KEY from my environment. If missing, point me to https://azlabs.ai/account and let me set it privately.
 ```

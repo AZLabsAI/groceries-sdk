@@ -14,10 +14,10 @@ export type StoreSlug = (typeof ALL_STORES)[number];
 export const COUNTRIES = [
   "ZA",
   "US",
-  "CA",
-  "FR",
   "GB",
+  "CA",
   "AU",
+  "FR",
   "DE",
   "NL",
   "ES",
@@ -34,16 +34,26 @@ export const COUNTRIES = [
   "DK",
   "FI",
   "IL",
+  "CZ",
+  "PL",
+  "HU",
+  "RU",
+  "JP",
+  "TW",
+  "HK",
+  "TH",
+  "PH",
+  "MX",
 ] as const;
 export type CountryCode = (typeof COUNTRIES)[number];
 
 export const COUNTRY_SLUGS = [
   "za",
   "us",
-  "ca",
-  "fr",
   "uk",
+  "ca",
   "au",
+  "fr",
   "de",
   "nl",
   "es",
@@ -60,26 +70,36 @@ export const COUNTRY_SLUGS = [
   "dk",
   "fi",
   "il",
+  "cz",
+  "pl",
+  "hu",
+  "ru",
+  "jp",
+  "tw",
+  "hk",
+  "th",
+  "ph",
+  "mx",
 ] as const;
 export type CountrySlug = (typeof COUNTRY_SLUGS)[number];
 
-/** Live store count per country (251 stores across 22 countries). */
+/** Live store count per country (340 stores across 32 countries). */
 export const COUNTRY_STORE_COUNTS: Readonly<Record<CountryCode, number>> = {
   ZA: 9,
-  US: 36,
+  US: 39,
+  GB: 8,
   CA: 33,
-  FR: 11,
-  GB: 10,
-  AU: 9,
-  DE: 8,
+  AU: 10,
+  FR: 10,
+  DE: 9,
   NL: 8,
-  ES: 9,
+  ES: 8,
   IE: 9,
   NZ: 7,
   CH: 8,
-  SG: 9,
+  SG: 7,
   SE: 9,
-  IT: 10,
+  IT: 9,
   AE: 8,
   BE: 9,
   AT: 7,
@@ -87,19 +107,29 @@ export const COUNTRY_STORE_COUNTS: Readonly<Record<CountryCode, number>> = {
   DK: 10,
   FI: 12,
   IL: 8,
+  CZ: 10,
+  PL: 9,
+  HU: 10,
+  RU: 4,
+  JP: 7,
+  TW: 5,
+  HK: 15,
+  TH: 9,
+  PH: 11,
+  MX: 11,
 };
 
-export const TOTAL_STORE_COUNT = 251;
+export const TOTAL_STORE_COUNT = 340;
 export const COUNTRY_COUNT = COUNTRIES.length;
 
-/** ISO 4217 currency per supported country (14 currencies). */
+/** ISO 4217 currency per supported country (24 currencies). */
 export const COUNTRY_CURRENCIES: Readonly<Record<CountryCode, string>> = {
   ZA: "ZAR",
   US: "USD",
-  CA: "CAD",
-  FR: "EUR",
   GB: "GBP",
+  CA: "CAD",
   AU: "AUD",
+  FR: "EUR",
   DE: "EUR",
   NL: "EUR",
   ES: "EUR",
@@ -116,6 +146,16 @@ export const COUNTRY_CURRENCIES: Readonly<Record<CountryCode, string>> = {
   DK: "DKK",
   FI: "EUR",
   IL: "ILS",
+  CZ: "CZK",
+  PL: "PLN",
+  HU: "HUF",
+  RU: "RUB",
+  JP: "JPY",
+  TW: "TWD",
+  HK: "HKD",
+  TH: "THB",
+  PH: "PHP",
+  MX: "MXN",
 };
 
 export const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
@@ -133,6 +173,16 @@ export const CURRENCY_SYMBOLS: Readonly<Record<string, string>> = {
   NOK: "kr ",
   DKK: "kr ",
   ILS: "₪",
+  CZK: "Kč ",
+  PLN: "zł ",
+  HUF: "Ft ",
+  RUB: "₽",
+  JPY: "¥",
+  TWD: "NT$",
+  HKD: "HK$",
+  THB: "฿",
+  PHP: "₱",
+  MXN: "MX$",
 };
 
 /** Normalize a country code or public slug (`uk` -> `GB`, case-insensitive). Returns null when unknown. */
