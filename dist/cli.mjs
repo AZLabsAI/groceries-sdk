@@ -47,7 +47,7 @@ var COUNTRIES = [
   "PH",
   "MX"
 ];
-var TOTAL_STORE_COUNT = 340;
+var TOTAL_STORE_COUNT = 330;
 var COUNTRY_COUNT = COUNTRIES.length;
 var COUNTRY_CURRENCIES = {
   ZA: "ZAR",
@@ -1797,7 +1797,7 @@ var GroceryClient = class {
     );
   }
   /**
-   * List supported retailers (South Africa by default, or any of 32 countries / 340 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
+   * List supported retailers (South Africa by default, or any of 32 countries / 330 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
    * Does not consume quota.
    */
   async listStores(options = {}) {

@@ -337,7 +337,7 @@ export class GroceryClient {
   }
 
   /**
-   * List supported retailers (South Africa by default, or any of 32 countries / 340 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
+   * List supported retailers (South Africa by default, or any of 32 countries / 330 stores via `country`), pricing/stock capabilities, and plan coverage (`GET /stores`).
    * Does not consume quota.
    */
   async listStores(options: ListStoresOptions = {}): Promise<WithRateLimit<StoresResponse>> {

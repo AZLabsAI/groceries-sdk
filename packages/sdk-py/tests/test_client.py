@@ -455,8 +455,8 @@ def test_client_side_input_validation() -> None:
 def test_22_countries_251_stores_and_country_params() -> None:
     assert COUNTRY_COUNT == 32
     assert len(COUNTRIES) == 32
-    assert sum(COUNTRY_STORE_COUNTS.values()) == 340
-    assert TOTAL_STORE_COUNT == 340
+    assert sum(COUNTRY_STORE_COUNTS.values()) == 330
+    assert TOTAL_STORE_COUNT == 330
     assert normalize_country_code("uk") == "GB"
     assert normalize_country_code("NO") == "NO"
     assert normalize_country_code("il") == "IL"

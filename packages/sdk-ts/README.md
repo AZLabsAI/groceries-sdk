@@ -8,7 +8,7 @@
 
 [Country tutorials](https://azlabs.ai/guides/grocery-api-integration) · [MCP setup](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/mcp) · [n8n, Make and Zapier](https://github.com/AZLabsAI/groceries-sdk/tree/main/examples/automations)
 
-Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: supermarket prices, basket optimization and barcode matching across **340 stores in 32 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`, `CZ`, `PL`, `HU`, `RU`, `JP`, `TW`, `HK`, `TH`, `PH`, `MX`) and **24 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`, `CZK`, `PLN`, `HUF`, `RUB`, `JPY`, `TWD`, `HKD`, `THB`, `PHP`, `MXN`).
+Official **CLI** and zero-dependency TypeScript & JavaScript SDK for the **[AZ Labs Groceries API](https://azlabs.ai/products/grocery-api)**: supermarket prices, basket optimization and barcode matching across **330 stores in 32 countries** (`ZA`, `US`, `CA`, `FR`, `GB`/`UK`, `AU`, `DE`, `NL`, `ES`, `IE`, `NZ`, `CH`, `SG`, `SE`, `IT`, `AE`, `BE`, `AT`, `NO`, `DK`, `FI`, `IL`, `CZ`, `PL`, `HU`, `RU`, `JP`, `TW`, `HK`, `TH`, `PH`, `MX`) and **24 currencies** (`ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`, `CZK`, `PLN`, `HUF`, `RUB`, `JPY`, `TWD`, `HKD`, `THB`, `PHP`, `MXN`).
 
 - `azlabs-groceries` CLI (Node 18+) and an Agent Skill, see [the repo README](https://github.com/AZLabsAI/groceries-sdk#1-cli--agent-skill-start-here)
 - Zero runtime dependencies (uses standard `fetch`, works in Node 18+, Cloudflare Workers, Vercel Edge, Deno, Bun, and browsers)
@@ -137,11 +137,11 @@ For a watchlist, supply `name` and optionally `items` containing the exact `stor
 
 Pass the latest `updatedAt` as `expectedUpdatedAt` on edits and deletions. Omit `items` to preserve products. An array replaces the entire list and removes alerts for dropped products. To enable webhook delivery, confirm the current `webhookOrigin` before passing its `webhookRevision` with `webhookEnabled: true`. Updates also require `expectedUpdatedAt` for this change. The SDK never retries watchlist mutations automatically.
 
-## Countries (32 countries, 340 stores)
+## Countries (32 countries, 330 stores)
 
 Use `getMarketStarters("DE")` or `azlabs-groceries starters --country DE --json` to get offline search (`chips`), compare (`comparisons`), and basket examples in the market's currency. Examples do not assert prices or availability. `UK` is accepted for `GB`.
 
-`ZA` (9), `US` (39), `CA` (33), `FR` (10), `GB`/`UK` (10), `AU` (10), `DE` (9), `NL` (8), `ES` (8), `IE` (9), `NZ` (7), `CH` (8), `SG` (7), `SE` (9), `IT` (9), `AE` (8), `BE` (9), `AT` (7), `NO` (12), `DK` (10), `FI` (12), `IL` (8), `CZ` (10), `PL` (9), `HU` (10), `RU` (4), `JP` (7), `TW` (5), `HK` (15), `TH` (9), `PH` (11), `MX` (11).
+`ZA` (9), `US` (37), `CA` (33), `FR` (10), `GB`/`UK` (8), `AU` (11), `DE` (9), `NL` (7), `ES` (8), `IE` (8), `NZ` (7), `CH` (7), `SG` (7), `SE` (8), `IT` (7), `AE` (7), `BE` (12), `AT` (7), `NO` (12), `DK` (10), `FI` (9), `IL` (8), `CZ` (10), `PL` (9), `HU` (9), `RU` (4), `JP` (7), `TW` (5), `HK` (15), `TH` (8), `PH` (11), `MX` (11).
 
 Currencies: `ZAR`, `USD`, `GBP`, `CAD`, `AUD`, `EUR`, `NZD`, `CHF`, `SGD`, `SEK`, `AED`, `NOK`, `DKK`, `ILS`, `CZK`, `PLN`, `HUF`, `RUB`, `JPY`, `TWD`, `HKD`, `THB`, `PHP`, `MXN`.
 

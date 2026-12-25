@@ -83,43 +83,43 @@ export const COUNTRY_SLUGS = [
 ] as const;
 export type CountrySlug = (typeof COUNTRY_SLUGS)[number];
 
-/** Live store count per country (340 stores across 32 countries). */
+/** Live store count per country (330 stores across 32 countries). */
 export const COUNTRY_STORE_COUNTS: Readonly<Record<CountryCode, number>> = {
   ZA: 9,
-  US: 39,
+  US: 37,
   GB: 8,
   CA: 33,
-  AU: 10,
+  AU: 11,
   FR: 10,
   DE: 9,
-  NL: 8,
+  NL: 7,
   ES: 8,
-  IE: 9,
+  IE: 8,
   NZ: 7,
-  CH: 8,
+  CH: 7,
   SG: 7,
-  SE: 9,
-  IT: 9,
-  AE: 8,
-  BE: 9,
+  SE: 8,
+  IT: 7,
+  AE: 7,
+  BE: 12,
   AT: 7,
   NO: 12,
   DK: 10,
-  FI: 12,
+  FI: 9,
   IL: 8,
   CZ: 10,
   PL: 9,
-  HU: 10,
+  HU: 9,
   RU: 4,
   JP: 7,
   TW: 5,
   HK: 15,
-  TH: 9,
+  TH: 8,
   PH: 11,
   MX: 11,
 };
 
-export const TOTAL_STORE_COUNT = 340;
+export const TOTAL_STORE_COUNT = 330;
 export const COUNTRY_COUNT = COUNTRIES.length;
 
 /** ISO 4217 currency per supported country (24 currencies). */

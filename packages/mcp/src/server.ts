@@ -65,7 +65,7 @@ const COUNTRY_LIST_DESC = `${COUNTRIES.join(", ")} (UK accepted as alias for GB)
 
 export const AGENT_GUIDE_MARKDOWN = `# AZ Labs Grocery Data API: Agent Guide
 
-Catalogue prices, advertised promotions and historical observations across **${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries**: ZA (9, incl. Pick n Pay, Checkers, Shoprite, Woolworths, Makro, SPAR SA), US (39), GB/UK (8), CA (33), AU (10), FR (10), DE (9), NL (8), ES (8), IE (9), NZ (7), CH (8), SG (7), SE (9), IT (9), AE (8), BE (9), AT (7), NO (12), DK (10), FI (12), IL (8), CZ (10), PL (9), HU (10), RU (4), JP (7), TW (5), HK (15), TH (9), PH (11), MX (11).
+Catalogue prices, advertised promotions and historical observations across **${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries**: ZA (9, incl. Pick n Pay, Checkers, Shoprite, Woolworths, Makro, SPAR SA), US (37), GB/UK (8), CA (33), AU (11), FR (10), DE (9), NL (7), ES (8), IE (8), NZ (7), CH (7), SG (7), SE (8), IT (7), AE (7), BE (12), AT (7), NO (12), DK (10), FI (9), IL (8), CZ (10), PL (9), HU (9), RU (4), JP (7), TW (5), HK (15), TH (8), PH (11), MX (11).
 
 Supported currencies (24): \`ZAR\`, \`USD\`, \`GBP\`, \`CAD\`, \`AUD\`, \`EUR\`, \`NZD\`, \`CHF\`, \`SGD\`, \`SEK\`, \`AED\`, \`NOK\`, \`DKK\`, \`ILS\`, \`CZK\`, \`PLN\`, \`HUF\`, \`RUB\`, \`JPY\`, \`TWD\`, \`HKD\`, \`THB\`, \`PHP\`, \`MXN\`.
 
@@ -277,7 +277,7 @@ export function createGroceriesMcpServer(
   server.registerTool(
     "compare_grocery_prices",
     {
-      title: "Compare Grocery Prices (32 Countries, 340 Stores)",
+      title: "Compare Grocery Prices (32 Countries, 330 Stores)",
       description: `Compare grocery prices for a grocery product across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRY_LIST_DESC}; default ZA). Pairs identical products by pack size and name (or barcode) and identifies cheapestStores (confirmed in-stock) vs lowestPriceStores.`,
       inputSchema: {
         query: z
@@ -337,7 +337,7 @@ export function createGroceriesMcpServer(
   server.registerTool(
     "search_grocery_products",
     {
-      title: "Search Grocery Products (32 Countries, 340 Stores)",
+      title: "Search Grocery Products (32 Countries, 330 Stores)",
       description: `Search product listings at one retailer or all covered retailers across ${TOTAL_STORE_COUNT} stores in ${COUNTRY_COUNT} countries (${COUNTRY_LIST_DESC}; default ZA).`,
       inputSchema: {
         query: z
@@ -526,7 +526,7 @@ export function createGroceriesMcpServer(
   server.registerTool(
     "list_grocery_stores",
     {
-      title: "List Supported Grocery Retailers (32 Countries, 340 Stores)",
+      title: "List Supported Grocery Retailers (32 Countries, 330 Stores)",
       description: `List all supported grocery retailers in a country (${TOTAL_STORE_COUNT} stores across ${COUNTRY_COUNT} countries: ${COUNTRY_LIST_DESC}; default ZA), their pricing/stock/barcode capabilities, and which retailers the current API key plan covers. Consumes zero quota.`,
       inputSchema: {
         country: COUNTRY_ENUM.optional().describe(

@@ -176,7 +176,7 @@ describe("runCli basics", () => {
     expect(await runCli(["--help"], h.io)).toBe(0);
     const text = h.out();
     expect(text).toContain(CLI_NAME);
-    expect(text).toContain("340 stores in 32 countries");
+    expect(text).toContain("330 stores in 32 countries");
     expect(text).toContain("NO, DK, FI, IL, CZ, PL, HU, RU, JP, TW, HK, TH, PH, MX");
     expect(text).toContain("AZLABS_API_KEY");
     expect(text).toContain("GROCERY_API_KEY");

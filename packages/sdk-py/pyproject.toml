@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "azlabs-groceries"
 version = "1.0.3"
-description = "Official Python SDK (sync & async) for the AZ Labs Grocery Data API (340 stores across 32 countries)."
+description = "Official Python SDK (sync & async) for the AZ Labs Grocery Data API (330 stores across 32 countries)."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"

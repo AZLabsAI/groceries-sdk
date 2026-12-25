@@ -292,7 +292,7 @@ class _BaseGroceryClient:
 
 
 class GroceryClient(_BaseGroceryClient):
-    """Synchronous client for the AZ Labs Grocery Data API (340 stores across 32 countries)."""
+    """Synchronous client for the AZ Labs Grocery Data API (330 stores across 32 countries)."""
 
     def __init__(
         self,
@@ -640,7 +640,7 @@ class GroceryClient(_BaseGroceryClient):
 
 
 class AsyncGroceryClient(_BaseGroceryClient):
-    """Asynchronous client for the AZ Labs Grocery Data API (340 stores across 32 countries)."""
+    """Asynchronous client for the AZ Labs Grocery Data API (330 stores across 32 countries)."""
 
     def __init__(
         self,
